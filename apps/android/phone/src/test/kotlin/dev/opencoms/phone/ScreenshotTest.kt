@@ -1064,6 +1064,8 @@ class ScreenshotTest {
         show(); shot("45-formatted")
         rule.onNodeWithText("Two good ones").assertExists()
         rule.onAllNodesWithText("**", substring = true).assertCountEquals(0)
+        force(hub.inbox, "_chats", listOf(answer("Friday at 3:00 or 4:30. Which one?\n\n[3:00](reply:) [4:30](reply:)\n[Dr. Lee](tel:+15550100) [Corner Bakery](geo:0,0?q=Corner%20Bakery%2C%20Main%20St)", id = "c")))
+        settle(); shot("46-buttons"); rule.onNodeWithText("+15550100").assertExists()
     }
 
     @Test fun inbox() {

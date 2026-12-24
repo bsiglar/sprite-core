@@ -492,6 +492,32 @@ class WatchScreenshotTest {
         sees("More"); assertEquals(emptyList<String>(), events)
     }
 
+    private val which = MsgAgentBody("The dentist has 3:00 or 4:30 on Friday. Which one?\n\n[3:00](reply:) [4:30](reply:)", listOf(Segment("The dentist has 3:00 or 4:30 on Friday."), Segment("Which one?")), null, "Which one?")
+
+    @Test fun choicesUnderAnAnswer() {
+        show(); claude(AgentState(last = which)); sees("3:00"); sees("4:30"); shot("25-choices")
+        rule.onNodeWithText("More").assertDoesNotExist()
+        rule.onNodeWithText("4:30").performClick(); settle()
+        assertEquals("“4:30”", hub.states.value["pc:claude"]!!.status); assertEquals(emptyList<String>(), events)
+    }
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun choicesOnSmallWatch() { show(); claude(AgentState(last = which)); sees("3:00"); sees("4:30"); shot("small-25-choices") }
+
+    @Test fun buttonsOpenApps() {
+        show()
+        val md = "Here is all you need.\n\n[Pasta](timer:600)\n[Corner Bakery](geo:0,0?q=Corner%20Bakery%2C%20Main%20St)\n[Dr. Lee](tel:+15550100)"
+        claude(AgentState(last = MsgAgentBody(md, listOf(Segment("Here is all you need.")), null, "Here is all you need.")))
+        more(); shot("26-buttons")
+        rule.onNodeWithContentDescription("Pasta. 10 min. Start timer").performClick(); settle()
+        val timer = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
+        assertEquals("android.intent.action.SET_TIMER", timer.action); assertEquals(600, timer.getIntExtra("android.intent.extra.alarm.LENGTH", 0))
+        turn(6); settle(); sees("+15550100"); shot("27-buttons-end")
+        rule.onNodeWithContentDescription("Dr. Lee. +15550100. Call").performClick(); settle()
+        assertEquals("tel:+15550100", org.robolectric.Shadows.shadowOf(app).nextStartedActivity.dataString)
+        assertEquals(emptyList<String>(), events)
+    }
+
     @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
     @Test fun linkAloneOnSmallWatch() {
         show()

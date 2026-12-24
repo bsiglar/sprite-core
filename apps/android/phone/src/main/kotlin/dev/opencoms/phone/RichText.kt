@@ -1,15 +1,20 @@
 package dev.opencoms.phone
 
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -17,9 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -33,6 +40,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.opencoms.protocol.AnswerButton
 import dev.opencoms.protocol.Markdown
 import dev.opencoms.protocol.MdBlock
 import dev.opencoms.protocol.Span
@@ -93,7 +101,33 @@ private fun Block(b: MdBlock, accent: Color) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Bg).horizontalScroll(rememberScrollState()).padding(12.dp),
         ) { Text(b.text, color = Ink, fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace, softWrap = false) }
         is MdBlock.Table -> Grid(b, accent)
+        is MdBlock.Buttons -> ButtonRow(b.buttons, accent)
         MdBlock.Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Hairline))
+    }
+}
+
+/** Sends a ready answer in this chat. Null = buttons can't be used here. */
+internal val LocalReply = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** What an answer offers to do. The number, time or place a tap will use always shows. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ButtonRow(buttons: List<AnswerButton>, accent: Color) {
+    val reply = LocalReply.current
+    val context = LocalContext.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+        for (b in buttons) {
+            Column(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(accent.copy(alpha = 0.16f)).clickable(enabled = reply != null) {
+                    if (b is AnswerButton.Reply) reply?.invoke(b.label)
+                    else if (!b.open(context)) Toast.makeText(context, "No app for this", Toast.LENGTH_SHORT).show()
+                }.padding(horizontal = 18.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(b.label, color = accent, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                b.detail?.let { Text(it, color = Muted, fontSize = 13.sp, lineHeight = 17.sp) }
+            }
+        }
     }
 }
 

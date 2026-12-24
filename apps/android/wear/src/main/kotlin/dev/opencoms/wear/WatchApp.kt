@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
@@ -24,6 +25,7 @@ import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dev.opencoms.protocol.AboutBody
 import dev.opencoms.protocol.AgentsListResultBody
+import dev.opencoms.protocol.AnswerButton
 import dev.opencoms.protocol.Approval
 import dev.opencoms.protocol.ApprovalActions
 import dev.opencoms.protocol.ApprovalsDoBody
@@ -327,6 +329,17 @@ class WatchHub(private val context: Context) {
     suspend fun phoneNode(): String? = finder.node()
 
     fun hint(agentId: String, text: String) = setState(agentId) { it.copy(status = text, thinking = false, last = null) }
+
+    /** A button in an answer. What no app on the watch can do opens on the phone. */
+    fun press(agentId: String, b: AnswerButton, context: Context) {
+        speaker.stop()
+        when {
+            b is AnswerButton.Reply -> sendText(agentId, b.label)
+            b.open(context) -> Unit
+            b is AnswerButton.Place -> opener.link("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(b.place))
+            else -> opener.chat(agentId)
+        }
+    }
 
     fun sendText(agentId: String, text: String) {
         val clean = text.trim()

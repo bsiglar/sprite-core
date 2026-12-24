@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Text
+import dev.opencoms.protocol.AnswerButton
 import dev.opencoms.protocol.Attachment
 import dev.opencoms.protocol.Card
 import dev.opencoms.protocol.MdBlock
@@ -84,6 +86,7 @@ internal fun Block(b: MdBlock, accent: Color, center: Boolean = false) {
         is MdBlock.Code -> CodeLines(b.text)
         // Tables come as cards of their own (Cards).
         is MdBlock.Table -> Unit
+        is MdBlock.Buttons -> Unit
         MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp).background(Surface))
     }
 }
@@ -157,12 +160,66 @@ internal fun FileLine(a: Attachment, accent: Color) {
     }
 }
 
-/** Something a tap opens on the phone. */
+/** What an answer offers to do: ready answers as pills, the rest with what a tap will really use. */
 @Composable
-private fun Tappable(label: String, under: String?, onClick: (() -> Unit)?, icon: @Composable () -> Unit) {
+internal fun ButtonList(buttons: List<AnswerButton>, accent: Color) {
+    val on = LocalOnButton.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (b in buttons) when (b) {
+            is AnswerButton.Reply -> Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(accent).clickable(enabled = on != null, onClickLabel = "Send") { on?.invoke(b) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(b.label, color = OnAccent, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+            is AnswerButton.Timer -> Tappable(b.label, b.detail, on?.let { { it(b) } }, "Start timer") { Sign(accent) { clock(it) } }
+            is AnswerButton.Call -> Tappable(b.label, b.detail, on?.let { { it(b) } }, "Call") { Sign(accent) { handset(it) } }
+            is AnswerButton.Place -> Tappable(b.label, b.detail, on?.let { { it(b) } }, "Open map") { Sign(accent) { pin(it) } }
+        }
+    }
+}
+
+/** Dark words on the agent's color, which is always a light one here. */
+internal val OnAccent = Color(0xFF0E1116)
+
+/** A drawing on a 24 by 24 grid. */
+@Composable
+private fun Sign(color: Color, path: Path.(Float) -> Unit) {
+    Canvas(Modifier.size(20.dp)) {
+        val u = size.minDimension / 24f
+        drawPath(Path().apply { path(u) }, color, style = Stroke(2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+private fun Path.clock(u: Float) {
+    addOval(Rect(4f * u, 5f * u, 20f * u, 21f * u))
+    moveTo(12f * u, 9f * u); lineTo(12f * u, 13f * u); lineTo(14.5f * u, 15f * u)
+    moveTo(9.5f * u, 2f * u); lineTo(14.5f * u, 2f * u)
+}
+
+private fun Path.pin(u: Float) {
+    moveTo(12f * u, 21f * u)
+    cubicTo(8f * u, 17f * u, 5f * u, 13.5f * u, 5f * u, 10f * u)
+    cubicTo(5f * u, 0.7f * u, 19f * u, 0.7f * u, 19f * u, 10f * u)
+    cubicTo(19f * u, 13.5f * u, 16f * u, 17f * u, 12f * u, 21f * u)
+    close()
+    addOval(Rect(9.7f * u, 7.7f * u, 14.3f * u, 12.3f * u))
+}
+
+private fun Path.handset(u: Float) {
+    moveTo(5f * u, 4f * u); lineTo(9f * u, 4f * u); lineTo(10.5f * u, 9f * u); lineTo(8f * u, 10.5f * u)
+    quadraticTo(9.8f * u, 14.2f * u, 13.5f * u, 16f * u)
+    lineTo(15f * u, 13.5f * u); lineTo(20f * u, 15f * u); lineTo(20f * u, 19f * u)
+    quadraticTo(20f * u, 21f * u, 18f * u, 21f * u)
+    cubicTo(10f * u, 20.5f * u, 3.5f * u, 14f * u, 3f * u, 6f * u)
+    quadraticTo(3f * u, 4f * u, 5f * u, 4f * u)
+    close()
+}
+
+/** Something a tap opens. */
+@Composable
+private fun Tappable(label: String, under: String?, onClick: (() -> Unit)?, does: String = "Open on phone", icon: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(Surface).clickable(enabled = onClick != null) { onClick?.invoke() }.padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(label, under, "Open on phone").distinct().joinToString(". ") },
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(label, under, does).distinct().joinToString(". ") },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         icon()

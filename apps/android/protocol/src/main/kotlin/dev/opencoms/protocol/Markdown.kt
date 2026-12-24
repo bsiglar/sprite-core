@@ -20,6 +20,7 @@ sealed interface MdBlock {
     /** The first row is the header. Every row has the same number of cells. */
     data class Table(val rows: List<List<List<Span>>>) : MdBlock
     data object Rule : MdBlock
+    data class Buttons(val buttons: List<AnswerButton>) : MdBlock
 }
 
 /** The markdown AIs write in chats. Anything it doesn't know stays readable as plain text. */
@@ -75,6 +76,13 @@ object Markdown {
                     out += MdBlock.Code(code.joinToString("\n").trimEnd())
                 }
                 line.isBlank() -> endText()
+                AnswerButton.line(line) != null -> {
+                    endText()
+                    val more = AnswerButton.line(line)!!
+                    // one row after another is one set
+                    val before = out.lastOrNull() as? MdBlock.Buttons
+                    if (before != null) out[out.size - 1] = MdBlock.Buttons(before.buttons + more) else out += MdBlock.Buttons(more)
+                }
                 heading != null -> {
                     endText()
                     out += MdBlock.Heading(heading.groupValues[1].length, inline(heading.groupValues[2]))

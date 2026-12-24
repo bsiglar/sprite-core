@@ -9,6 +9,7 @@ data class WebLink(val url: String, val label: String) {
 sealed interface Card {
     data class Words(val block: MdBlock) : Card
     data class Link(val link: WebLink) : Card
+    data class Buttons(val buttons: List<AnswerButton>) : Card
     /** Amounts of one kind: rows to compare at a glance. [title] is what is counted. */
     data class Numbers(val title: String, val rows: List<Row>) : Card {
         /** [part] = share of the biggest, 0 to 1. [shown] is the amount as the agent wrote it. */
@@ -23,6 +24,7 @@ object Cards {
 
     private fun of(b: MdBlock): List<Card> = when (b) {
         is MdBlock.Table -> listOf(numbers(b) ?: Card.Rows(b.rows[0], b.rows.drop(1))) + links(b.rows.drop(1).flatten().flatten()).map { Card.Link(it) }
+        is MdBlock.Buttons -> listOf(Card.Buttons(b.buttons))
         else -> {
             val spans = when (b) {
                 is MdBlock.Heading -> b.spans
@@ -65,5 +67,9 @@ object Cards {
     }
 }
 
-/** Whether all of the answer says or shows more than its short spoken version: longer, or something to open. */
-val MsgAgentBody.hasCards: Boolean get() = hasMore || Cards.of(text).any { it is Card.Link }
+/** Whether all of the answer has more than its short spoken version and [choices]: longer, or something to open or tap. */
+val MsgAgentBody.hasCards: Boolean
+    get() {
+        val under = choices
+        return hasMore || Cards.of(text).any { it is Card.Link || it is Card.Buttons && it.buttons.any { b -> b !in under } }
+    }

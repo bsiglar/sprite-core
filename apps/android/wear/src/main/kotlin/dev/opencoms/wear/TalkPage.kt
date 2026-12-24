@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material.Text
 import dev.opencoms.protocol.Brands
+import dev.opencoms.protocol.choices
 import dev.opencoms.protocol.hasCards
 import dev.opencoms.protocol.withWait
 import dev.opencoms.ui.AiBadge
@@ -123,6 +124,8 @@ internal fun TalkPage(
     val answer: Any? = if (st.thinking) null else st.last ?: st.status
     // What is said out loud comes first, in large type. "More" opens all of it.
     val more = remember(st.last) { st.last?.let { it.hasCards || it.others.isNotEmpty() } == true }
+    val onButton = LocalOnButton.current
+    val choices = remember(st.last) { st.last?.choices.orEmpty() }
     var open by remember(answer) { mutableStateOf(false) }
     val viewer = remember(answer) { ViewerState() }
     val spoken = if (st.thinking) "" else st.last?.let { it.spoken.ifBlank { it.summary } } ?: st.status.orEmpty()
@@ -219,12 +222,15 @@ internal fun TalkPage(
                     Stage.REPLY -> {
                         val n = st.last?.segments?.size ?: 0
                         val at = playing?.takeIf { n > 1 }?.let { it.segment.toFloat() / (n - 1) }
-                        Box(Modifier.fillMaxSize().padding(bottom = if (more || onPhone != null) d * 0.045f else 0.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().padding(bottom = if (choices.isNotEmpty()) d * 0.2f else if (more || onPhone != null) d * 0.045f else 0.dp), contentAlignment = Alignment.Center) {
                             Words(AnnotatedString(spoken), Color.White, d, follow = at?.coerceIn(0f, 1f))
                         }
                     }
                 }
             }
+        }
+        if (stage == Stage.REPLY && body == null && choices.isNotEmpty() && onButton != null) {
+            Choices(choices, accent, d, Modifier.align(Alignment.BottomCenter).padding(bottom = d * 0.225f)) { onButton(it) }
         }
         val showMore = more && !open
         val actions = stage == Stage.REPLY && body == null && st.last != null && (showMore || onPhone != null) && !(playing != null && ownVoice)
