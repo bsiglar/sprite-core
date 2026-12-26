@@ -94,10 +94,10 @@ internal fun RestingScreen(brand: AiBrand?, note: String?, minute: Int) {
 
 /** An answer that came while you were elsewhere. It says nothing until it's tapped. */
 @Composable
-internal fun ReplyWaiting(name: String, brand: AiBrand, small: Boolean, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+internal fun ReplyWaiting(text: String, brand: AiBrand, small: Boolean, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     if (small) {
         Box(
-            modifier.size(44.dp, 30.dp).clickable(onClickLabel = "Open", onClick = onOpen).semantics { contentDescription = "$name replied" },
+            modifier.size(44.dp, 30.dp).clickable(onClickLabel = "Open", onClick = onOpen).semantics { contentDescription = text },
             contentAlignment = Alignment.BottomCenter,
         ) {
             Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(1.5.dp)) { LogoFace(brand, 21.dp) }
@@ -109,6 +109,6 @@ internal fun ReplyWaiting(name: String, brand: AiBrand, small: Boolean, modifier
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.size(18.dp).clip(CircleShape)) { LogoFace(brand, 18.dp) }
-        Text("$name replied", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 104.dp))
+        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 104.dp))
     }
 }
