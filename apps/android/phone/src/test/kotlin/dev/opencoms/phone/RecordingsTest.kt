@@ -38,6 +38,18 @@ class RecordingsTest {
     private fun word(t: String, start: Double, end: Double, who: String = "speaker_0") = """{"text":"$t","start":$start,"end":$end,"type":"word","speaker_id":"$who"},{"text":" ","start":$end,"end":$end,"type":"spacing","speaker_id":"$who"}"""
     private fun body(vararg words: String) = """{"language_code":"en","text":"x","words":[${words.joinToString(",")}]}"""
 
+    @Test fun onlyNamesTheTalkBacksUpAreSuggested() {
+        fun talk(vararg l: Pair<Int, String>) = l.mapIndexed { i, (who, text) -> TranscriptLine(i * 1_000L, text, who) }
+        fun check(want: Map<Int, String>, guesses: Map<Int, String>, vararg l: Pair<Int, String>) = assertEquals(want, ElevenTranscriber.likely(guesses, talk(*l)))
+        check(mapOf(1 to "Dana Kim"), mapOf(1 to "Dana Kim"), 1 to "Hi, I’m Dana.", 2 to "Hello.")
+        check(mapOf(2 to "Sam"), mapOf(2 to "Sam"), 1 to "What do you think, Sam?", 2 to "Fine.")
+        check(emptyMap(), mapOf(1 to "Sam"), 1 to "What do you think, Sam?", 2 to "Fine.")
+        check(emptyMap(), mapOf(3 to "Sam"), 1 to "Sam called.", 2 to "Oh.", 3 to "Lunch?")
+        check(emptyMap(), mapOf(2 to "Sam"), 1 to "The same again.", 2 to "Fine.")
+        check(emptyMap(), mapOf(1 to "Sam", 3 to "Sam"), 1 to "Yes.", 2 to "Sam?", 3 to "Yes.")
+        check(mapOf(2 to "José"), mapOf(2 to "José"), 1 to "¿Y tú?", 2 to "Me llamo José.")
+    }
+
     @Test fun linesFollowSpeakersAndPauses() {
         val lines = ElevenTranscriber.read(body(word("Hello", 0.5, 0.9), word("there.", 1.0, 1.4), word("Hi!", 1.6, 1.9, "speaker_3"), word("So", 9.0, 9.2, "speaker_3"))).lines
         assertEquals(listOf(TranscriptLine(500, "Hello there.", 1, 1_400), TranscriptLine(1_600, "Hi!", 2, 1_900), TranscriptLine(9_000, "So", 2, 9_200)), lines)
@@ -133,7 +145,7 @@ class RecordingsTest {
     }
 
     @Test fun namesHeardInTheTalkAreOnlyGuesses() {
-        val words = """{"words":[${word("Hi", 0.0, 0.2, "speaker_1")},${word("Yes", 0.4, 0.6, "speaker_0")}],"speaker_names":{"speaker_0":"Dana Kim"}}"""
+        val words = """{"words":[${word("Dana?", 0.0, 0.2, "speaker_1")},${word("Yes", 0.4, 0.6, "speaker_0")}],"speaker_names":{"speaker_0":"Dana Kim"}}"""
         val t = ElevenTranscriber.read(words)
         assertEquals("numbered in the order they speak", mapOf(2 to "Dana Kim"), t.guesses)
         val r = SavedRecording(Recording("x", 0), t.lines, guesses = t.guesses)

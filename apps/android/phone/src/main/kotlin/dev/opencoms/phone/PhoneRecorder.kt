@@ -163,7 +163,7 @@ class PhoneRecorderService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             // Counts along by itself.
             .setUsesChronometer(n?.paused != true).setShowWhen(n?.paused != true).setWhen(System.currentTimeMillis() - core.elapsed)
-        if (n?.paused == true) b.addAction(button(RecorderWire.RESUME, "Go on")) else {
+        if (n?.paused == true) b.addAction(button(RecorderWire.RESUME, "Resume")) else {
             b.addAction(button(RecorderWire.MARK, "Highlight"))
             b.addAction(button(RecorderWire.PAUSE, "Pause"))
         }
