@@ -76,6 +76,9 @@ class WatchScreenshotTest {
         force("_contacts", listOf(Contact("pc:claude", "Claude", "claude"), Contact("pc:chatgpt", "ChatGPT", "chatgpt")))
         force("_link", PhoneLink.CONNECTED, hub.finder)
         hintSeen(true)
+        hub.open = true
+        hub.foreground = true
+        hub.say = { _, _, _, _ -> }
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0)
     }
 
@@ -120,6 +123,38 @@ class WatchScreenshotTest {
         sees(WatchHub.NO_PHONE)
         force("_contacts", listOf(Contact("demo", "Demo", "mock")))
         assertFalse(hub.outOfReach("demo")) // answers on the watch itself
+    }
+
+    /** An answer from an agent you turned away from waits, and never pulls you back. */
+    @Test fun replyFromAnotherAgent() {
+        show()
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:chatgpt")); settle()
+        sees("ChatGPT replied"); sees("Hold to talk to Claude"); shot("23-reply-waiting")
+        rule.onNodeWithText("ChatGPT replied").performClick(); settle()
+        rule.onNodeWithText("ChatGPT replied").assertDoesNotExist()
+        assertEquals("pc:chatgpt", hub.shown)
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun replyFromAnotherAgentOnSmallWatch() {
+        show(); claude(AgentState(last = r)); sees(r.text)
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:chatgpt")); settle()
+        rule.onNodeWithContentDescription("ChatGPT replied").assertIsDisplayed(); shot("small-23-reply-waiting")
+        rule.onNodeWithContentDescription("ChatGPT replied").performClick(); settle()
+        assertEquals("pc:chatgpt", hub.shown)
+    }
+
+    /** The wrist is turned away: the app is still there, and nearly black. */
+    @Test fun resting() {
+        var resting by mutableStateOf(false)
+        rule.setContent { MaterialTheme { WatchScreen(hub, null, false, null, 0f, onPageAgent = {}, onPressStart = { events += "start" }, onPressEnd = {}, resting = resting) } }
+        settle(); next()
+        resting = true; settle(); shot("24-resting")
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:claude")); settle(); shot("24-resting-reply")
+        rule.onNodeWithText("Claude replied", useUnmergedTree = true).assertExists()
+        // back on the same agent as before
+        resting = false; settle(); sees("Hold to talk to ChatGPT")
     }
 
     /** Off, there is no recorder. On, it's the last page before settings. */
