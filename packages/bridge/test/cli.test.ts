@@ -131,3 +131,38 @@ it("an option it doesn't know gets a short answer instead of a crash", () => {
   expect(r.status).toBe(2);
   expect(r.stderr).toBe("Unknown option '--nonsense'.\nSee npx opencoms --help\n");
 }, 20_000);
+
+it("`say` and `ask` beside a running bridge don't stop it", async () => {
+  const { startRelay } = await import("@opencoms/relay");
+  const relay = await startRelay({ port: 0, host: "127.0.0.1", log: () => {} });
+  const env = { ...process.env, OPENCOMS_HOME: mkdtempSync(join(tmpdir(), "oc-")), OPENCOMS_NO_UPDATE: "1" };
+  const cli = (...args: string[]) => spawn(process.execPath, ["--import", "tsx", at("src/cli.ts"), ...args], { cwd: at("."), env, stdio: ["ignore", "pipe", "inherit"] });
+  const running = cli("--relay", relay.url, "--agent", "echo", "--no-browser");
+  const { DeviceClient } = await import("../src/index.js");
+  let device: InstanceType<typeof DeviceClient> | undefined;
+  try {
+    let out = "";
+    running.stdout.on("data", (d) => (out += d));
+    const until = async (f: () => unknown) => { while (!f()) await new Promise((r) => setTimeout(r, 50)); };
+    await until(() => /opencoms:\/\/pair\S+/.test(out));
+    device = await DeviceClient.claim(out.match(/opencoms:\/\/pair\S+/)![0], "fake phone");
+    await until(() => out.includes("Paired with"));
+    const said = cli("say", "hello", "--agent", "echo");
+    await new Promise((r) => said.on("close", r));
+    expect((await device.next((e) => e.type === "msg.agent")).body).toMatchObject({ text: "hello" });
+    const ask = cli("ask", "Tea or coffee?", "--options", "Tea,Coffee", "--agent", "echo");
+    let answer = "";
+    ask.stdout.on("data", (d) => (answer += d));
+    const closed = new Promise((r) => ask.on("close", r));
+    const q = await device.next<{ questionId: string }>((e) => e.type === "ask", 15_000);
+    await device.send("answer", { questionId: q.body.questionId, choice: "Tea" });
+    await closed;
+    expect(answer.trim()).toBe("Tea");
+    expect(running.exitCode).toBeNull();
+    expect((await device.agents()).map((a) => a.id)).toContain("echo");
+  } finally {
+    device?.close();
+    running.kill();
+    await relay.close();
+  }
+}, 60_000);
