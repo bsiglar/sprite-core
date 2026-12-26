@@ -100,6 +100,8 @@ internal fun TalkPage(
     onPhone: (() -> Unit)? = null,
     /** Whether the logo fills the screen, for what is drawn on top of it. */
     onFace: (Boolean) -> Unit = {},
+    /** Covered by the resting screen, so nothing may move. */
+    still: Boolean = false,
 ) {
     val brand = Brands.of(contact.kind, contact.name)
     val accent = Color(brand.accent)
@@ -211,7 +213,7 @@ internal fun TalkPage(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 when (s) {
                     Stage.LOGO -> {} // fills the screen, below this
-                    Stage.WAIT -> AiBadge(brand, emotion, Modifier.padding(top = d * 0.08f).size(d * 0.6f))
+                    Stage.WAIT -> if (!still) AiBadge(brand, emotion, Modifier.padding(top = d * 0.08f).size(d * 0.6f))
                     Stage.YOU -> Words(AnnotatedString(said), if (listening) Color.White else Color.White.copy(alpha = 0.6f), d, follow = 1f)
                     Stage.REPLY -> {
                         val n = st.last?.segments?.size ?: 0
@@ -231,7 +233,7 @@ internal fun TalkPage(
             when {
                 stage == Stage.LOGO -> FaceLine(if (!listening) "Hold to talk to ${contact.name}" else letGo, ink, d)
                 listening -> Footer(letGo, accent, d)
-                st.thinking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                st.thinking -> if (!still) Row(verticalAlignment = Alignment.CenterVertically) {
                     if (stage == Stage.YOU) AiBadge(brand, "thinking", Modifier.size(d * 0.12f))
                     Footer(waitingLine(st), Muted, d)
                 }

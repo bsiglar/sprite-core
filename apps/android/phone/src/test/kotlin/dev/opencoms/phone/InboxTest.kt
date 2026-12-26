@@ -191,6 +191,20 @@ class InboxTest {
         assertEquals(0, shown.size())
     }
 
+    @Test fun `an answer is read out only where the person still is`() {
+        val app = ApplicationProvider.getApplicationContext<OpenComsApp>()
+        val power = shadowOf(app.getSystemService(android.os.PowerManager::class.java))
+        val hub = app.hub
+        hub.onShown("pc:claude")
+        assertFalse(hub.elsewhere("pc:claude"))
+        assertTrue(hub.elsewhere("pc:chatgpt"))
+        hub.onHidden("pc:claude")
+        assertTrue(hub.elsewhere("pc:claude"))
+        // put down with the screen off, still waiting for it
+        power.turnScreenOn(false)
+        assertFalse(hub.elsewhere("pc:claude"))
+    }
+
     @Test fun `the watch hears about a long task the phone asked for, but not a quick answer`() {
         assertTrue(Hub.answerGoesToWatch(askedOnWatch = false, quiet = true))
         assertFalse(Hub.answerGoesToWatch(askedOnWatch = false, quiet = false))

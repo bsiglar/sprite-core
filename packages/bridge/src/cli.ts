@@ -500,6 +500,7 @@ async function start(cfg: BridgeConfig) {
     approvals,
     models,
     filesDir: filesDir(),
+    outboxFile: join(configDir(), "outbox.json"),
     memory: launcher?.init.memory as BridgeOptions["memory"],
     ...pairingHooks(cfg, pairing, (name) => log(`✓ Paired with ${name}. Do the rest in the phone app, and leave this running.`)),
   });
