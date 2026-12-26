@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +61,9 @@ import kotlin.math.sin
 private val Red = Color(0xFFE5484D)
 private val Gold = Color(0xFFFFD166)
 private val Amber = Color(0xFFF6AD55)
+private val Button = Color(0xFF20262F)
+private val StopInk = Color(0xFFFF8A8E)
+private val Resting = Color(0xFF9AA3AF)
 
 /** Either way the recording starts then. */
 @Composable
@@ -109,18 +112,16 @@ internal fun RecorderPage(recorder: Recorder, onStart: () -> Unit, onOpen: () ->
             Delivery.SENDING -> "Sending to phone…"
             Delivery.WAITING -> "Waiting for your phone"
             Delivery.SENT -> "On your phone"
-            Delivery.NONE -> null
+            Delivery.NONE -> if (now == null) "Tap to start" else "Tap for buttons"
         }
-        if (note != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(note, color = if (problem != null) Amber else Muted, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
-        }
+        Spacer(Modifier.height(4.dp))
+        Text(note, color = if (problem != null) Amber else Muted, fontSize = 13.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
     }
 }
 
 /**
  * Shown while recording: black, dim after a moment, and still there when the watch goes to its always-on screen.
- * The whole screen is one button, so a highlight needs no aiming. Leaving it doesn't stop the recording.
+ * Leaving it doesn't stop the recording.
  */
 class RecordingActivity : ComponentActivity() {
     private val recorder get() = WatchApp.instance.hub.recorder
@@ -172,6 +173,10 @@ class RecordingActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Time, and three buttons that say what they do. After a moment it dims to just the time. Then the first touch only
+ * brings the buttons back, whatever it hits: nobody can aim at what they don't see.
+ */
 @Composable
 internal fun RecordingScreen(
     n: RecordingNow, elapsed: () -> Long, problem: String?, ambient: Boolean, minute: Int, onMark: () -> Unit, onPause: (Boolean) -> Unit, onStop: () -> Unit, onDim: (Boolean) -> Unit = {},
@@ -180,7 +185,9 @@ internal fun RecordingScreen(
     var time by remember { mutableLongStateOf(elapsed()) }
     var touches by remember { mutableIntStateOf(0) }
     var dim by remember { mutableStateOf(false) }
-    var stopHint by remember { mutableStateOf(false) }
+    var stopping by remember { mutableStateOf(false) }
+    /** The touch that ends the always-on screen can reach us only after it has ended. */
+    var waking by remember { mutableStateOf(false) }
     LaunchedEffect(ambient, minute, n.paused) {
         time = elapsed()
         while (!ambient && !n.paused) {
@@ -188,64 +195,94 @@ internal fun RecordingScreen(
             time = elapsed()
         }
     }
-    LaunchedEffect(touches) {
+    LaunchedEffect(ambient) {
+        if (ambient) waking = true else if (waking) {
+            delay(WAKING_MS)
+            waking = false
+        }
+    }
+    LaunchedEffect(touches, ambient) {
         dim = false
         onDim(false)
         delay(BRIGHT_MS)
-        stopHint = false
+        stopping = false
         dim = true
         onDim(true)
     }
-    val ink = if (ambient || dim) Color(0xFF9AA3AF) else Color.White
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .pointerInput(Unit) { detectTapGestures { touches++; onMark() } }
-            .semantics { onClick("Highlight") { onMark(); true } },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            // The always-on screen moves a little, so nothing burns in.
-            Modifier.padding(bottom = 28.dp).offset(x = if (ambient) (minute % 3 * 3 - 3).dp else 0.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (n.paused) Muted else if (ambient) Red.copy(alpha = 0.6f) else Red))
-            Spacer(Modifier.height(8.dp))
-            // Without seconds where it can't keep up with them.
-            Text(if (ambient) "${time / 60_000} min" else clock(time), color = ink, fontSize = 42.sp, fontWeight = FontWeight.Light)
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    problem != null -> Text(problem, color = Amber, fontSize = 12.sp, textAlign = TextAlign.Center)
-                    n.paused -> Text("Paused", color = Muted, fontSize = 14.sp)
-                    marks == 0 -> Text("Tap to highlight", color = Muted, fontSize = 14.sp)
-                    else -> {
-                        Star(if (ambient) Gold.copy(alpha = 0.6f) else Gold, 16.dp)
-                        Spacer(Modifier.width(5.dp))
-                        Text("$marks", color = ink, fontSize = 15.sp, modifier = Modifier.semantics { contentDescription = "$marks highlights" })
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        when {
+            ambient || dim -> Resting(n, time, marks, problem, ambient, minute)
+            stopping -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Stop recording?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
+                Pill("Stop", Red, Modifier.size(130.dp, 46.dp)) { onStop() }
+                Pill("Cancel", Button, Modifier.size(130.dp, 46.dp)) { touches++; stopping = false }
+            }
+            else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (problem == null) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (n.paused) Muted else Red))
+                        Spacer(Modifier.width(6.dp))
                     }
+                    Text(
+                        problem ?: if (n.paused) "Paused" else "Recording", color = if (problem != null) Amber else Muted,
+                        fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 120.dp),
+                    )
+                }
+                Text(clock(time), color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Light)
+                Spacer(Modifier.height(4.dp))
+                if (n.paused) Pill("Resume", Button, Modifier.size(150.dp, 44.dp), icon = { Box(Modifier.size(14.dp).clip(CircleShape).background(Red)) }) { touches++; onPause(false) }
+                else Pill(if (marks == 0) "Highlight" else "Highlight · $marks", Button, Modifier.size(150.dp, 44.dp), icon = { Star(Gold, 16.dp) }) { touches++; onMark() }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!n.paused) Pill("Pause", Button, Modifier.size(64.dp, 40.dp)) { touches++; onPause(true) }
+                    Pill("Stop", Button, Modifier.size(64.dp, 40.dp), ink = StopInk) { touches++; stopping = true }
                 }
             }
         }
-        if (!ambient) Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (stopHint) Text("Hold to stop", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(bottom = 3.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF181D25)).clickable(onClickLabel = if (n.paused) "Go on" else "Pause") { touches++; onPause(!n.paused) }
-                    .semantics { contentDescription = if (n.paused) "Go on" else "Pause" },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (n.paused) Box(Modifier.size(16.dp).clip(CircleShape).background(Red))
-                else Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(2) { Box(Modifier.size(5.dp, 16.dp).clip(RoundedCornerShape(2.dp)).background(ink)) } }
-            }
-            // Held, so a sleeve can't end a meeting.
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF181D25))
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { onStop() }) { stopHint = true; touches++ } }
-                    .semantics { contentDescription = "Stop"; onClick("Stop") { onStop(); true } },
-                contentAlignment = Alignment.Center,
-            ) { Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(if (dim) Red.copy(alpha = 0.6f) else Red)) }
+        if (ambient || dim || waking) Box(
+            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { touches++ } }.semantics { onClick("Show the buttons") { touches++; true } },
+        )
+    }
+}
+
+@Composable
+private fun Resting(n: RecordingNow, time: Long, marks: Int, problem: String?, ambient: Boolean, minute: Int) {
+    Column(
+        // The always-on screen moves a little, so nothing burns in.
+        Modifier.offset(x = if (ambient) (minute % 3 * 3 - 3).dp else 0.dp).padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(if (n.paused) Muted else Red.copy(alpha = 0.6f)))
+        Spacer(Modifier.height(8.dp))
+        // Without seconds where it can't keep up with them.
+        Text(if (ambient) "${time / 60_000} min" else clock(time), color = Resting, fontSize = 42.sp, fontWeight = FontWeight.Light)
+        Spacer(Modifier.height(4.dp))
+        when {
+            problem != null -> Text(problem, color = Amber, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
+            n.paused -> Text("Paused", color = Amber, fontSize = 14.sp)
+            marks > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Star(Gold.copy(alpha = 0.6f), 16.dp)
+                Spacer(Modifier.width(5.dp))
+                Text("$marks", color = Resting, fontSize = 15.sp, modifier = Modifier.semantics { contentDescription = "$marks highlights" })
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Text("Tap for buttons", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Pill(text: String, color: Color, modifier: Modifier, ink: Color = Color.White, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    Row(
+        modifier.clip(CircleShape).background(color).clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            icon()
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(text, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -266,4 +303,5 @@ internal fun Star(color: Color, size: Dp) {
     }
 }
 
-private const val BRIGHT_MS = 5_000L
+private const val BRIGHT_MS = 8_000L
+private const val WAKING_MS = 600L

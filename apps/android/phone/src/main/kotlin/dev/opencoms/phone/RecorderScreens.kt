@@ -266,7 +266,7 @@ private fun Running(where: String, n: RecordingNow, now: () -> Long, problem: St
             Text(clock(countAlong(n, now)), color = Ink, fontSize = 56.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(vertical = 8.dp))
             Text(problem ?: if (marks > 0) "★ ${stars(marks)}" else " ", color = if (problem != null) Warn else Gold, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
-            if (n.paused) BigButton("Go on") { onDo(RecorderWire.RESUME) } else BigButton("Highlight") { onDo(RecorderWire.MARK) }
+            if (n.paused) BigButton("Resume") { onDo(RecorderWire.RESUME) } else BigButton("Highlight") { onDo(RecorderWire.MARK) }
             Row {
                 if (!n.paused) QuietButton("Pause", Ink) { onDo(RecorderWire.PAUSE) }
                 QuietButton("Stop", Bad) { onDo(RecorderWire.STOP) }

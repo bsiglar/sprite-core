@@ -139,31 +139,48 @@ class WatchScreenshotTest {
         assertEquals(listOf(false, true), said)
     }
 
-    @Test fun recording() {
+    private fun recordingScreens(prefix: String) {
         var marks = 0
         var stops = 0
         val pauses = mutableListOf<Boolean>()
         var now by mutableStateOf(RecordingNow(Recording("a", 0), 754_000, 0))
         var ambient by mutableStateOf(false)
+        var problem by mutableStateOf<String?>(null)
         val dims = mutableListOf<Boolean>()
         rule.setContent {
-            MaterialTheme { RecordingScreen(now, { 754_000 }, null, ambient, 0, onMark = { marks++ }, onPause = { pauses += it; now = now.copy(paused = it) }, onStop = { stops++ }, onDim = { dims += it }) }
+            MaterialTheme { RecordingScreen(now, { 754_000 }, problem, ambient, 0, onMark = { marks++ }, onPause = { pauses += it; now = now.copy(paused = it) }, onStop = { stops++ }, onDim = { dims += it }) }
         }
-        settle(); sees("12:34"); sees("Tap to highlight"); shot("recording")
-        rule.onRoot().performTouchInput { click(Offset(centerX, height * 0.3f)) }; settle()
-        assertEquals(1, marks)
-        now = now.copy(recording = Recording("a", 0, marks = listOf(1_000, 2_000))); settle()
-        rule.onNodeWithContentDescription("Pause").performClick(); settle(); sees("Paused"); shot("recording-paused")
-        rule.onNodeWithContentDescription("Go on").performClick(); settle()
-        assertEquals(listOf(true, false), pauses); assertEquals(1, marks)
-        rule.onNodeWithContentDescription("Stop").performTouchInput { click() }; settle()
-        assertEquals("a touch isn't enough to stop", 0, stops); sees("Hold to stop")
-        rule.mainClock.advanceTimeBy(6_000); settle()
-        assertEquals(true, dims.last()); shot("recording-dim")
-        rule.onNodeWithContentDescription("Stop").performTouchInput { longClick() }; settle()
-        assertEquals(1, stops); assertEquals(1, marks)
-        ambient = true; settle(); sees("12 min"); shot("recording-always-on")
+        fun touch(y: Float) { rule.onRoot().performTouchInput { click(Offset(centerX, height * y)) }; settle() }
+        fun tap(text: String) { rule.onNodeWithText(text).performClick(); settle() }
+        settle(); sees("12:34"); shot("${prefix}recording")
+        touch(0.25f); assertEquals("only the button marks", 0, marks)
+        tap("Highlight"); assertEquals(1, marks)
+        now = now.copy(recording = Recording("a", 0, marks = listOf(1_000, 2_000))); settle(); sees("Highlight · 2")
+        tap("Pause"); sees("Paused"); shot("${prefix}recording-paused")
+        tap("Resume"); assertEquals(listOf(true, false), pauses)
+        tap("Stop"); sees("Stop recording?"); shot("${prefix}recording-stop"); assertEquals(0, stops)
+        tap("Cancel"); sees("Highlight · 2")
+        problem = "Can't hear. Is the microphone off?"; settle(); shot("${prefix}recording-deaf"); problem = null
+
+        rule.mainClock.advanceTimeBy(9_000); settle()
+        assertEquals(true, dims.last()); sees("Tap for buttons"); shot("${prefix}recording-dim")
+        touch(0.6f) // right where the button was
+        assertEquals("the first touch only wakes", 1, marks); assertEquals(false, dims.last())
+        tap("Highlight · 2"); assertEquals(2, marks)
+
+        ambient = true; settle(); sees("12 min"); shot("${prefix}recording-always-on")
+        touch(0.6f); assertEquals(2, marks)
+        ambient = false; rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
+        rule.onRoot().performTouchInput { click(Offset(centerX, height * 0.6f)) }
+        assertEquals("the touch that woke it may come late", 2, marks)
+        rule.mainClock.advanceTimeBy(1_000); settle()
+        tap("Stop"); tap("Stop"); assertEquals(1, stops)
     }
+
+    @Test fun recording() = recordingScreens("")
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun recordingOnSmallWatch() = recordingScreens("small-")
 
     /** Logo, then your words, then the answer, then the logo again. */
     private fun conversation(prefix: String) {
