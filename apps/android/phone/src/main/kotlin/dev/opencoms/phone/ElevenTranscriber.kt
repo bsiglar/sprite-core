@@ -66,8 +66,29 @@ internal object ElevenTranscriber {
         val lines = done.map { l -> TranscriptLine(l.at, l.text.toString().trim(), if (speakers.size > 1) speakers.indexOf(l.who).takeIf { it >= 0 }?.plus(1) else null, l.end) }
         val heard = answer["speaker_names"] as? JsonObject
         val guesses = speakers.mapIndexedNotNull { i, who -> heard?.str(who)?.trim()?.takeIf { it.isNotEmpty() }?.let { i + 1 to it } }.toMap()
-        return WrittenDown(lines, guesses, body)
+        return WrittenDown(lines, likely(guesses, lines), body)
     }
+
+    /**
+     * Only names that the talk itself backs up, since a wrong one is worse than none: the speaker says "I'm Dana", or somebody
+     * else says "Dana" right before or after them. Whoever says the name otherwise is talking to Dana. The whole answer keeps the rest.
+     */
+    internal fun likely(guesses: Map<Int, String>, lines: List<TranscriptLine>): Map<Int, String> {
+        val own = mutableSetOf<Int>()
+        val kept = guesses.filter { (who, name) ->
+            val first = Regex.escape(name.split(' ').first())
+            val said = Regex("(?<!\\p{L})$first(?!\\p{L})", RegexOption.IGNORE_CASE)
+            val mine = lines.filter { it.speaker == who }
+            val intro = Regex("(?<!\\p{L})(?:$I_AM),? $first(?!\\p{L})", RegexOption.IGNORE_CASE)
+            if (mine.any { intro.containsMatchIn(it.text) }) return@filter own.add(who)
+            if (mine.any { said.containsMatchIn(it.text) }) return@filter false
+            lines.indices.any { i -> lines[i].speaker == who && listOfNotNull(lines.getOrNull(i - 1), lines.getOrNull(i + 1)).any { it.speaker != who && said.containsMatchIn(it.text) } }
+        }
+        return kept.filter { (who, name) -> who in own || kept.values.count { it.equals(name, true) } == 1 }
+    }
+
+    /** In the languages the app is most likely to hear. Elsewhere only being called by name counts. */
+    private const val I_AM = "i['’]m|i am|my name is|my name['’]s|call me|soy|me llamo|je suis|je m['’]appelle|ich bin|ich hei(?:ß|ss)e|mein name ist"
 
     private const val MODEL = "scribe_v3"
     private val SETTINGS = mapOf(
