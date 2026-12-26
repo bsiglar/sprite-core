@@ -129,7 +129,7 @@ describe("routing", () => {
     await b.next((m) => m.ctl === "accepted");
     expect(pusher.sent).toHaveLength(1);
     expect(pusher.sent[0]!.tokens).toEqual(["fcm-123"]);
-    expect(pusher.sent[0]!.payload).toMatchObject({ id: reply.id, type: "msg.agent", summary: "Hi." });
+    expect(pusher.sent[0]!.payload).toEqual({ pair: p.pair, id: reply.id });
 
     const polled = await api(`/v0/pairs/${p.pair}/envelopes?wait=1`, { token: p.deviceToken });
     expect(polled.json.envelopes.map((e: Envelope) => e.id)).toEqual([reply.id]);

@@ -550,8 +550,10 @@ private fun StartupCard(hub: Hub) {
 internal fun ComputerAway(hub: Hub, v: Vendor, onBack: () -> Unit) {
     val state by hub.relay.state.collectAsStateWithLifecycle()
     val problem by hub.relay.error.collectAsStateWithLifecycle()
+    val trouble by hub.relay.trouble.collectAsStateWithLifecycle()
     Step(
-        v, Scene.TERMINAL, 1, 2, if (state == RelayState.CONNECTING) "Connecting…" else "Computer offline", problem ?: "Keep the command running",
+        v, Scene.TERMINAL, 1, 2, if (state == RelayState.CONNECTING) "Connecting…" else trouble?.title?.removeSuffix(".") ?: "Computer offline",
+        trouble?.steps?.joinToString(" ") ?: problem ?: "Keep the command running",
         onBack = onBack, bottom = { QuietButton("Unlink and start over") { hub.unpair() } },
     ) { Spinner(v) }
 }

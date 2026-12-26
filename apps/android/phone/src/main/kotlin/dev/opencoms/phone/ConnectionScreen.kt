@@ -40,6 +40,7 @@ internal fun ConnectionDetailsScreen(hub: Hub, onBack: () -> Unit) {
     val keys by hub.connections.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
     val relay by hub.relay.state.collectAsStateWithLifecycle()
+    val trouble by hub.relay.trouble.collectAsStateWithLifecycle()
     val reach by hub.computer.reach.collectAsStateWithLifecycle()
     val setup by hub.computer.state.collectAsStateWithLifecycle()
     val models by hub.models.state.collectAsStateWithLifecycle()
@@ -54,7 +55,7 @@ internal fun ConnectionDetailsScreen(hub: Hub, onBack: () -> Unit) {
     KeepAsking(hub, relay)
     val clock24 = DateFormat.is24HourFormat(LocalContext.current)
     Page(onBack, title = "Connection details") {
-        for (d in ConnectionDetails.all(keys, checks, agents, relay, reach, setup, models?.agents.orEmpty(), clock24 = clock24)) {
+        for (d in ConnectionDetails.all(keys, checks, agents, relay, reach, setup, models?.agents.orEmpty(), clock24 = clock24, trouble = trouble)) {
             Spacer(Modifier.height(12.dp))
             DetailCard(d)
         }

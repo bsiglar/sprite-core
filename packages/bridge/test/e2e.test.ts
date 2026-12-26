@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateKeyPair, makeEnvelope, startRelay, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, parsePairingUrl } from "../src/index.js";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { RelayLink } from "../src/link.js";
 
 let relay: Relay;
@@ -155,6 +157,20 @@ describe("bridge behaviour", () => {
     (link as any).ws._socket.pause(); // nothing arrives any more, and no close either
     await until(() => states.length >= 3);
     expect(states.slice(0, 3)).toEqual(["open", "closed", "open"]);
+  });
+
+  it("says once that the relay is full, and asks less and less often", async () => {
+    let asked = 0;
+    const full = createServer().on("upgrade", (_q, s) => (asked++, s.end("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")));
+    await new Promise<void>((r) => full.listen(0, "127.0.0.1", r));
+    const said: string[] = [];
+    const link = new RelayLink({ relayUrl: `http://127.0.0.1:${(full.address() as AddressInfo).port}`, pair: "p_1", token: "b_p_1.x", onEnvelope: () => {}, log: (m) => said.push(m) });
+    cleanups.push(() => (link.close(), void full.close()));
+    void link.connect();
+    await until(() => asked === 2);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(asked).toBe(2);
+    expect(said).toEqual([expect.stringContaining("relay is full")]);
   });
 
   it("sends again what a dead connection swallowed, and only that", async () => {

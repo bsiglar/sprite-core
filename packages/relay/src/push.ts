@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
-export interface PushPayload { pair: string; id: string; type: string; agent?: string; summary?: string }
+/** All that Google gets besides the phone's push address: which message to fetch, not who wrote it or what kind it is. */
+export interface PushPayload { pair: string; id: string }
 
 export interface Pusher {
   send(tokens: string[], payload: PushPayload): Promise<void>;
@@ -63,8 +64,7 @@ export class FcmPusher implements Pusher {
   async send(tokens: string[], payload: PushPayload) {
     if (!tokens.length) return;
     const at = await this.accessToken();
-    const data: Record<string, string> = {};
-    for (const [k, v] of Object.entries(payload)) if (v !== undefined) data[k] = String(v);
+    const data = { pair: payload.pair, id: payload.id };
     await Promise.all(
       tokens.map((token) =>
         this.fetchImpl(`https://fcm.googleapis.com/v1/projects/${this.sa.project_id}/messages:send`, {
