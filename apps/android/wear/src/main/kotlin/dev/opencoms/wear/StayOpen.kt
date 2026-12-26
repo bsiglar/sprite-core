@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,7 +94,16 @@ internal fun RestingScreen(brand: AiBrand?, note: String?, minute: Int) {
 
 /** An answer that came while you were elsewhere. It says nothing until it's tapped. */
 @Composable
-internal fun ReplyWaiting(name: String, brand: AiBrand, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+internal fun ReplyWaiting(name: String, brand: AiBrand, small: Boolean, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    if (small) {
+        Box(
+            modifier.size(44.dp, 30.dp).clickable(onClickLabel = "Open", onClick = onOpen).semantics { contentDescription = "$name replied" },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White).padding(1.5.dp)) { LogoFace(brand, 21.dp) }
+        }
+        return
+    }
     Row(
         modifier.clip(CircleShape).background(Color(0xF0222A35)).clickable(onClickLabel = "Open", onClick = onOpen).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),

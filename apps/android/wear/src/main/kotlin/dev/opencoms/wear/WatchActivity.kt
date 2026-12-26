@@ -157,8 +157,8 @@ class WatchActivity : ComponentActivity() {
             agent = { currentAgent },
             onProblem = { notHeard = it },
         )
-        lifecycle.addObserver(
-            AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+        try {
+            lifecycle.addObserver(AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
                 override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                     resting.value = true
                     rest()
@@ -168,8 +168,11 @@ class WatchActivity : ComponentActivity() {
                     resting.value = false
                     if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) wake()
                 }
-            }),
-        )
+            }))
+        } catch (e: NoClassDefFoundError) {
+            // The manifest doesn't insist on the watch's own library. Without it the screen just goes dark.
+            Log.w(WatchHub.TAG, "no always-on screen here", e)
+        }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             MaterialTheme {
@@ -663,8 +666,10 @@ fun WatchScreen(
         }
         val unheard by hub.unheard.collectAsStateWithLifecycle()
         val waiting = unheard.asReversed().firstNotNullOfOrNull { id -> contacts.firstOrNull { it.id == id } }
-        if (waiting != null && !listening && dial.onTurn == null) {
-            ReplyWaiting(waiting.name, Brands.of(waiting.kind, waiting.name), Modifier.align(Alignment.TopCenter).padding(top = 14.dp)) {
+        if (waiting != null && !listening && !resting && dial.onTurn == null) {
+            // Words on screen stay readable: then only its logo, above them.
+            val small = shown != null && !onLogo
+            ReplyWaiting(waiting.name, Brands.of(waiting.kind, waiting.name), small, Modifier.align(Alignment.TopCenter).padding(top = if (small) 0.dp else 14.dp)) {
                 scope.launch { pager.scrollToPage(contacts.indexOf(waiting)) }
                 hub.play(waiting.id)
             }

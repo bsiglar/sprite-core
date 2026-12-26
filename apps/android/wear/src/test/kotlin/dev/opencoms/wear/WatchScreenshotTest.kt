@@ -140,7 +140,9 @@ class WatchScreenshotTest {
     @Test fun replyFromAnotherAgentOnSmallWatch() {
         show(); claude(AgentState(last = r)); sees(r.text)
         hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:chatgpt")); settle()
-        sees("ChatGPT replied"); shot("small-23-reply-waiting")
+        rule.onNodeWithContentDescription("ChatGPT replied").assertIsDisplayed(); shot("small-23-reply-waiting")
+        rule.onNodeWithContentDescription("ChatGPT replied").performClick(); settle()
+        assertEquals("pc:chatgpt", hub.shown)
     }
 
     /** The wrist is turned away: the app is still there, and nearly black. */
