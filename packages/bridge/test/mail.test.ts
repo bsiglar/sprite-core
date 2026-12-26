@@ -22,6 +22,8 @@ describe("mail in a reply", () => {
   it("forgives a wrong or missing end, and leaves faces and code alone", () => {
     expect(takeMail("<<<message>>>Hi<<</message>>> Done.")).toEqual({ text: "Done.", mail: [{ kind: "message", text: "Hi" }] });
     expect(takeMail("<<<question>>>\nWhich one?")).toEqual({ text: "", mail: [{ kind: "question", text: "Which one?" }] });
+    for (const next of ["<<<message>>>", '<<<message urgent="Now">>>'])
+      expect(takeMail(`<<<message>>>\nOne\n${next}\nTwo\n<<<end>>>\nDone.`)).toMatchObject({ text: "Done.", mail: [{ text: "One" }, { text: "Two" }] });
     const other = "<<<happy>>>Hi. `cat <<<x` and a << b\n";
     expect(takeMail(other)).toEqual({ text: other, mail: [] });
   });

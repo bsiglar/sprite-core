@@ -23,7 +23,8 @@ export interface Mail {
 }
 
 const OPEN = /<<<\s*(message|question)\b([^>\n]*)>>>/i;
-const CLOSE = /<<<\s*\/?\s*(?:end|message|question)\s*>>>/i;
+/** The next block also ends one the agent forgot to close. */
+const CLOSE = /<<<\s*(?:\/?\s*end|\/\s*(?:message|question))\s*>>>|(?=<<<\s*(?:message|question)\b[^>\n]*>>>)/i;
 /** in one reply */
 const MAX_MAIL = 5;
 const MAX_LATER_MS = 30 * 24 * 3_600_000;
