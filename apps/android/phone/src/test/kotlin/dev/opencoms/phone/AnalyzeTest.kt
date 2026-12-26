@@ -49,6 +49,40 @@ class AnalyzeTest {
         assertTrue("half and half is not clear", new.names.isEmpty())
     }
 
+    private fun line(from: Int, to: Int, who: Int, heard: Int? = null) = TranscriptLine(from * 1_000L, "x", who, to * 1_000L, heard)
+    private fun talk(vararg l: TranscriptLine, names: Map<Int, String> = emptyMap(), me: Set<Int> = emptySet()) = SavedRecording(Recording("x", 0, 60_000), l.toList(), names = names, me = me)
+
+    /** The reason to write it down again is often that one name stood for two people. Which of them it was, only the person knows. */
+    @Test fun aSpeakerWhoWasTwoPeopleLeavesTheNameOpen() {
+        val apart = WrittenDown(listOf(line(0, 20, 1), line(20, 30, 2), line(30, 49, 3)), mapOf(3 to "Danny"))
+        val new = talk(line(0, 20, 1), line(20, 30, 2), line(30, 49, 1), names = mapOf(1 to "Dana"), me = setOf(2)).rewritten(apart)
+        assertTrue(new.names.isEmpty()); assertEquals(setOf(2), new.me)
+        assertEquals(listOf("Dana?", "Me", "Dana?"), (1..3).map(new::label))
+        val mine = talk(line(0, 20, 1), line(20, 30, 2), line(30, 49, 1), me = setOf(1)).rewritten(apart)
+        assertTrue("a stranger must not become me", mine.me.isEmpty())
+        // A short stray bit doesn't take the name away.
+        val stray = talk(line(0, 40, 1), names = mapOf(1 to "Dana")).rewritten(WrittenDown(listOf(line(0, 38, 1), line(38, 39, 2))))
+        assertEquals(mapOf(1 to "Dana"), stray.names); assertEquals("Dana?", stray.label(2))
+    }
+
+    @Test fun onePersonHeardAsTwoKeepsTheName() {
+        val new = talk(line(0, 10, 1), line(10, 20, 2), line(20, 30, 3), names = mapOf(1 to "Dana", 3 to "Dana"), me = setOf(2)).rewritten(WrittenDown(listOf(line(0, 10, 1), line(10, 20, 2), line(20, 30, 1))))
+        assertEquals(mapOf(1 to "Dana"), new.names); assertEquals(setOf(2), new.me)
+    }
+
+    @Test fun linesGivenToSomebodyByHandStayWithThem() {
+        val old = talk(line(0, 10, 1), line(10, 20, 2), line(20, 24, 3, heard = 1), line(24, 40, 1), names = mapOf(1 to "Dana", 3 to "Sam"), me = setOf(2))
+        val same = old.rewritten(WrittenDown(listOf(line(0, 10, 1), line(10, 20, 2), line(20, 24, 1), line(24, 40, 1))))
+        assertEquals(listOf("Dana", "Me", "Sam", "Dana"), same.lines!!.map { same.label(it.who) }); assertEquals(1, same.lines!![2].heard)
+        val right = old.rewritten(WrittenDown(listOf(line(0, 10, 1), line(10, 20, 2), line(20, 24, 3), line(24, 40, 1))))
+        assertEquals("Sam", right.label(3)); assertNull(right.lines!![2].heard)
+        // The new text runs on over the line that was moved.
+        assertEquals(listOf(20_000L, 24_000L), old.cutsByHand())
+        val words = (0 until 40).joinToString(",") { """{"text":"w$it ","start":$it,"end":${it + 0.9},"type":"word","speaker_id":"${if (it in 10..19) "b" else "a"}"}""" }
+        val long = old.rewritten(ElevenTranscriber.read("""{"words":[$words]}""", old.cutsByHand()))
+        assertEquals(listOf("Dana", "Me", "Sam", "Dana"), long.lines!!.map { long.label(it.who) })
+    }
+
     @Test fun writingAgainKeepsTheOldText() {
         val c = RecorderCenter(ApplicationProvider.getApplicationContext(), CoroutineScope(Dispatchers.Unconfined))
         c.canTranscribe = { true }
@@ -56,12 +90,12 @@ class AnalyzeTest {
         c.transcribe = { WrittenDown(listOf(TranscriptLine(0, "Helo", 1, 1_000)), raw = "{\"n\":1}") }
         runBlocking { c.writeAll() }
         c.name("again", 1, "Dana")
-        var people: Int? = null
-        c.transcribeAgain = { _, n -> people = n; WrittenDown(listOf(TranscriptLine(0, "Hello", 1, 1_000)), raw = "{\"n\":2}") }
+        var asked: Again? = null
+        c.transcribeAgain = { _, why -> asked = why; WrittenDown(listOf(TranscriptLine(0, "Hello", 1, 1_000)), raw = "{\"n\":2}") }
         fun wait() = runBlocking { withTimeout(10_000) { c.working.first { it == null || it.failed } } }.also { assertNull(it) }
         fun text() = c.shelf.page("again")!!.let { "${it.label(1)}: ${it.lines!!.single().text} ${c.shelf.words("again").readText()}" }
-        c.writeAgain("again", 2); wait()
-        assertEquals(2, people); assertEquals("Dana: Hello {\"n\":2}", text())
+        c.writeAgain("again", Again.JOINED); wait()
+        assertEquals(Again.JOINED, asked); assertEquals("Dana: Hello {\"n\":2}", text())
         c.goBack("again"); wait(); assertEquals("Dana: Helo {\"n\":1}", text())
 
         val out = java.io.ByteArrayOutputStream()
@@ -69,6 +103,10 @@ class AnalyzeTest {
         c.delete("again"); assertTrue(c.shelf.old("again").all().isEmpty())
         readAllFrom(c.shelf, out.toByteArray().inputStream()); c.reload()
         c.goBack("again"); wait(); assertEquals("both came back from the file", "Dana: Hello {\"n\":2}", text())
+        c.transcribeAgain = { _, _ -> WrittenDown(listOf(TranscriptLine(0, "Hallo", 1, 1_000)), raw = "{\"n\":3}") }
+        c.writeAgain("again", Again.WORDS); wait()
+        val seen = (1..3).map { c.goBack("again"); wait(); c.shelf.page("again")!!.lines!!.single().text }
+        assertEquals("every text can be reached", setOf("Helo", "Hello", "Hallo"), seen.toSet())
         c.delete("again")
     }
 

@@ -12,32 +12,61 @@ data class LineTone(val db: Float, val hz: Float? = null, val pace: Float? = nul
 /** Something that is being worked out about a recording. [failed] = it isn't any more, and [what] says why. */
 internal data class Working(val id: String, val what: String, val failed: Boolean = false)
 
+/** Why it's written down once more, and what the speech service is told for it. The two numbers are inside its limits (0.1 to 0.4, usually 0.22) and not tried yet. */
+internal enum class Again(val title: String, val detail: String, val settings: Map<String, String> = emptyMap()) {
+    JOINED("Two people became one", "Listens harder for differences", mapOf("diarization_threshold" to "0.12")),
+    SPLIT("One person became two", "Lets small differences pass", mapOf("diarization_threshold" to "0.35")),
+    WORDS("The words are wrong", "Once more, the same way"),
+}
+
 /**
  * The same recording with a new text. Speakers are counted anew in every text, so names go to whoever talks at the same
- * moments, and only where that is clear.
+ * moments. When one speaker turns out to be two people, nobody knows which of them had the name: then it's only suggested,
+ * for both. Lines that were given to somebody by hand stay with them.
  */
 internal fun SavedRecording.rewritten(t: WrittenDown): SavedRecording {
-    val shared = HashMap<Pair<Int, Int>, Long>()
-    val total = HashMap<Int, Long>()
     val before = spans(lines.orEmpty())
-    for ((who, from, to) in spans(t.lines)) {
+    val after = spans(t.lines)
+    /** by name where there is one, since two old speakers can be the same person */
+    fun person(old: Int): Any = known(old) ?: old
+    val total = HashMap<Int, Long>()
+    val shared = HashMap<Int, HashMap<Any, Long>>()
+    for ((who, from, to) in after) {
         total.merge(who, to - from, Long::plus)
         for ((old, a, b) in before) {
             val both = minOf(to, b) - maxOf(from, a)
-            if (both > 0) shared.merge(who to old, both, Long::plus)
+            if (both > 0) shared.getOrPut(who) { HashMap() }.merge(person(old), both, Long::plus)
         }
     }
-    val was = total.keys.mapNotNull { who ->
-        val old = shared.filterKeys { it.first == who }.maxByOrNull { it.value } ?: return@mapNotNull null
-        (who to old.key.second).takeIf { old.value * 2 > total.getValue(who) }
-    }.toMap()
+    val people = HashMap<Int, Any>()
+    val maybe = HashMap<Int, String>()
+    shared.mapNotNull { (who, m) -> m.maxByOrNull { it.value }?.takeIf { it.value * 2 > total.getValue(who) }?.let { Triple(who, it.key, it.value) } }
+        .groupBy { it.second }.forEach { (person, found) ->
+            val most = found.maxByOrNull { it.third }!!
+            val clear = most.third >= found.sumOf { it.third } * SURELY
+            if (clear) people[most.first] = person
+            if (person is String) found.forEach { if (!clear || it != most) maybe[it.first] = person }
+        }
+    val byHand = before.filterIndexed { i, _ -> lines!![i].heard != null }
+    val new = t.lines.mapIndexed { i, l ->
+        val (_, from, to) = after[i]
+        val old = byHand.firstOrNull { (_, a, b) -> (minOf(to, b) - maxOf(from, a)) * 2 > to - from }?.first ?: return@mapIndexed l
+        val who = people.entries.firstOrNull { it.value == person(old) }?.key ?: ((people.keys + total.keys).maxOrNull()!! + 1).also { people[it] = person(old) }
+        if (who == l.who) l else l.copy(speaker = who, heard = l.who)
+    }
     return copy(
-        lines = t.lines, by = t.by, guesses = t.guesses, problem = null, tones = emptyMap(),
-        names = was.mapNotNull { (who, old) -> names[old]?.let { who to it } }.toMap(),
-        me = was.filterValues { it in me }.keys,
-        voices = was.mapNotNull { (who, old) -> voices[old]?.let { who to it } }.toMap(),
+        lines = new, by = t.by, guesses = t.guesses + maybe, problem = null, tones = emptyMap(),
+        names = people.filterValues { it is String && it != ME }.mapValues { it.value as String },
+        me = people.filterValues { it == ME }.keys.toSet(),
+        voices = people.mapNotNull { (who, person) -> voices[person as? Int]?.let { who to it } }.toMap(),
     )
 }
+
+/** A stray "mm" given to somebody else doesn't put a name in doubt. */
+private const val SURELY = 0.9
+
+/** Where lines begin and end that were given to somebody by hand. A new text is cut there too, or they would drown in a longer line. */
+internal fun SavedRecording.cutsByHand(): List<Long> = spans(lines.orEmpty()).filterIndexed { i, _ -> lines!![i].heard != null }.flatMap { listOf(it.second, it.third) }
 
 private fun spans(lines: List<TranscriptLine>) = lines.mapIndexed { i, l -> Triple(l.who, l.at, maxOf(l.end ?: lines.getOrNull(i + 1)?.at ?: (l.at + 1_000), l.at + 1)) }
 

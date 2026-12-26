@@ -36,7 +36,7 @@ internal fun AnalyzePage(
     when (at) {
         Closer.ASK -> AskPage(r, center, agents, onAsk, leave)
         Closer.VOICES -> VoicesPage(center, r, leave)
-        Closer.AGAIN -> AgainPage(leave) { people -> at = Closer.MENU; center.writeAgain(r.id, people) }
+        Closer.AGAIN -> AgainPage(leave) { why -> at = Closer.MENU; center.writeAgain(r.id, why) }
         Closer.MENU -> {
             BackHandler(onBack = leave)
             val working by center.working.collectAsStateWithLifecycle()
@@ -178,18 +178,18 @@ private fun Consent(title: String, text: String, yes: String, onDone: () -> Unit
     }
 }
 
-/** Knowing how many people talk helps the speech service most to keep them apart. */
+/** Its only page: what is wrong decides how the speech service listens. */
 @Composable
-private fun AgainPage(onBack: () -> Unit, onStart: (Int?) -> Unit) {
+private fun AgainPage(onBack: () -> Unit, onStart: (Again) -> Unit) {
     BackHandler(onBack = onBack)
     Page(onBack, title = "Write it down again") {
         Spacer(Modifier.height(24.dp))
-        Heading("How many people talk?", "ElevenLabs gets the sound again. It costs as much as the first time. Your names and the text you have now are kept.")
+        Heading("What is wrong?", "ElevenLabs gets the sound again. It costs as much as the first time. Your names and the text you have now are kept.")
         Spacer(Modifier.height(24.dp))
         CardGroup {
-            (listOf<Int?>(null) + (1..8)).forEachIndexed { i, n ->
+            Again.entries.forEachIndexed { i, why ->
                 if (i > 0) RowDivider()
-                ListRow(if (n == null) "Not sure" else if (n == 1) "1 person" else "$n people", onClick = { onStart(n) }, leading = { Icon(Glyph.MIC, Ink, 24.dp) }) { RowStatus(false) }
+                ListRow(why.title, why.detail, onClick = { onStart(why) }, leading = { Icon(Glyph.MIC, Ink, 24.dp) }) { RowStatus(false) }
             }
         }
         Spacer(Modifier.height(24.dp))
