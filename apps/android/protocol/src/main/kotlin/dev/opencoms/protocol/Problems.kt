@@ -33,6 +33,13 @@ object Problems {
 
     val COMPUTER_AWAY = Problem("Your computer isn't answering.", listOf("Check that it's on and online.", "Run ${command()} there, then send your message again."))
 
+    /** Everyone shares one relay, and it has a limit. [again]: the time it works again, if it said so. */
+    fun relayFull(again: String? = null) =
+        if (again != null) Problem("OpenComs has reached its limit for today.", listOf("Your phone and computer are fine.", "It works again at $again."))
+        else Problem("OpenComs is full right now.", listOf("Your phone and computer are fine.", "Try again later."))
+
+    val RELAY_DOWN = Problem("OpenComs isn't working right now.", listOf("Your phone and computer are fine.", "Try again in a few minutes."))
+
     /**
      * [name]: the AI as the person knows it. [vendor]: its id, such as "grok".
      * [linking]: the person is linking it right now, on a screen with its own Try again button.

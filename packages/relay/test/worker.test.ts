@@ -216,6 +216,31 @@ describe("hosted relay on Cloudflare Workers", () => {
     await c.close();
   });
 
+  it("knows nothing about made-up pairings, and pairs as before", async () => {
+    for (const path of ["/v0/pairs/p_madeup", "/v0/pairs/p_madeup/envelopes", "/mcp/p_madeup/x"]) expect((await api(path)).status).toBe(404);
+    expect((await api("/v0/pairs/p_madeup/claim", { body: { code: "x" } })).status).toBe(404);
+    expect((await api("/v0/ws?token=d_p_madeup.x")).status).toBe(401);
+    expect((await api(`/v0/pairs/${(await pairUp()).pair}/envelopes`)).status).toBe(401);
+  });
+
+  it("brings unconfirmed progress to a phone that connects again, once", async () => {
+    const p = await pairUp();
+    const b = openWs(p.bridgeToken);
+    const dead = openWs(p.deviceToken);
+    await Promise.all([b.ready, dead.ready]);
+    const e = makeEnvelope({ pair: p.pair, from: "bridge", type: "status", body: { state: "working" } });
+    b.ws.send(JSON.stringify(e));
+    await dead.next((m) => m.id === e.id); // seen, never confirmed
+    dead.ws.terminate();
+    const d = openWs(p.deviceToken);
+    await d.next((m) => m.id === e.id);
+    d.ws.send(JSON.stringify({ ctl: "ack", ids: [e.id] }));
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await api(`/v0/pairs/${p.pair}/envelopes`, { token: p.deviceToken })).json.envelopes).toEqual([]);
+    b.ws.close();
+    d.ws.close();
+  });
+
   it("remote MCP: six tools, sealed notify_me for secure pairs", async () => {
     const p = await pairUp(true);
     const d = openWs(p.deviceToken);

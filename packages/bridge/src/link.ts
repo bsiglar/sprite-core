@@ -54,6 +54,8 @@ export interface LinkOptions {
   log?: (m: string) => void;
 }
 
+/** The longest wait before asking a relay again that turned us away. */
+const REFUSED_MAX_MS = 5 * 60_000;
 /** How long a message is worth sending again. */
 const RESEND_MS = 60 * 60_000;
 
@@ -66,6 +68,8 @@ export class RelayLink {
   private ws: WebSocket | null = null;
   private closed = false;
   private backoff = 500;
+  /** Times in a row the relay answered but let nobody in: full, or in trouble. */
+  private refused = 0;
   private seen = new Set<string>();
   private handling = new Set<string>();
   /** Sent, but the relay hasn't said it has them. A dead connection swallows messages without an error. */
@@ -98,6 +102,7 @@ export class RelayLink {
       ws.on("pong", () => (alive = true));
       ws.on("open", () => {
         opened = true;
+        this.refused = 0;
         this.backoff = 500;
         this.resend(ws);
         this.o.onState?.("open");
@@ -109,11 +114,21 @@ export class RelayLink {
         this.o.onState?.("closed");
         if (code === 4001) this.closed = true; // unlinked
         if (this.closed) return resolve();
-        const wait = this.backoff;
+        // Every computer coming back every few seconds would keep a full relay full.
+        const wait = opened || !this.refused ? this.backoff : Math.min(1000 * 2 ** this.refused, REFUSED_MAX_MS) * (0.75 + Math.random() / 2);
         this.backoff = Math.min(this.backoff * 2, 15_000);
         setTimeout(() => void this.connect().then(() => !opened && resolve()), wait);
       });
-      ws.on("error", (e) => this.o.log?.(`relay connection error: ${e.message}`));
+      ws.on("error", (e) => {
+        const status = Number(/server response: (\d+)/.exec(e.message)?.[1]);
+        if (!status) {
+          this.refused = 0;
+          return this.o.log?.(`relay connection error: ${e.message}`);
+        }
+        this.refused++;
+        if (status !== 429 && status !== 503) this.o.log?.(`relay connection error: ${e.message}`);
+        else if (this.refused === 1) this.o.log?.("The OpenComs relay is full right now. Your computer is fine. This keeps trying by itself.");
+      });
     });
   }
 

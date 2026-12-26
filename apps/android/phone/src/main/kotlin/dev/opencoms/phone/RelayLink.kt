@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.PairAcceptBody
+import dev.opencoms.protocol.Problem
 import dev.opencoms.protocol.Problems
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.Senders
@@ -66,13 +67,33 @@ internal fun refusal(link: PairingLink, play: Boolean = BuildConfig.PLAY): Strin
     if (!play || link.secure && link.relayUrl.startsWith("https://")) null
     else "This app needs an encrypted connection. On the computer, run ${Problems.command()} without --local or --no-e2e. Then scan the new code."
 
+/** The relay answered, but can't work. Not the person's internet, and not their computer. [until]: when it works again, if known. */
+data class RelayTrouble(val full: Boolean, val until: Long? = null) {
+    companion object {
+        /** Null when [code] and [body] are about something else. */
+        fun of(code: Int, body: String, now: Long = System.currentTimeMillis()): RelayTrouble? {
+            val said = runCatching { Protocol.json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+            fun word(k: String) = runCatching { said?.get(k)?.jsonPrimitive?.content }.getOrNull()
+            return when {
+                word("reason") == "full" -> RelayTrouble(true, word("until")?.toLongOrNull()?.takeIf { it > now })
+                // Cloudflare's own page, before the relay is even asked: the day's requests are used up. They count from midnight UTC.
+                code == 429 && "1027" in body -> RelayTrouble(true, (now / DAY_MS + 1) * DAY_MS)
+                code >= 500 -> RelayTrouble(false)
+                else -> null
+            }
+        }
+
+        private const val DAY_MS = 24 * 60 * 60_000L
+    }
+}
+
 enum class RelayState { UNPAIRED, CONNECTING, ONLINE, OFFLINE }
 
 /**
  * Phone side of the relay: claim a pairing, then long-poll the mailbox and ack.
  * e=0 (LAN) pairings are plaintext; hosted pairings (e=1) use E2E suite x1.
  */
-class RelayLink(context: Context, private val scope: CoroutineScope, private val onEnvelope: (Envelope) -> Unit) {
+class RelayLink(private val context: Context, private val scope: CoroutineScope, private val onEnvelope: (Envelope) -> Unit) {
     private val prefs = context.getSharedPreferences("opencoms_relay", Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(if (prefs.contains(K_TOKEN)) RelayState.CONNECTING else RelayState.UNPAIRED)
@@ -80,6 +101,20 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    /** Set while the relay itself is the reason that nothing works. */
+    private val _trouble = MutableStateFlow<Problem?>(null)
+    val trouble: StateFlow<Problem?> = _trouble.asStateFlow()
+
+    private fun blame(t: RelayTrouble): Problem {
+        val p = if (!t.full) Problems.RELAY_DOWN else Problems.relayFull(t.until?.let { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) })
+        _trouble.value = p
+        _error.value = p.line
+        return p
+    }
+
+    /** At a relay on the person's own computer, a failure without a reason is the computer's. */
+    private fun troubleAt(url: String, code: Int, body: String) = RelayTrouble.of(code, body)?.takeIf { it.full || url.startsWith("https://") }
 
     val relayUrl: String? get() = prefs.getString(K_URL, null)
     val pair: String? get() = prefs.getString(K_PAIR, null)
@@ -128,7 +163,10 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
             }
             val resp = runCatching { Protocol.json.decodeFromString(ClaimResp.serializer(), text) }.getOrNull()
             val tok = resp?.deviceToken
-            if (code !in 200..299 || tok == null) error(refusedPairing(code))
+            if (code !in 200..299 || tok == null) {
+                val t = troubleAt(link.relayUrl, code, text)
+                error(if (t?.full == true) blame(t).line else refusedPairing(code))
+            }
             if (keys != null && link.secret != null) prove(link, keys, tok)
             rememberLeaving(joined = link.pair)
             prefs.edit().clear().putString(K_URL, link.relayUrl).putString(K_PAIR, link.pair).putString(K_TOKEN, Secrets.wrap(tok))
@@ -136,6 +174,7 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
             cachedKey = null
             unconfirmed.clear()
             _error.value = null
+            _trouble.value = null
             _state.value = RelayState.CONNECTING
             poller?.cancel()
             poller = scope.launch(Dispatchers.IO) { pollLoop() }
@@ -220,6 +259,7 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
         unconfirmed.clear()
         rememberLeaving()
         prefs.edit().clear().apply()
+        _trouble.value = null
         _state.value = RelayState.UNPAIRED
         sayGoodbye()
     }
@@ -299,7 +339,10 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
                 unconfirmed.remove(env.id)
             }
             val (code, answer) = http("POST", "$url/v0/pairs/$p/envelopes", text, token)
-            if (code !in 200..299) Log.w(TAG, "relay refused ${env.type}: $code $answer")
+            if (code !in 200..299) {
+                Log.w(TAG, "relay refused ${env.type}: $code $answer")
+                troubleAt(url, code, answer)?.let(::blame)
+            }
             code in 200..299
         } catch (e: Exception) {
             Log.w(TAG, "relay send failed", e)
@@ -354,6 +397,12 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
                         _state.value = RelayState.OFFLINE
                         pause(15_000)
                     }
+                    SocketEnd.FULL -> {
+                        _state.value = RelayState.OFFLINE
+                        wake.tryReceive() // from before this answer
+                        // Everyone's phone asking again and again would keep it full.
+                        pause((FULL_MS * (0.75 + Math.random() / 2)).toLong())
+                    }
                     SocketEnd.DROPPED -> {
                         // It was working: reconnect right away (backoff only grows while it keeps failing to open).
                         wsFails = 0
@@ -385,7 +434,16 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
                     delay(15_000)
                     continue
                 }
+                val t = troubleAt(url, code, text)
+                if (t != null) {
+                    blame(t)
+                    _state.value = RelayState.OFFLINE
+                    pause(if (t.full) FULL_MS else backoff)
+                    backoff = (backoff * 2).coerceAtMost(30_000)
+                    continue
+                }
                 if (code !in 200..299) error("HTTP $code")
+                _trouble.value = null
                 _state.value = RelayState.ONLINE
                 backoff = 1000L
                 val ids = Protocol.json.decodeFromString(PollResp.serializer(), text).envelopes.mapNotNull { handleRaw(it) }
@@ -394,6 +452,7 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
                 if (!scope.isActive) return
                 Log.i(TAG, "poll failed: ${e.message}")
                 _state.value = RelayState.OFFLINE
+                _trouble.value = null
                 _error.value = if (url.startsWith("https://")) "Can't connect. Check your phone's internet." else "Can't reach your computer. Is OpenComs running there?"
                 pause(backoff)
                 backoff = (backoff * 2).coerceAtMost(30_000)
@@ -443,7 +502,7 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
         }.onFailure { Log.w(TAG, "no network callback", it) }
     }
 
-    private enum class SocketEnd { NEVER_OPENED, DROPPED, FORGOTTEN }
+    private enum class SocketEnd { NEVER_OPENED, DROPPED, FORGOTTEN, FULL }
 
     private val ok by lazy {
         OkHttpClient.Builder().pingInterval(30, TimeUnit.SECONDS).readTimeout(0, TimeUnit.MILLISECONDS)
@@ -464,6 +523,7 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
                 opened = true
                 Timing.event("socket open")
                 _error.value = null
+                _trouble.value = null
                 resend(webSocket)
                 _state.value = RelayState.ONLINE
                 sendPushAddress()
@@ -492,7 +552,9 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "socket failed: ${t.message} ${response?.code}")
                 val c = response?.code
-                done.complete(if (c == 401 || c == 403) SocketEnd.FORGOTTEN else if (opened) SocketEnd.DROPPED else SocketEnd.NEVER_OPENED)
+                val t = if (c == null) null else troubleAt(url, c, runCatching { response.body?.string() }.getOrNull().orEmpty())
+                if (t != null) blame(t)
+                done.complete(if (c == 401 || c == 403) SocketEnd.FORGOTTEN else if (t?.full == true) SocketEnd.FULL else if (opened) SocketEnd.DROPPED else SocketEnd.NEVER_OPENED)
             }
         })
         ws = socket
@@ -561,6 +623,8 @@ class RelayLink(context: Context, private val scope: CoroutineScope, private val
         internal const val CONFIRM_MS = 4_000L
         /** Google gives an app about 20 seconds for a push */
         private const val FETCH_MS = 15_000L
+        /** how long to leave a full relay alone; opening the app asks at once */
+        private const val FULL_MS = 5 * 60_000L
         private const val RESEND_MS = 5 * 60_000L
         private const val K_URL = "url"
         private const val K_PAIR = "pair"
