@@ -36,6 +36,8 @@ Manual steps:
 
 ## 3. Use it
 - Watch: **press and hold anywhere, talk, let go**.
+- Watch: OpenComs stays open when your wrist turns away, until you leave it (home button or swipe it away). An answer is read out
+  only while you're still on that agent. Otherwise it waits as a message: tap it to open and hear it.
 - Watch: the side buttons can do things in OpenComs. Choose them in the phone app: tap the watch, then **Buttons**. Samsung keeps the
   round middle button (Watch 8 Classic, Ultra) locked until you run this once per watch, with the watch connected as in step 2:
   `adb shell pm grant dev.opencoms android.permission.WRITE_SECURE_SETTINGS`. OpenComs only uses it to borrow that button while it's on screen.
