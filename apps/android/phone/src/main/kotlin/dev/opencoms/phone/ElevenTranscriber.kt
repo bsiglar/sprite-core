@@ -22,8 +22,8 @@ internal object ElevenTranscriber {
     /** The answer only comes once all of it is written down. */
     private val http: OkHttpClient by lazy { speechHttp.newBuilder().writeTimeout(2, TimeUnit.MINUTES).readTimeout(20, TimeUnit.MINUTES).build() }
 
-    suspend fun transcribe(key: String, sound: File, pauses: List<Long> = emptyList(), people: Int? = null, url: String = "https://api.elevenlabs.io/v1/speech-to-text"): WrittenDown = withContext(Dispatchers.IO) {
-        val settings = if (people == null) SETTINGS else SETTINGS + ("num_speakers" to "$people")
+    suspend fun transcribe(key: String, sound: File, pauses: List<Long> = emptyList(), more: Map<String, String> = emptyMap(), url: String = "https://api.elevenlabs.io/v1/speech-to-text"): WrittenDown = withContext(Dispatchers.IO) {
+        val settings = SETTINGS + more
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("model_id", MODEL)
             .apply { settings.forEach { (k, v) -> addFormDataPart(k, v) } }
