@@ -86,11 +86,11 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
   // GET envelopes?wait=25 (long poll)
   if (method === "GET" && action === "envelopes") {
     const deadline = Date.now() + Math.min(Number(req.wait ?? 0) || 0, 55) * 1000;
-    let pending = hub.store.pending(pair.id, side);
+    let pending = hub.waiting(pair.id, side);
     while (!pending.length && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 100));
       if (h.gone?.()) break;
-      pending = hub.store.pending(pair.id, side);
+      pending = hub.waiting(pair.id, side);
     }
     return answer(200, { envelopes: pending, ...online() });
   }
@@ -113,7 +113,7 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
   if (method === "POST" && action === "leave" && auth.device) {
     const b = (await req.json()) as { pushToken?: string } | undefined;
     if (removeDevice(pair, auth.device, b?.pushToken)) {
-      hub.store.clear(pair.id, "device");
+      hub.clear(pair.id, "device");
       hub.drainMcpInbox(pair.id);
     }
     h.save();
@@ -147,6 +147,7 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
 
   // DELETE: unlink (either side) revokes everything
   if (method === "DELETE" && !action) {
+    for (const s of ["bridge", "device"] as const) hub.clear(pair.id, s);
     await h.forget();
     h.log?.(`pair ${pair.id} unlinked`);
     return answer(200, { ok: true });

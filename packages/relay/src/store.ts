@@ -28,6 +28,8 @@ export interface PairRecord {
 interface Snapshot { pairs: PairRecord[]; mail: Record<string, { bridge: Envelope[]; device: Envelope[] }> }
 
 export const MAILBOX_LIMIT = 500;
+/** What may wait for one side of a pairing at the hosted relay. The oldest goes first. */
+export const MAILBOX_BYTES = 20 * 1024 * 1024;
 export const MAIL_TTL_MS = 24 * 60 * 60 * 1000;
 export const CODE_TTL_MS = 10 * 60 * 1000;
 /** A pairing no computer ever connected to. */

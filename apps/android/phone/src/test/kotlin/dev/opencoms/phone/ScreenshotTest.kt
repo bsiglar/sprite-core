@@ -15,6 +15,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -155,7 +161,9 @@ class ScreenshotTest {
             TranscriptLine(19_500, "Good. I'll tell the testers today and send them the new build.", 2),
         )
         val r = SavedRecording(Recording("a", 1_798_207_200_000, 1_934_000, listOf(17_500, 24_000), true, places = listOf(Place(0, 40.7484, -73.9857))), lines, me = setOf(1), guesses = mapOf(2 to "Dana"))
-        force(c, "_all", listOf(r, SavedRecording(Recording("b", 1_798_120_800_000, 312_000, ended = true), problem = "Out of credits.")))
+        val b = SavedRecording(Recording("b", 1_798_120_800_000, 312_000, ended = true), problem = "Out of credits.")
+        c.shelf.save(r); c.shelf.save(b); c.shelf.sound("a").writeText("s")
+        force(c, "_all", listOf(r, b))
         force(c, "_running", mapOf("w" to RecordingNow(Recording("n", 0, marks = listOf(1_000)), 754_000, System.currentTimeMillis()))); settle()
         rule.onNodeWithText("Your watch").assertExists(); shot("65-recordings")
         rule.onNodeWithText("32:14 · 2 highlights").performClick(); settle()
@@ -164,12 +172,37 @@ class ScreenshotTest {
         press("Share"); menu("67-share"); tap("Text")
         tap("Who is this?"); rule.onNodeWithText("Heard in the talk").assertExists(); shot("68-who")
         press("Back")
-        tap("Look closer"); rule.onNodeWithText("Tone of voice").assertExists(); shot("70-look-closer")
+        tap("More"); rule.onNodeWithText("Tone of voice").assertExists(); shot("70-more")
         tap("Who is speaking"); tap("Me"); rule.onNodeWithText("Remember your voice?").assertExists(); tap("Not now"); shot("71-voices"); press("Back")
-        tap("Write it down again"); rule.onNodeWithText("What is wrong?").assertExists(); shot("72-again"); press("Back")
-        tap("Ask an agent"); shot("73-ask"); tap("What was decided?"); rule.onNodeWithText("Who do you ask?").assertExists(); shot("74-ask-who"); press("Back"); press("Back"); press("Back")
+        tap("Write it down again"); rule.onNodeWithText("What is wrong?").assertExists(); shot("72-again"); press("Back"); press("Back")
+        tap("Ask an agent"); shot("73-ask"); tap("What was decided?"); rule.onNodeWithText("Who do you ask?").assertExists(); shot("74-ask-who"); press("Back"); press("Back")
+        change()
         press("Back"); rule.onNodeWithText("5:12 · No text yet").performClick(); settle()
         rule.onNodeWithText("Out of credits.").assertExists(); rule.onNodeWithText("Try again").assertExists()
+    }
+
+    /** With the recording open: naming it, and putting right what was heard wrong. */
+    private fun change() {
+        fun page() = hub.recorder.shelf.page("a")!!
+        tap("Rename"); rule.onNode(hasSetTextAction()).performTextInput("Launch date"); settle(); shot("75-title"); tap("Save")
+        assertEquals("Launch date", page().title); rule.onNodeWithText("Launch date").assertExists()
+        // Scrolling to a node never returns while the test holds the clock.
+        repeat(3) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }; settle() }
+        rule.onNodeWithText("Delete recording").assertExists(); shot("76-lines")
+        // The last one with that name is in the text, not in the list of people.
+        rule.onAllNodesWithText("Dana?").onLast().performClick(); settle(); menu("77-name-menu"); tap("Only this line: someone else")
+        assertEquals(3, page().lines!!.last().who); rule.onNodeWithText("Who is this?").assertExists()
+        rule.onNode(hasSetTextAction()).performTextInput("Sam"); settle(); tap("Save"); assertEquals("Sam", page().known(3))
+        fun hold(text: String) { rule.onAllNodesWithText(text, substring = true).onLast().performSemanticsAction(SemanticsActions.OnLongClick); settle() }
+        hold("Good. I'll tell"); menu("78-line-menu"); tap("Fix the words")
+        rule.onNode(hasSetTextAction()).performTextReplacement("Good. I'll tell the testers tomorrow."); settle(); shot("79-words"); tap("Save")
+        assertEquals("Good. I'll tell the testers tomorrow.", page().lines!!.last().text)
+        val before = page().highlighted
+        hold("Good. I'll tell"); tap(if (3 in before) "Remove highlight" else "Highlight"); assertEquals(3 !in before, 3 in page().highlighted)
+        rule.onAllNodesWithText("Me").onLast().performClick(); settle(); tap("Rename this person"); tap("Two people?")
+        rule.onNodeWithText("Next").assertIsNotEnabled(); tap("They will be. Then it's the ninth."); shot("80-two-people"); tap("Next"); shot("81-another-person")
+        rule.onNode(hasSetTextAction()).performTextInput("Kim"); settle(); tap("Save")
+        assertEquals(listOf("Me", null, "Kim", "Sam"), page().lines!!.map { page().known(it.who) }); shot("82-changed")
     }
 
     /** A long wait says what the AI is doing, and for how long already. */

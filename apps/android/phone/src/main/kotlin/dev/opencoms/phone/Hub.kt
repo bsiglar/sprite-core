@@ -630,7 +630,7 @@ class Hub(private val context: Context) {
             var problem: String? = null
             val body = try {
                 // Only the demo makes answers up.
-                if (agentId.startsWith(PC)) Problems.COMPUTER_AWAY.reply(env.id)
+                if (agentId.startsWith(PC)) (relay.trouble.value ?: Problems.COMPUTER_AWAY).reply(env.id)
                 else Emotions.reply(backendFor(agentId).reply(Cast.byId(agentId), history, text), replyTo = env.id)
             } catch (e: Exception) {
                 Log.w(TAG, "backend failed", e)

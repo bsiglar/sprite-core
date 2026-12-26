@@ -3,7 +3,6 @@ package dev.opencoms.phone
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
@@ -13,8 +12,10 @@ import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,13 +30,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -56,8 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +67,6 @@ import dev.opencoms.protocol.RecordingNow
 import dev.opencoms.protocol.clock
 import dev.opencoms.ui.PlaceLog
 import kotlinx.coroutines.delay
-import java.io.File
 import java.util.Date
 
 private val Gold = Color(0xFFFFD166)
@@ -154,9 +150,11 @@ internal fun RecorderScreen(center: RecorderCenter, linked: Boolean, agents: Lis
             CardGroup {
                 all.forEachIndexed { i, r ->
                     if (i > 0) RowDivider()
-                    val marks = r.recording.marks.size
-                    val detail = listOfNotNull(clock(r.recording.durationMs), stars(marks).takeIf { marks > 0 }, if (r.id == writing) "Writing…" else r.problem?.let { "No text yet" })
-                    ListRow(whenRecorded(context, r.recording), detail.joinToString(" · "), onClick = { opened = r.id }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(false) }
+                    val marks = r.taps.size + r.marked.size
+                    val date = whenRecorded(context, r.recording)
+                    val heading = r.heading
+                    val detail = listOfNotNull(date.takeIf { heading != null }, clock(r.recording.durationMs), stars(marks).takeIf { marks > 0 }, if (r.id == writing) "Writing…" else r.problem?.let { "No text yet" })
+                    ListRow(heading ?: date, detail.joinToString(" · "), onClick = { opened = r.id }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(false) }
                 }
             }
         } else if (on && !busy) {
@@ -296,52 +294,85 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     val context = LocalContext.current
     /** the speaker who gets a name right now */
     var naming by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
-    val title = whenRecorded(context, r.recording)
+    /** the line whose words are being fixed */
+    var fixing by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
+    var titling by rememberSaveable(r.id) { mutableStateOf(false) }
+    val date = whenRecorded(context, r.recording)
     val sound = remember(r.id) { SoundOf(center.shelf.sound(r.id)) }
     DisposableEffect(sound) { onDispose { sound.close() } }
     var asking by remember { mutableStateOf(false) }
     var analyzing by rememberSaveable(r.id) { mutableStateOf(false) }
+    var question by rememberSaveable(r.id) { mutableStateOf(false) }
+    // Up here, so that the text is still where it was after one of the pages below.
+    val scroll = rememberLazyListState()
     if (analyzing) {
-        AnalyzePage(center, r, linked, agents, onAsk) { analyzing = false }
+        AnalyzePage(center, r, linked) { analyzing = false }
+        return
+    }
+    if (question) {
+        AskPage(r, center, agents, onAsk) { question = false }
+        return
+    }
+    if (titling) {
+        TitlePage(r, date, onSave = { center.title(r.id, it); titling = false }) { titling = false }
         return
     }
     naming?.let { who ->
-        NamePage(r, who, center.people(), sound, onName = { center.name(r.id, who, it); naming = null }) { naming = null }
+        NamePage(r, who, center.people(), sound, onName = { center.name(r.id, who, it); naming = null }, onSplit = { lines, name -> center.split(r.id, lines, name); naming = null }) { naming = null }
         return
+    }
+    fixing?.let { i ->
+        r.lines?.getOrNull(i)?.let { l ->
+            WordsPage(l, r.label(l.who), sound, onSave = { center.reword(r.id, i, l.text, it); fixing = null }) { fixing = null }
+            return
+        }
     }
     BackHandler(onBack = onBack)
     fun time(at: Long) = DateFormat.getTimeFormat(context).format(Date(r.recording.timeOf(at)))
     Column(Modifier.fillMaxSize()) {
-        TopBar(title, left = { BackButton(onBack) }, right = { ShareMenu(center, r) })
+        val heading = r.heading
+        TopBar(heading ?: date, left = { BackButton(onBack) }, right = { ShareMenu(center, r) }, onTitle = { sound.pause(); titling = true })
         val stars = remember(r) { r.highlighted }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val people = remember(r) { r.people }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    if (heading != null) Text(date, color = Muted, fontSize = 13.sp)
+                    QuietButton("Rename", Brand) { sound.pause(); titling = true }
+                }
+            }
+            if (!r.lines.isNullOrEmpty()) item {
+                CardGroup {
+                    ListRow("Ask an agent", "What was promised, what was decided…", onClick = { sound.pause(); question = true }, leading = { Icon(Glyph.SEND, Ink, 24.dp) }) { RowStatus(false) }
+                    RowDivider()
+                    ListRow("More", "Tone of voice, write it down again…", onClick = { sound.pause(); analyzing = true }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(false) }
+                }
                 Spacer(Modifier.height(12.dp))
-                BigButton(if (sound.playing) "Stop" else "Play ${clock(r.recording.durationMs)}") { if (sound.playing) sound.stop() else sound.play(0) }
+            }
+            if (people.isNotEmpty()) item {
+                CardGroup {
+                    people.forEachIndexed { i, person ->
+                        if (i > 0) RowDivider()
+                        val who = person.first()
+                        ListRow(r.label(who), if (r.known(who) == null) "Who is this?" else null, onClick = { sound.pause(); naming = who }, leading = { Face(r.label(who), r.known(who) != null) }) { RowStatus(r.known(who) != null) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            val marks = r.taps + r.marked
+            if (marks.isNotEmpty()) item {
+                CardGroup {
+                    marks.map { m -> m to r.lineOf(m)?.let { r.lines!![it] } }.map { (m, l) -> Triple(m, if (m in r.marked && l != null) l.at else m, l) }.sortedBy { it.second }.forEach { (mark, at, line) ->
+                        Line(at, time(at), null, line?.text ?: "Highlight", true, onHold = listOf(Choice("Remove highlight", "The recording stays as it is") { center.unstar(r.id, mark) })) {
+                            // A press comes after the words it's about.
+                            sound.play(if (mark in r.marked) at else (at - LEAD_MS).coerceAtLeast(0))
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
             }
             if (!r.lines.isNullOrEmpty()) item {
-                CardGroup { ListRow("Look closer", "Ask an agent, tone of voice, who is speaking", onClick = { sound.stop(); analyzing = true }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(false) } }
-                Spacer(Modifier.height(12.dp))
-            }
-            if (r.speakers.isNotEmpty()) item {
-                CardGroup {
-                    r.speakers.forEachIndexed { i, who ->
-                        if (i > 0) RowDivider()
-                        ListRow(r.label(who), if (r.known(who) == null) "Who is this?" else null, onClick = { sound.stop(); naming = who }, leading = { Face(r.label(who), r.known(who) != null) }) { RowStatus(r.known(who) != null) }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            if (r.recording.marks.isNotEmpty()) item {
-                CardGroup {
-                    r.recording.marks.forEach { at ->
-                        // the words said there, once there are any
-                        val words = r.copy(recording = r.recording.copy(marks = listOf(at))).highlighted.firstOrNull()?.let { r.lines?.get(it)?.text }
-                        Line(at, time(at), null, words ?: "Highlight", true) { sound.play((at - LEAD_MS).coerceAtLeast(0)) }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
+                Text("Tap a name or hold a line to change it.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             }
             val lines = r.lines
             when {
@@ -364,7 +395,15 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
                 else -> itemsIndexed(lines) { i, l ->
                     val place = r.recording.placeOf(l.at)
                     if (place != null && (i == 0 || r.recording.placeOf(lines[i - 1].at) != place)) PlaceLine(place)
-                    Line(l.at, time(l.at), r.label(l.who).takeIf { l.speaker != null || r.known(l.who) != null }, l.text, i in stars, r.speakers.map { it to r.label(it) }, { center.correct(r.id, i, it) }, r.tones[i]?.notes.orEmpty()) { sound.play(l.at) }
+                    val known = r.known(l.who)
+                    val names = listOf(Choice(if (known == null) "Name this person" else "Rename this person", if (known == null) "In all of their lines" else "$known, in all of their lines") { sound.pause(); naming = l.who }) +
+                        people.filter { l.who !in it }.map { p -> Choice("Only this line: ${r.label(p.first())}", "They said it") { center.correct(r.id, i, p.first()) } } +
+                        Choice("Only this line: someone else", "A new person") { r.newSpeaker.let { sound.pause(); center.correct(r.id, i, it); naming = it } }
+                    val change = listOf(
+                        Choice("Fix the words", if (l.first == null) "What was heard is kept too" else "You changed this line") { sound.pause(); fixing = i },
+                        if (i in stars) Choice("Remove highlight", "The recording stays as it is") { center.star(r.id, i) } else Choice("Highlight", "Adds it to the list above") { center.star(r.id, i) },
+                    )
+                    Line(l.at, time(l.at), r.label(l.who), l.text, i in stars, names, change, r.tones[i]?.notes.orEmpty()) { sound.play(l.at) }
                 }
             }
             item {
@@ -381,6 +420,8 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
                 }
             }
         }
+        // One that came back from a file may only have its text.
+        if (remember(r.id) { center.shelf.sound(r.id).exists() }) PlayerBar(sound, r.recording.durationMs)
     }
 }
 
@@ -395,37 +436,29 @@ internal fun Face(label: String, known: Boolean) {
 
 /** Who a speaker is: heard once more, then picked or typed. */
 @Composable
-private fun NamePage(r: SavedRecording, who: Int, people: List<String>, sound: SoundOf, onName: (String?) -> Unit, onBack: () -> Unit) {
-    BackHandler { sound.stop(); onBack() }
-    var typed by rememberSaveable(who) { mutableStateOf(r.names[who].orEmpty()) }
-    val sample = remember(r, who) { r.lines.orEmpty().filter { it.who == who }.maxByOrNull { it.text.length } }
-    fun pick(name: String?) { sound.stop(); onName(name) }
-    Page({ sound.stop(); onBack() }, title = r.label(who), bottom = { BigButton("Save", enabled = typed.isNotBlank()) { pick(typed) } }) {
-        Spacer(Modifier.height(24.dp))
-        Heading("Who is this?", sample?.let { "“${it.text.take(120)}${if (it.text.length > 120) "…" else ""}”" })
-        if (sample != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            QuietButton(if (sound.playing) "Stop" else "Listen", Brand) { if (sound.playing) sound.stop() else sound.play(sample.at) }
-        }
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = typed, onValueChange = { typed = it.take(60) }, placeholder = { Text("Name", color = Muted) }, singleLine = true, shape = RoundedCornerShape(16.dp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (typed.isNotBlank()) pick(typed) }), modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-        val offers = (listOf(ME) + listOfNotNull(r.voices[who], r.guesses[who]) + people).distinct().take(MAX_OFFERS)
-        CardGroup {
-            offers.forEachIndexed { i, name ->
-                if (i > 0) RowDivider()
-                val detail = if (name == r.voices[who]) "Sounds like them" else if (name == r.guesses[who] && name !in people) "Heard in the talk" else null
-                ListRow(name, detail, onClick = { pick(name) }, leading = { Face(name, true) }) { if (r.known(who) == name) RowStatus(true) }
-            }
-        }
-        if (r.label(who) != "Speaker $who") Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-            QuietButton("Not sure") { pick(null) }
-        }
-        Spacer(Modifier.height(24.dp))
+private fun NamePage(r: SavedRecording, who: Int, people: List<String>, sound: SoundOf, onName: (String?) -> Unit, onSplit: (Set<Int>, String?) -> Unit, onBack: () -> Unit) {
+    var splitting by rememberSaveable(who) { mutableStateOf(false) }
+    if (splitting) {
+        SplitPage(r, who, people, sound, onSplit) { splitting = false }
+        return
     }
+    val lines = remember(r, who) { r.sameAs(who).toSet().let { s -> r.lines.orEmpty().filter { it.who in s } } }
+    val sample = lines.maxByOrNull { it.text.length }
+    val offers = (listOf(ME) + listOfNotNull(r.voices[who], r.guesses[who]) + people).distinct().map { name ->
+        name to if (name == r.voices[who]) "Sounds like them" else if (name == r.guesses[who] && name !in people) "Heard in the talk" else null
+    }
+    PersonPage(
+        r.label(who), "Who is this?", sample?.let { "“${it.text.take(120)}${if (it.text.length > 120) "…" else ""}”" }, offers,
+        onName = { sound.pause(); onName(it) }, onBack = { sound.pause(); onBack() },
+        first = r.names[who].orEmpty(), current = r.known(who), notSure = "Not sure".takeIf { r.label(who) != "Speaker $who" },
+        below = { if (sample != null) Listen(sound, sample.at) },
+        more = {
+            if (lines.size > 1) {
+                Spacer(Modifier.height(12.dp))
+                CardGroup { ListRow("Two people?", "Give some of the lines to someone else", onClick = { sound.pause(); splitting = true }, leading = { Face("?", false) }) { RowStatus(false) } }
+            }
+        },
+    )
 }
 
 /** From here on it was somewhere else. Tap = the map app. */
@@ -456,7 +489,7 @@ private fun ShareMenu(center: RecorderCenter, r: SavedRecording) {
         IconButton(Glyph.SHARE, "Share", onClick = { open = true })
         DropdownMenu(open, { open = false }, shape = RoundedCornerShape(20.dp), containerColor = Card) {
             ShareItem("Text", "To read, also for an agent") { send { textToShare(context, center.shelf, r) } }
-            ShareItem("Sound", "The recording itself") { send { soundToShare(context, center.shelf.sound(r.id), r.recording) } }
+            ShareItem("Sound", "The recording itself") { send { soundToShare(context, center.shelf.sound(r.id), r) } }
             ShareItem("Data", "For a CRM or other software") { send { dataToShare(context, center.shelf, r) } }
         }
     }
@@ -473,67 +506,42 @@ private fun ShareItem(title: String, detail: String, onClick: () -> Unit) = Drop
     onClick = onClick,
 )
 
-/** Tap = hear it from here. Tap on the name = it was someone else: one of [speakers], or a new one. */
+/** One thing in a menu. */
+private class Choice(val title: String, val detail: String, val onPick: () -> Unit)
+
 @Composable
-private fun Line(at: Long, time: String, speaker: String?, text: String, star: Boolean, speakers: List<Pair<Int, String>> = emptyList(), onSpeaker: (Int) -> Unit = {}, tone: List<String> = emptyList(), onClick: () -> Unit) {
-    var choosing by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (star) Gold.copy(alpha = 0.10f) else Color.Transparent)
-            .clickable(onClickLabel = "Play from here", onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Column(Modifier.width(64.dp)) {
-            Text(clock(at), color = Muted, fontSize = 13.sp, lineHeight = 21.sp)
-            Text(time, color = Muted.copy(alpha = 0.7f), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 1)
-            if (star) Text("★", color = Gold, fontSize = 15.sp, modifier = Modifier.semantics { contentDescription = "Highlight" })
-        }
-        Column(Modifier.weight(1f)) {
-            if (speaker != null) Box {
-                Text(speaker, color = Brand, fontSize = 13.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClickLabel = "Change who said this") { choosing = true })
-                DropdownMenu(choosing, { choosing = false }, shape = RoundedCornerShape(20.dp), containerColor = Card) {
-                    speakers.filter { it.second != speaker }.forEach { (n, label) -> ShareItem(label, "Said this line") { choosing = false; onSpeaker(n) } }
-                    ShareItem("Someone else", "A new speaker") { choosing = false; onSpeaker((speakers.maxOfOrNull { it.first } ?: 0) + 1) }
-                }
-            }
-            Text(text, color = Ink, fontSize = 15.sp, lineHeight = 21.sp)
-            if (tone.isNotEmpty()) Text(tone.joinToString(", ") + " than usual", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
-        }
-    }
+private fun Choices(open: Boolean, all: List<Choice>, onClose: () -> Unit) = DropdownMenu(open, onClose, shape = RoundedCornerShape(20.dp), containerColor = Card) {
+    all.forEach { c -> ShareItem(c.title, c.detail) { onClose(); c.onPick() } }
 }
 
-/** Plays one recording. */
-private class SoundOf(private val file: File) {
-    var playing by mutableStateOf(false)
-        private set
-    private var player: MediaPlayer? = null
-
-    fun play(from: Long) {
-        try {
-            val p = player ?: MediaPlayer().apply {
-                setDataSource(file.path)
-                setOnCompletionListener { this@SoundOf.playing = false }
-                prepare()
-            }.also { player = it }
-            p.seekTo(from, MediaPlayer.SEEK_CLOSEST)
-            p.start()
-            playing = true
-        } catch (e: Exception) {
-            Log.w(RecorderCenter.TAG, "can't play", e)
-            close()
+/** Tap = hear it from here. Tap on the name = who that is. Hold = change this line. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Line(at: Long, time: String, speaker: String?, text: String, star: Boolean, onName: List<Choice> = emptyList(), onHold: List<Choice> = emptyList(), tone: List<String> = emptyList(), onClick: () -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (star) Gold.copy(alpha = 0.10f) else Color.Transparent)
+                .combinedClickable(onClickLabel = "Play from here", onLongClickLabel = "Change this line", onLongClick = { changing = true }, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Column(Modifier.width(64.dp)) {
+                Text(clock(at), color = Muted, fontSize = 13.sp, lineHeight = 21.sp)
+                Text(time, color = Muted.copy(alpha = 0.7f), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 1)
+                if (star) Text("★", color = Gold, fontSize = 15.sp, modifier = Modifier.semantics { contentDescription = "Highlight" })
+            }
+            Column(Modifier.weight(1f)) {
+                if (speaker != null) Box {
+                    Text(speaker, color = Brand, fontSize = 13.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClickLabel = "Change who said this") { choosing = true })
+                    Choices(choosing, onName) { choosing = false }
+                }
+                Text(text, color = Ink, fontSize = 15.sp, lineHeight = 21.sp)
+                if (tone.isNotEmpty()) Text(tone.joinToString(", ") + " than usual", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
         }
-    }
-
-    fun stop() {
-        player?.pause()
-        playing = false
-    }
-
-    fun close() {
-        player?.release()
-        player = null
-        playing = false
+        Choices(changing, onHold) { changing = false }
     }
 }
 
 /** A highlight comes after the words it's about. */
 private const val LEAD_MS = 10_000L
-private const val MAX_OFFERS = 8

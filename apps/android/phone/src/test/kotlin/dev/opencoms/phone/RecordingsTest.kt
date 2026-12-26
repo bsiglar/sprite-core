@@ -135,12 +135,15 @@ class RecordingsTest {
     @Test fun theSoundCanBeSharedUnderAReadableName() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val c = center("share")
-        val send = soundToShare(context, c.shelf.sound("share"), c.shelf.all().first { it.id == "share" }.recording)
+        val send = soundToShare(context, c.shelf.sound("share"), c.shelf.all().first { it.id == "share" })
         @Suppress("DEPRECATION") val uri = send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
         assertEquals("s", context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
         val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)!!.use { it.moveToFirst(); it.getString(0) }
         assertTrue(name, Regex("Recording \\d{4}-\\d\\d-\\d\\d \\d\\d-\\d\\d-\\d\\d\\.aac").matches(name))
         assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        val named = soundToShare(context, c.shelf.sound("share"), c.shelf.page("share")!!.copy(title = " Q3: plan/budget… " + "😀".repeat(40)))
+        @Suppress("DEPRECATION") val called = context.contentResolver.query(named.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)!!.use { it.moveToFirst(); it.getString(0) }
+        assertTrue(called, Regex("Recording [-0-9 ]+ Q3 plan budget… (😀)+\\.aac").matches(called))
         c.delete("share")
     }
 

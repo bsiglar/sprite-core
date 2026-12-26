@@ -105,8 +105,9 @@ class AnalyzeTest {
         c.goBack("again"); wait(); assertEquals("both came back from the file", "Dana: Hello {\"n\":2}", text())
         c.transcribeAgain = { _, _ -> WrittenDown(listOf(TranscriptLine(0, "Hallo", 1, 1_000)), raw = "{\"n\":3}") }
         c.writeAgain("again", Again.WORDS); wait()
-        val seen = (1..3).map { c.goBack("again"); wait(); c.shelf.page("again")!!.lines!!.single().text }
-        assertEquals("every text can be reached", setOf("Helo", "Hello", "Hallo"), seen.toSet())
+        c.title("again", " Budget "); c.star("again", 0); c.reword("again", 0, "Hallo", "Hello!")
+        val seen = (1..3).map { c.goBack("again"); wait(); c.shelf.page("again")!!.let { assertEquals("Budget", it.title); assertEquals(setOf(0), it.highlighted); assertEquals("Hello!", it.lines!!.single().text); it.lines!!.single().let { l -> l.first } } }
+        assertEquals("every text can be reached, corrected in the same place", setOf("Helo", "Hello", "Hallo"), seen.toSet())
         c.delete("again")
     }
 

@@ -32,13 +32,18 @@ internal fun SavedRecording.asText(answer: JsonObject? = null, hours24: Boolean 
 
     return buildString {
         fun line(s: String = "") { append(s).append('\n') }
-        line("# Recording, ${at("EEEE, MMMM d, yyyy", rec.startedAt)}, ${time(rec.startedAt)} to ${time(clockEnd(parts.lastIndex))} (${zone.id})")
+        line("# Recording${title?.let { " “$it”" }.orEmpty()}, ${at("EEEE, MMMM d, yyyy", rec.startedAt)}, ${time(rec.startedAt)} to ${time(clockEnd(parts.lastIndex))} (${zone.id})")
         line()
         val pauses = rec.resumed.size
         line("${rec.device?.let { "Recorded with $it. " }.orEmpty()}${clock(rec.durationMs)} of sound, ${if (pauses == 0) "no pauses" else if (pauses == 1) "1 pause in between" else "$pauses pauses in between"}. Id ${rec.id}.")
         rec.events.lastOrNull { it.kind == Happened.ENDED }?.why?.takeIf { it != RecorderCore.STOPPED }?.let { line("It ended early: ${it.trimEnd('.')}.") }
         line()
         if (lines == null) line("Not written down yet.") else line("Written down by a machine: words can be misheard, and when people talk over each other a line can be under the wrong speaker.")
+        when (val n = lines.orEmpty().count { it.first != null }) {
+            0 -> {}
+            1 -> line("The person corrected the words of 1 line.")
+            else -> line("The person corrected the words of $n lines.")
+        }
 
         if (speakers.isNotEmpty()) {
             line(); line("## Speakers"); line()
@@ -57,11 +62,14 @@ internal fun SavedRecording.asText(answer: JsonObject? = null, hours24: Boolean 
                 line("- S$s: $who. $words words.")
             }
         }
-        if (rec.marks.isNotEmpty()) {
+        val taps = taps
+        if (taps.isNotEmpty() || marked.isNotEmpty()) {
             line(); line("## Highlights"); line()
-            line("The person tapped just after hearing something important, so it is usually in the lines BEFORE the tap, not always the last one.")
+            if (taps.isNotEmpty()) line("The person tapped just after hearing something important, so it is usually in the lines BEFORE the tap, not always the last one.")
+            if (marked.isNotEmpty()) line("Highlights chosen in the text afterwards are about exactly the line that comes AFTER the star.")
             line()
-            rec.marks.forEachIndexed { i, m -> line("- ★${i + 1} tapped at ${clock(m)} (${time(rec.timeOf(m))})") }
+            taps.forEachIndexed { i, m -> line("- ★${i + 1} tapped at ${clock(m)} (${time(rec.timeOf(m))})") }
+            marked.forEachIndexed { i, m -> lineOf(m)?.let { lines!![it].at }.let { at -> line("- ★${taps.size + i + 1} chosen afterwards: the line at ${clock(at ?: m)} (${time(rec.timeOf(at ?: m))})") } }
         }
         if (pauses > 0 || rec.places.isNotEmpty()) {
             fun Place.text() = "%.5f, %.5f".format(Locale.US, lat, lon) + accuracy?.let { " (within ${it.toInt()} m)" }.orEmpty()
@@ -81,7 +89,7 @@ internal fun SavedRecording.asText(answer: JsonObject? = null, hours24: Boolean 
             }
         }
         val between = buildList {
-            rec.marks.forEachIndexed { i, m -> add(m to "★${i + 1} (highlight tapped here)") }
+            taps.forEachIndexed { i, m -> add(m to "★${i + 1} (highlight tapped here)") }
             (answer?.get("words") as? JsonArray).orEmpty().forEach { w ->
                 if (w is JsonObject && w.str("type") == "audio_event") add(((w.str("start")?.toDoubleOrNull() ?: 0.0) * 1000).toLong() to w.str("text").orEmpty().trim())
             }
@@ -99,6 +107,7 @@ internal fun SavedRecording.asText(answer: JsonObject? = null, hours24: Boolean 
         var next = 0
         lines.orEmpty().forEachIndexed { i, l ->
             while (next < between.size && between[next].first <= l.at) line(between[next++].second)
+            marked.forEachIndexed { n, m -> if (lineOf(m) == i) line("★${taps.size + n + 1} (highlight on the next line)") }
             line("[${clock(l.at)} | ${time(rec.timeOf(l.at))}] ${known(l.who) ?: "S${l.who}"}${tones[i]?.notes?.takeIf { it.isNotEmpty() }?.joinToString(prefix = " {", postfix = "}").orEmpty()}: ${l.text}")
         }
         while (next < between.size) line(between[next++].second)
