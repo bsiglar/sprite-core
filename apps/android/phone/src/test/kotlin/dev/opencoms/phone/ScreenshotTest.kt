@@ -16,11 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -190,7 +186,9 @@ class ScreenshotTest {
         fun page() = hub.recorder.shelf.page("a")!!
         tap("Rename"); rule.onNode(hasSetTextAction()).performTextInput("Launch date"); settle(); shot("75-title"); tap("Save")
         assertEquals("Launch date", page().title); rule.onNodeWithText("Launch date").assertExists()
-        rule.onNode(hasScrollAction() and hasAnyDescendant(hasText("Ask an agent"))).performScrollToNode(hasText("Delete recording")); settle(); shot("76-lines")
+        // Scrolling to a node never returns while the test holds the clock.
+        repeat(3) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }; settle() }
+        rule.onNodeWithText("Delete recording").assertExists(); shot("76-lines")
         // The last one with that name is in the text, not in the list of people.
         rule.onAllNodesWithText("Dana?").onLast().performClick(); settle(); menu("77-name-menu"); tap("Only this line: someone else")
         assertEquals(3, page().lines!!.last().who); rule.onNodeWithText("Who is this?").assertExists()
