@@ -141,8 +141,8 @@ class WatchScreenshotTest {
     @Test fun replyFromAnotherAgentOnSmallWatch() {
         show(); claude(AgentState(last = r)); sees(r.text)
         hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:chatgpt")); settle()
-        rule.onNodeWithContentDescription("ChatGPT replied").assertIsDisplayed(); shot("small-23-reply-waiting")
-        rule.onNodeWithContentDescription("ChatGPT replied").performClick(); settle()
+        rule.onNodeWithContentDescription("1 message").assertIsDisplayed(); shot("small-23-reply-waiting")
+        rule.onNodeWithContentDescription("1 message").performClick(); settle()
         assertEquals("pc:chatgpt", hub.shown)
     }
 
@@ -159,11 +159,11 @@ class WatchScreenshotTest {
         hub.onEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply("Your table is booked."), from = Senders.PHONE, agent = "pc:chatgpt"))
         show()
         logo("Claude").assertIsDisplayed(); logo("ChatGPT").assertIsDisplayed(); shot("25-messages-2")
-        rule.onNodeWithText("2 agents replied").assertDoesNotExist()
+        rule.onNodeWithContentDescription("2 messages").assertDoesNotExist()
         logo("ChatGPT").performClick(); settle()
         assertEquals("pc:chatgpt", hub.shown); sees("Your table is booked."); shot("25-messages-opened")
         assertEquals(listOf("pc:claude"), hub.messages.value.map { it.agent })
-        rule.onNodeWithContentDescription("Claude replied").performClick(); settle()
+        rule.onNodeWithContentDescription("1 message").performClick(); settle()
         assertEquals("pc:claude", hub.shown); sees(r.text)
         // nothing left: Claude is the first page again
         settle()
@@ -177,8 +177,10 @@ class WatchScreenshotTest {
         manyAgents()
         show(); next(); assertEquals("pc:chatgpt", hub.shown)
         says("pc:grok"); assertEquals("pc:chatgpt", hub.shown); sees("Grok replied")
-        says("pc:claude"); sees("2 agents replied")
-        rule.onNodeWithText("2 agents replied").performClick(); rule.mainClock.advanceTimeBy(1_000); settle()
+        says("pc:claude"); sees("Claude replied")
+        rule.mainClock.advanceTimeBy(8_000); settle()
+        rule.onNodeWithText("Claude replied").assertDoesNotExist(); shot("26-count")
+        rule.onNodeWithContentDescription("2 messages").performClick(); rule.mainClock.advanceTimeBy(1_000); settle()
         logo("Grok").assertIsDisplayed(); logo("Claude").assertIsDisplayed()
         assertEquals(null, hub.shown)
     }

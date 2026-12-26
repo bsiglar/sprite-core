@@ -383,7 +383,10 @@ class WatchHub(private val context: Context) {
             }
             Types.MSG_AGENT -> {
                 // Whatever the agent wrote, only a few sentences are spoken here. The text stays whole for "More".
-                val body = env.bodyAs<MsgAgentBody>().short()
+                val body = env.bodyAs<MsgAgentBody>().short().let { b ->
+                    // Never shown here (pictures come by themselves), and too big to keep.
+                    b.copy(attachments = b.attachments?.map { it.copy(thumb = null) })
+                }
                 body.replyTo?.let { timeouts.remove(it)?.cancel() }
                 deliver(agent, body, null, parts.onFinal(body.replyTo, body.spoken))
                 waiting.over(body.replyTo)
@@ -445,9 +448,14 @@ class WatchHub(private val context: Context) {
     private val parts = dev.opencoms.protocol.PartTracker(short = true)
 
     /** Shows and says the newest message that waits from [agent]. Older ones, and those of others, go on waiting. */
-    fun openMessage(agent: String) {
-        val message = _messages.value.lastOrNull { it.agent == agent }
-        if (message != null) setState(agent) { it.copy(last = message.body, status = null, mood = null, opened = SystemClock.elapsedRealtime()) }
+    fun openMessage(agent: String) = showMessage(agent, _messages.value.lastOrNull { it.agent == agent }?.body)
+
+    /** From a notification, which brings its message along: Android may have ended the app since it came. */
+    fun openMessage(agent: String, encoded: String?) =
+        encoded?.let { runCatching { Protocol.json.decodeFromString(MsgAgentBody.serializer(), it) }.getOrNull() }?.let { showMessage(agent, it) } ?: openMessage(agent)
+
+    private fun showMessage(agent: String, body: MsgAgentBody?) {
+        if (body != null) setState(agent) { it.copy(last = body, status = null, mood = null, opened = SystemClock.elapsedRealtime()) }
         play(agent)
     }
 
@@ -472,6 +480,7 @@ class WatchHub(private val context: Context) {
     private fun notify(agent: String, body: MsgAgentBody, silent: Boolean) {
         val contact = _contacts.value.firstOrNull { it.id == agent }
         val open = Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_PLAY, true)
+            .putExtra(WatchActivity.EXTRA_MESSAGE, Protocol.json.encodeToString(MsgAgentBody.serializer(), body))
         post(agent.hashCode(), contact?.name ?: "OpenComs", body.summary, body.spoken.ifBlank { body.summary }, contact?.kind, open, Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_CHAT_ON_PHONE, agent), silent = silent)
     }
 

@@ -229,7 +229,7 @@ class WatchActivity : ComponentActivity() {
         val agent = intent?.getStringExtra(EXTRA_AGENT) ?: return
         if (intent.action == WatchHub.ACTION_ANSWER) hub.stopRinging()
         requested.value = agent to System.currentTimeMillis()
-        if (intent.getBooleanExtra(EXTRA_PLAY, false)) hub.openMessage(agent)
+        if (intent.getBooleanExtra(EXTRA_PLAY, false)) hub.openMessage(agent, intent.getStringExtra(EXTRA_MESSAGE))
     }
 
     /** Samsung's touch bezel: whether touches come along with its dial events differs by watch, so leave a trace. */
@@ -429,6 +429,8 @@ class WatchActivity : ComponentActivity() {
     companion object {
         const val EXTRA_AGENT = "agent"
         const val EXTRA_PLAY = "play"
+        /** the message itself, as JSON */
+        const val EXTRA_MESSAGE = "message"
         private const val MAX_TALK_MS = 60_000L
         const val ACTION_ON_PHONE = "dev.opencoms.wear.ON_PHONE"
         const val EXTRA_CHAT_ON_PHONE = "chat_on_phone"
@@ -478,6 +480,14 @@ fun WatchScreen(
     val messages by hub.messages.collectAsStateWithLifecycle()
     val senders = remember(messages, contacts) { messages.asReversed().map { it.agent }.distinct().mapNotNull { id -> contacts.firstOrNull { it.id == id } } }
     var hasMessages by remember { mutableStateOf(senders.isNotEmpty()) }
+    var news by remember { mutableStateOf(false) }
+    var known by remember { mutableIntStateOf(messages.size) }
+    LaunchedEffect(messages) {
+        news = messages.size > known
+        known = messages.size
+        if (news) delay(NEWS_MS)
+        news = false
+    }
     // what waits for you if anything does, one page per AI, then the recorder if it's switched on (or still running), then settings
     val recorderOn by hub.recorder.on.collectAsStateWithLifecycle()
     val recording by hub.recorder.now.collectAsStateWithLifecycle()
@@ -653,7 +663,7 @@ fun WatchScreen(
         HorizontalPager(state = pager, key = { pages.getOrElse(it) { _ -> it } }, modifier = Modifier.fillMaxSize().then(sides)) { page ->
             val contact = contacts.firstOrNull { it.id == pages.getOrNull(page) }
             if (pages.getOrNull(page) == MESSAGES_PAGE) {
-                MessagesPage(senders, onOpen = { openMessage(it.id) })
+                MessagesPage(senders.map { s -> s to messages.count { it.agent == s.id } }, onOpen = { openMessage(it.id) })
                 return@HorizontalPager
             }
             if (pages.getOrNull(page) == RECORDER_PAGE) {
@@ -719,13 +729,15 @@ fun WatchScreen(
         }
         val waiting = senders.firstOrNull()
         val onMessages = pages.getOrNull(pager.currentPage) == MESSAGES_PAGE
-        val many = if (senders.size > 1) "${senders.size} agents replied" else null
         if (waiting != null && !onMessages && !listening && !resting && dial.onTurn == null) {
-            // Words on screen stay readable: then only its logo, above them.
-            val small = shown != null && !onLogo
-            ReplyWaiting(many ?: "${waiting.name} replied", Brands.of(waiting.kind, waiting.name), small, Modifier.align(Alignment.TopCenter).padding(top = if (small) 0.dp else 14.dp)) {
-                // One opens by itself, among several you choose.
-                if (many != null && pages.first() == MESSAGES_PAGE) goTo(0) else openMessage(waiting.id)
+            // Who it's from, for a moment. After that, and above words that have to stay readable, only how many there are.
+            if (news && (shown == null || onLogo)) {
+                ReplyWaiting(waiting, Modifier.align(Alignment.TopCenter).padding(top = 14.dp)) { openMessage(waiting.id) }
+            } else {
+                MessageCount(messages.size, Modifier.align(Alignment.TopCenter)) {
+                    // One opens by itself, among several you choose.
+                    if (senders.size > 1 && pages.first() == MESSAGES_PAGE) goTo(0) else openMessage(waiting.id)
+                }
             }
         }
         if (ask != null) ApprovalPage(ask, answers[ask.id], onAnswer = { hub.answer(ask, it) }, onPhone = { hub.opener.ask(ask.id) }, onLater = {
@@ -737,7 +749,7 @@ fun WatchScreen(
             OnPhonePage(now, brand, onApp = { now.request.chat?.let { hub.opener.chat(it, app = true) } }, onClose = hub.opener::close)
         }
         if (resting) {
-            val note = many ?: waiting?.let { "${it.name} replied" } ?: ask?.let { "${it.agentName} needs your OK" } ?: if (thinking) "Thinking…" else null
+            val note = waiting?.let { if (senders.size > 1) "${messages.size} messages" else "${it.name} replied" } ?: ask?.let { "${it.agentName} needs your OK" } ?: if (thinking) "Thinking…" else null
             RestingScreen(shown?.let { Brands.of(it.kind, it.name) }, note, minute)
         }
     }
@@ -745,6 +757,9 @@ fun WatchScreen(
 
 /** A slower answer still comes, with the screen off ([Waiting]). */
 private const val SCREEN_WAIT_MS = 60_000L
+
+/** How long the screen says who a new message is from. */
+private const val NEWS_MS = 8_000L
 
 private const val MESSAGES_PAGE = "page:messages"
 private const val RECORDER_PAGE = "page:recorder"

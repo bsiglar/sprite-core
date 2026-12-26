@@ -1,6 +1,7 @@
 package dev.opencoms.wear
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -56,13 +57,14 @@ private fun ring(n: Int, r: Float, size: Float) = List(n) { i ->
     Spot(r * cos(a).toFloat(), r * sin(a).toFloat(), size)
 }
 
-/** The first page, only there while something waits: the logo of everyone who left a message, the newest first. */
+/** The first page, only there while something waits: the logo of everyone who left a message and how many, the newest first. */
 @Composable
-internal fun MessagesPage(from: List<Contact>, onOpen: (Contact) -> Unit) {
+internal fun MessagesPage(from: List<Pair<Contact, Int>>, onOpen: (Contact) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val d = maxHeight
         val spots = bubbles(from.size)
-        from.zip(spots).forEach { (contact, spot) ->
+        from.zip(spots).forEach { (sender, spot) ->
+            val (contact, count) = sender
             val size = d * spot.size
             Box(Modifier.offset(d * spot.x, d * spot.y), contentAlignment = Alignment.Center) {
                 Box(
@@ -70,9 +72,9 @@ internal fun MessagesPage(from: List<Contact>, onOpen: (Contact) -> Unit) {
                         .semantics { contentDescription = "Message from ${contact.name}" },
                 ) {
                     Box(Modifier.fillMaxSize().padding(size * 0.03f).clip(CircleShape).background(Color(0xFF181D25))) { LogoFace(Brands.of(contact.kind, contact.name), size) }
-                    val dot = size * 0.2f
-                    // black around it, so it stands out on any logo
-                    Box(Modifier.align(Alignment.TopEnd).offset(-size * 0.04f, size * 0.04f).size(dot).clip(CircleShape).background(Color.Black).padding(dot * 0.14f).clip(CircleShape).background(Color(0xFFFF453A)))
+                    // keeps dark logos visible on black
+                    Box(Modifier.fillMaxSize().padding(size * 0.03f).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape))
+                    Box(Modifier.align(Alignment.TopEnd)) { CountBadge(count, (d * 0.105f).coerceAtMost(size * 0.42f)) }
                 }
                 // Two agents can share a logo. With more of them there's no room for names.
                 if (from.size <= 4) Column(Modifier.offset(y = size / 2 + d * 0.045f)) {
