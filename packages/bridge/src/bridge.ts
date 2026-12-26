@@ -3,6 +3,7 @@ import type { Adapter, ChatMsg } from "./adapters/types.js";
 import { FileBox, MAX_ATTACHMENTS, type ChatFile, type FilePart } from "./files.js";
 import { OpeningStream, richPrompt, toRichMsg } from "./rich.js";
 import { laterPrompt, SentenceStream, toAgentMsg, WATCH_STYLE_PROMPT, type ReplyPart } from "./emotion.js";
+import { INBOX_PROMPT, mailNote, MailStream, mergeMail, Outbox, QUESTION_MS, takeMail, type Mail } from "./mail.js";
 import { BodyCrypto, RelayLink } from "./link.js";
 import { proofMatches, type Claim } from "./pair-proof.js";
 import type { ApprovalDesk } from "./approvals.js";
@@ -39,6 +40,8 @@ export interface BridgeOptions {
   answersOnly?: boolean;
   /** where files that go with messages are kept; without it, messages are text only */
   filesDir?: string;
+  /** where inbox messages for later, and questions without an answer yet, are kept; without it, a restart forgets them */
+  outboxFile?: string;
   /** conversations from before an update */
   memory?: BridgeMemory;
 }
@@ -68,6 +71,7 @@ export class Bridge {
   private joining?: { name: string; timer: NodeJS.Timeout };
   private groupsChecked = 0;
   private files?: FileBox;
+  private outbox: Outbox;
   /** what the phone last said it can show; the current app shows all of it */
   private shows = ["markdown", "image", "video", "audio", "file"];
 
@@ -79,6 +83,7 @@ export class Bridge {
     this.link = new RelayLink({ relayUrl: o.relayUrl, pair: o.pair, token: o.token, onEnvelope: (e) => this.handle(e), log: this.log });
     this.adapters = o.adapters;
     if (o.filesDir) this.files = new FileBox(o.filesDir, { request: (id, part) => this.send("file.get", { id, part }) });
+    this.outbox = new Outbox({ file: o.outboxFile, send: (m, to) => this.sendMail(m, to), log: this.log });
     this.claim = o.claim;
     if (Array.isArray(o.memory?.history)) this.history = new Map(o.memory.history);
     if (o.approvals) o.approvals.agents = () => this.adapters;
@@ -117,7 +122,56 @@ export class Bridge {
     const models = this.o.models;
     if (models) a.choice = () => models.choice(a);
     for (const [thread, id] of this.o.memory?.sessions?.[a.id] ?? []) if (!a.sessions?.has(thread)) a.sessions?.set(thread, id);
-    a.onMessage = ({ thread, text }) => void this.send("msg.agent", this.reply(a, text), { agent: a.id, thread }).catch((e) => this.log(`${a.name}: couldn't send a message: ${(e as Error).message}`));
+    a.onMessage = ({ thread, text }) => void this.unasked(a, thread, text).catch((e) => this.log(`${a.name}: couldn't send a message: ${(e as Error).message}`));
+  }
+
+  /** Something the agent says that isn't the reply to a message. */
+  private async unasked(a: Adapter, thread: string, raw: string) {
+    const { text, mail } = takeMail(raw);
+    if (text.trim()) await this.send("msg.agent", this.reply(a, text), { agent: a.id, thread });
+    this.post(mail, a.id, thread);
+  }
+
+  /** Into the person's inbox, now or later. */
+  private post(mail: Mail[], agent: string, thread: string) {
+    for (const m of mail) this.outbox.add(m, agent, thread);
+  }
+
+  private async sendMail(m: Mail, { agent, thread }: { agent: string; thread: string }) {
+    const a = this.adapters.find((x) => x.id === agent);
+    if (m.kind === "message") {
+      const body = a ? this.reply(a, m.text) : toAgentMsg(m.text);
+      await this.send("msg.agent", { ...body, ...(m.urgent ? { urgent: m.urgent } : {}) }, { agent, thread });
+    } else {
+      const id = "q_" + ulid();
+      this.outbox.waitFor({ id, agent, thread, text: m.text });
+      await this.send("ask", { questionId: id, text: m.text, options: m.options, allowFreeText: !m.options, expiresAt: Date.now() + QUESTION_MS }, { agent, thread });
+    }
+    this.log(`${a?.name ?? agent} sent a ${m.kind} to the inbox`);
+  }
+
+  /** The person answered a question the agent left in the inbox. The agent hears it as their next message. */
+  private async onAnswer(q: { agent: string; thread: string; text: string }, said: string) {
+    const a = this.adapters.find((x) => x.id === q.agent);
+    if (!a) return this.log(`an answer came for ${q.agent}, which isn't linked any more`);
+    const text = `[My answer to the question you put in my inbox: ${JSON.stringify(q.text)}]\n${said}`;
+    const hist = this.history.get(q.thread) ?? [];
+    try {
+      const raw = await a.send({ text, thread: q.thread, history: hist.slice(), system: this.system(a) }, () => {});
+      this.remember(q.thread, text, raw);
+      await this.unasked(a, q.thread, raw);
+      this.log(`${a.name} got an answer from the inbox`);
+    } catch (e) {
+      const note = (e as Error).message.slice(0, 200);
+      this.log(`${a.id} error: ${note}`);
+      await this.send("msg.agent", toAgentMsg(`<<<sad>>>I got your answer, but couldn't go on. ${note}`), { agent: a.id, thread: q.thread });
+    }
+  }
+
+  private remember(thread: string, user: string, assistant: string, files?: ChatFile[]) {
+    const hist = this.history.get(thread) ?? [];
+    hist.push({ role: "user", content: user, ...(files?.length ? { files } : {}) }, { role: "assistant", content: assistant });
+    this.history.set(thread, hist.slice(-(this.o.historyTurns ?? 20) * 2));
   }
 
   /** A new pairing code is on screen; the previous one no longer counts. */
@@ -163,6 +217,7 @@ export class Bridge {
 
   start() {
     this.files?.tidy();
+    if (!this.o.answersOnly) this.outbox.start();
     for (const a of this.adapters) a.warm?.(this.system(a));
     this.o.approvals?.start();
     this.o.models?.start();
@@ -170,6 +225,7 @@ export class Bridge {
   }
   stop() {
     this.link.close();
+    this.outbox.stop();
     clearTimeout(this.joining?.timer);
     this.o.setup?.stop();
     this.o.approvals?.stop();
@@ -183,7 +239,7 @@ export class Bridge {
 
   private system(a: Adapter) {
     const shown = this.rich ? richPrompt(this.shows, !!a.localFiles) : WATCH_STYLE_PROMPT;
-    const style = a.localFiles ? `${shown}\n${laterPrompt(a.id)}` : shown;
+    const style = [shown, INBOX_PROMPT, ...(a.localFiles ? [laterPrompt(a.id)] : [])].join("\n");
     const extra = this.o.characterPrompt?.(a.characterId);
     return extra ? `${style}\n\n${extra}` : style;
   }
@@ -308,8 +364,17 @@ export class Bridge {
         const a = env.body as AnswerBody;
         if (this.o.answersOnly && !this.answerWaiters.has(a.questionId)) return false;
         this.answerWaiters.get(a.questionId)?.(a);
-        this.answerWaiters.delete(a.questionId);
-        return;
+        if (this.answerWaiters.delete(a.questionId)) return;
+        const q = this.outbox.answered(a.questionId);
+        const said = (a.choice ?? a.text ?? "").trim();
+        if (!q || !said) return;
+        this.answering++;
+        try {
+          return await this.onAnswer(q, said);
+        } finally {
+          this.answering--;
+          this.lastActive = Date.now();
+        }
       }
       case "msg.user":
         this.answering++;
@@ -372,6 +437,7 @@ export class Bridge {
       const files = await this.fetchFiles(adapter, env.body);
       if (!text && !files.length) throw new Error("voice-only messages need on-watch transcription; no text received");
       const hist = this.history.get(thread) ?? [];
+      const inbox = new MailStream();
       const stream = this.rich ? new OpeningStream() : new SentenceStream();
       let seq = 0;
       let firstText = 0;
@@ -385,23 +451,31 @@ export class Bridge {
       };
       const onText = (delta: string) => {
         firstText ||= Date.now();
-        sendParts(stream.push(delta));
+        const shown = inbox.push(delta);
+        if (shown) sendParts(stream.push(shown));
       };
       const reply = await adapter.send({ text, ...(files.length ? { files } : {}), thread, history: hist.slice(), system: this.system(adapter), onText }, (s) => {
         // The agent went off to use a tool: what it said so far is complete.
-        if (s.state === "working") sendParts(stream.flush());
+        if (s.state === "working") {
+          const shown = inbox.end();
+          if (shown) sendParts(stream.push(shown));
+          sendParts(stream.flush());
+        }
         // Behind the words that came before it, or the watch would show them last.
         sending = sending.then(() => status(s));
       });
       const finished = Date.now();
       // The last sentence only travels in the final message, which follows at once.
       await sending;
-      const msg = this.reply(adapter, reply, env.id);
+      // Some agents hand over only what they wrote last, so a block from before a tool is only in the stream.
+      const last = takeMail(reply);
+      const mail = mergeMail(inbox.mail, last.mail);
+      const msg = this.reply(adapter, mail.length && !last.text ? mailNote(mail) : last.text, env.id);
       const said = msg.text || msg.summary;
-      hist.push({ role: "user", content: text, ...(files.length ? { files } : {}) }, { role: "assistant", content: said });
-      this.history.set(thread, hist.slice(-(this.o.historyTurns ?? 20) * 2));
+      this.remember(thread, text, last.mail.length ? reply : said, files);
       await this.send("msg.agent", msg, { agent: agentId, thread });
       await status({ state: "done" });
+      this.post(mail, adapter.id, thread);
       const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       const steps = [
         `phone to computer ${secs(arrived - env.ts)} (by the phone's clock)`,

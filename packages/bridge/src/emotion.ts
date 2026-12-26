@@ -31,10 +31,10 @@ export function toAgentMsg(raw: string, replyTo?: string): AgentMsgBody {
   return body;
 }
 
-/** For an agent on this computer: how something it leaves running can reach the user when nobody is talking. */
+/** For an agent on this computer: how a script or job it leaves running can reach the user when nobody is talking. */
 export function laterPrompt(agentId: string, platform = process.platform): string {
-  const cmd = `${platform === "win32" ? "npx.cmd" : "npx"} opencoms say "text" --agent ${agentId}`;
-  return `Something you leave running (a script, a timer, a long job) can message the user after your reply: have it run \`${cmd}\` when it finishes or needs them. Add \`--urgent "why, in a few words"\` only for what they would want to be interrupted for right now: it can ring their phone, at most 3 times a day.`;
+  const cmd = `${platform === "win32" ? "npx.cmd" : "npx"} opencoms`;
+  return `A script or job you leave running can reach the inbox by itself when it finishes or needs them, with \`${cmd} say "text" --agent ${agentId}\` (add \`--urgent "why"\` under the same rule) or \`${cmd} ask "question" --options "A,B" --agent ${agentId}\`, which waits up to 15 minutes and prints the answer. Only for that: what you know now goes in a block.`;
 }
 
 export interface ReplyPart { text: string; emotion?: string }
