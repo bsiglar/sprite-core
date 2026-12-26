@@ -502,7 +502,7 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
     }
 
     /** Costs as much as the first time. The old text stays. */
-    fun writeAgain(id: String, why: Again) = work(id, "Writing it down again…") { r ->
+    internal fun writeAgain(id: String, why: Again) = work(id, "Writing it down again…") { r ->
         val t = transcribeAgain(r, why)
         if (!shelf.has(id)) return@work
         shelf.old(id).add(_all.value.first { it.id == id }, shelf.words(id))
