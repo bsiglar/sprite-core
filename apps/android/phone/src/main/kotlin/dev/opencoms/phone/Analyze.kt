@@ -22,7 +22,7 @@ internal enum class Again(val title: String, val detail: String, val settings: M
 /**
  * The same recording with a new text. Speakers are counted anew in every text, so names go to whoever talks at the same
  * moments. When one speaker turns out to be two people, nobody knows which of them had the name: then it's only suggested,
- * for both. Lines that were given to somebody by hand stay with them.
+ * for both. Lines that were given to somebody by hand stay with them, and corrected words stay corrected.
  */
 internal fun SavedRecording.rewritten(t: WrittenDown): SavedRecording {
     val before = spans(lines.orEmpty())
@@ -59,16 +59,16 @@ internal fun SavedRecording.rewritten(t: WrittenDown): SavedRecording {
         names = people.filterValues { it is String && it != ME }.mapValues { it.value as String },
         me = people.filterValues { it == ME }.keys.toSet(),
         voices = people.mapNotNull { (who, person) -> voices[person as? Int]?.let { who to it } }.toMap(),
-    )
+    ).withWordsOf(this)
 }
 
 /** A stray "mm" given to somebody else doesn't put a name in doubt. */
 private const val SURELY = 0.9
 
-/** Where lines begin and end that were given to somebody by hand. A new text is cut there too, or they would drown in a longer line. */
-internal fun SavedRecording.cutsByHand(): List<Long> = spans(lines.orEmpty()).filterIndexed { i, _ -> lines!![i].heard != null }.flatMap { listOf(it.second, it.third) }
+/** Where lines begin and end that were given to somebody or reworded by hand. A new text is cut there too, or they would drown in a longer line. */
+internal fun SavedRecording.cutsByHand(): List<Long> = spans(lines.orEmpty()).filterIndexed { i, _ -> lines!![i].let { it.heard != null || it.first != null } }.flatMap { listOf(it.second, it.third) }
 
-private fun spans(lines: List<TranscriptLine>) = lines.mapIndexed { i, l -> Triple(l.who, l.at, maxOf(l.end ?: lines.getOrNull(i + 1)?.at ?: (l.at + 1_000), l.at + 1)) }
+internal fun spans(lines: List<TranscriptLine>) = lines.mapIndexed { i, l -> Triple(l.who, l.at, maxOf(l.end ?: lines.getOrNull(i + 1)?.at ?: (l.at + 1_000), l.at + 1)) }
 
 /** Texts from before a recording was written down again, one page each with its words. The newest comes last. Without guesses by voice: a deleted voice must not live on here. */
 internal class OldTexts(private val dir: File) {

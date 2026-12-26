@@ -23,18 +23,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private enum class Closer { MENU, ASK, VOICES, AGAIN }
+private enum class Closer { MENU, VOICES, AGAIN }
 
 /** Everything that can be done with a recording later, as often as wanted. The sound itself never changes. */
 @Composable
 internal fun AnalyzePage(
-    center: RecorderCenter, r: SavedRecording, linked: Boolean, agents: List<Hub.Contact>,
-    onAsk: (Hub.Contact, String, List<Pair<String, String>>) -> Unit, onBack: () -> Unit,
+    center: RecorderCenter, r: SavedRecording, linked: Boolean, onBack: () -> Unit,
 ) {
     var at by rememberSaveable { mutableStateOf(Closer.MENU) }
     val leave = { center.seen(); if (at == Closer.MENU) onBack() else at = Closer.MENU }
     when (at) {
-        Closer.ASK -> AskPage(r, center, agents, onAsk, leave)
         Closer.VOICES -> VoicesPage(center, r, leave)
         Closer.AGAIN -> AgainPage(leave) { why -> at = Closer.MENU; center.writeAgain(r.id, why) }
         Closer.MENU -> {
@@ -42,11 +40,9 @@ internal fun AnalyzePage(
             val working by center.working.collectAsStateWithLifecycle()
             val idle = working?.failed != false
             val older = remember(r) { center.shelf.old(r.id).all().isNotEmpty() }
-            Page(leave, title = "Look closer") {
+            Page(leave, title = "More") {
                 Spacer(Modifier.height(12.dp))
                 CardGroup {
-                    ListRow("Ask an agent", "What was promised, what was decided…", onClick = { at = Closer.ASK }, leading = { Icon(Glyph.SEND, Ink, 24.dp) }) { RowStatus(false) }
-                    RowDivider()
                     ListRow("Tone of voice", "Who gets louder, faster or higher", onClick = { if (idle) center.measureTone(r.id) }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(r.tones.isNotEmpty()) }
                     // Not in Google Play's version until the rules for voiceprints are checked.
                     if (!BuildConfig.PLAY) {
@@ -76,7 +72,7 @@ private fun State(working: Working?, id: String) {
 
 /** First the question, then who gets it. That page says what goes along. */
 @Composable
-private fun AskPage(r: SavedRecording, center: RecorderCenter, agents: List<Hub.Contact>, onAsk: (Hub.Contact, String, List<Pair<String, String>>) -> Unit, onBack: () -> Unit) {
+internal fun AskPage(r: SavedRecording, center: RecorderCenter, agents: List<Hub.Contact>, onAsk: (Hub.Contact, String, List<Pair<String, String>>) -> Unit, onBack: () -> Unit) {
     var question by rememberSaveable { mutableStateOf<String?>(null) }
     var typed by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -86,7 +82,7 @@ private fun AskPage(r: SavedRecording, center: RecorderCenter, agents: List<Hub.
     if (q == null) Page(back, title = "Ask an agent", bottom = { BigButton("Next", enabled = typed.isNotBlank()) { question = typed.trim() } }) {
         Spacer(Modifier.height(12.dp))
         CardGroup {
-            Question.entries.filter { it != Question.HIGHLIGHTS || r.recording.marks.isNotEmpty() }.forEachIndexed { i, one ->
+            Question.entries.filter { it != Question.HIGHLIGHTS || r.highlighted.isNotEmpty() }.forEachIndexed { i, one ->
                 if (i > 0) RowDivider()
                 ListRow(one.title, one.detail, onClick = { question = one.text }, leading = { Icon(Glyph.SEND, Ink, 24.dp) }) { RowStatus(false) }
             }

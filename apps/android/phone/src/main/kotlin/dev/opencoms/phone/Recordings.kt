@@ -49,9 +49,9 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.UnknownHostException
 
-/** One stretch by one speaker. [speaker] counts from 1, null when only one person talks. [heard] is who it was before the person corrected it. */
+/** One stretch by one speaker. [speaker] counts from 1, null when only one person talks. [heard] is who it was, and [first] what the words were, before the person corrected it. */
 @Serializable
-data class TranscriptLine(val at: Long, val text: String, val speaker: Int? = null, val end: Long? = null, val heard: Int? = null) {
+data class TranscriptLine(val at: Long, val text: String, val speaker: Int? = null, val end: Long? = null, val heard: Int? = null, val first: String? = null) {
     /** The only one who talks is the first. */
     val who: Int get() = speaker ?: 1
 }
@@ -79,19 +79,26 @@ data class SavedRecording(
     val tones: Map<Int, LineTone> = emptyMap(),
     /** names of saved voices that sound like these speakers, until the person says */
     val voices: Map<Int, String> = emptyMap(),
+    /** what the person called it */
+    val title: String? = null,
+    /** moments of lines that got a highlight afterwards */
+    val marked: List<Long> = emptyList(),
+    /** those of the recording's highlights that the person took away */
+    val unmarked: Set<Long> = emptySet(),
 ) {
     val id: String get() = recording.id
 
-    /** Lines with a highlight. People press just after they heard it, so the line said a moment earlier counts. */
-    val highlighted: Set<Int> get() {
+    /** Lines with a highlight. */
+    val highlighted: Set<Int> get() = (taps + marked).mapNotNull { lineOf(it) }.toSet()
+
+    /** People press just after they heard it, so the line said a moment earlier counts. */
+    internal fun lineOfTap(m: Long): Int {
         val all = lines.orEmpty()
-        if (all.isEmpty()) return emptySet()
-        return recording.marks.map { m ->
-            val said = all.indexOfLast { it.at <= m - LATE_MS }.coerceAtLeast(0)
-            // Right after a pause, what was said before it is long over.
-            val on = recording.resumed.lastOrNull { it.at <= m }?.at ?: 0
-            if (all[said].at >= on) said else all.indexOfFirst { it.at in on..m }.takeIf { it >= 0 } ?: said
-        }.toSet()
+        val said = all.indexOfLast { it.at <= m - LATE_MS }.coerceAtLeast(0)
+        // Right after a pause, what was said before it is long over.
+        val on = recording.resumed.lastOrNull { it.at <= m }?.at ?: 0
+        if (all.isEmpty() || all[said].at >= on) return said
+        return all.indexOfFirst { it.at in on..m }.takeIf { it >= 0 } ?: said
     }
 
     val speakers: List<Int> get() = lines.orEmpty().map { it.who }.distinct().sorted()
@@ -360,16 +367,22 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
     }
 
     /** Says who a speaker is. Null or empty takes it back. */
-    fun name(id: String, speaker: Int, name: String?) = change(id) { r ->
-        val n = name?.trim().orEmpty()
-        val mine = n.equals(ME, ignoreCase = true)
-        r.copy(me = if (mine) r.me + speaker else r.me - speaker, names = if (mine || n.isEmpty()) r.names - speaker else r.names + (speaker to n), guesses = if (n.isEmpty()) r.guesses - speaker else r.guesses, voices = if (n.isEmpty()) r.voices - speaker else r.voices)
-    }
+    fun name(id: String, speaker: Int, name: String?) = change(id) { it.named(speaker, name) }
+
+    /** Null or empty: by who is in it, or by its date. */
+    fun title(id: String, title: String?) = change(id) { it.copy(title = title?.trim()?.ifEmpty { null }) }
 
     /** Says that a line belongs to another speaker, maybe a new one. */
-    fun correct(id: String, line: Int, speaker: Int) = change(id) { r ->
-        r.copy(lines = r.lines?.mapIndexed { i, l -> if (i != line) l else (l.heard ?: l.who).let { l.copy(speaker = speaker, heard = it.takeIf { h -> h != speaker }) } }, tones = r.tones - line)
-    }
+    fun correct(id: String, line: Int, speaker: Int) = change(id) { it.moved(setOf(line), speaker) }
+
+    /** Lines that somebody else said than the others of that speaker. */
+    fun split(id: String, lines: Set<Int>, name: String?) = change(id) { it.split(lines, name) }
+
+    fun reword(id: String, line: Int, was: String, text: String) = change(id) { it.reworded(line, was, text) }
+
+    fun star(id: String, line: Int) = change(id) { it.starred(line) }
+
+    fun unstar(id: String, mark: Long) = change(id) { it.without(mark) }
 
     /** Names given before, the latest recording's first. */
     fun people(): List<String> = _all.value.flatMap { it.names.values }.distinct()
@@ -518,7 +531,7 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
         old.add(r, shelf.words(id))
         old.remove(page)
         if (words != null) shelf.words(id).writeWhole(words) else shelf.words(id).delete()
-        change(id) { before }
+        change(id) { it.backTo(before) }
     }
 
     /** What it was before can only be a failure that has been read. */

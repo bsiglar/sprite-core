@@ -46,7 +46,8 @@ Manual steps:
   with the screen off or another app open. On the watch it's the last page before settings: it has buttons for
   highlight, pause and stop. The screen dims after a moment, and the first touch brings them back. ElevenLabs (your key, billed to your account) turns recordings into text. Android keeps a phone from hearing its own calls:
   put the call on speaker and record it with the watch.
-  Tap a speaker to say who it is. **Location** notes where you record, if you switch it on. **Share** gives the text, the sound, or a data
+  Tap a speaker to say who it is, and choose **Two people?** there when one voice was really two. **Rename** gives the recording a name. In the text,
+  tap a name to move only that line, or hold a line to fix its words or highlight it. **Location** notes where you record, if you switch it on. **Share** gives the text, the sound, or a data
   file with who said what, when and where, for a CRM or an AI. Recordings stay on this phone: uninstalling the app deletes them,
   so use **Save all to a file** first, and **Load** to bring them back.
 - Tap a character's face for quick prompts (handy in noisy rooms).
