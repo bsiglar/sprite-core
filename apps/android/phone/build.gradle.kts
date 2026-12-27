@@ -100,6 +100,10 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Runs the Kokoro voice (Kokoro.kt).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // Small copies of videos for the watch. 1.11 and up are built for a newer Kotlin than ours.
+    implementation("androidx.media3:media3-transformer:1.10.1")
+    implementation("androidx.media3:media3-effect:1.10.1")
+    implementation("androidx.media3:media3-common:1.10.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

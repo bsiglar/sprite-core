@@ -143,7 +143,7 @@ export function richPrompt(shows: string[], canSendFiles: boolean): string {
     "Often the opening is the whole reply. When details help, add them below it in markdown: short headings, lists, tables of up to 3 columns, code blocks and links all show properly. Keep them to about one phone screen.",
     "Sum up long work: what you did, whether it worked, and what is left. Don't paste whole files, logs or diffs; say where they are, and give more when they ask.",
     files
-      ? "You can send pictures, videos, PDFs and any other file from this computer, up to 25 MB each: write ![short name](<full path>) on its own line. When the user would rather see or keep something, send it instead of describing it."
+      ? "You can send pictures, videos, PDFs and any other file from this computer, up to 25 MB each: write ![short name](<full path>) on its own line. The watch plays videos of up to 30 seconds. When the user would rather see or keep something, send it instead of describing it."
       : "You can't send files or pictures yourself. When a picture or page on the web helps, link to it.",
     "The user can send you pictures and files too.",
     ...buttonsPrompt(shows),

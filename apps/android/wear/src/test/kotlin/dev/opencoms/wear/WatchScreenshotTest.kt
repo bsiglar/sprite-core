@@ -1,5 +1,6 @@
 package dev.opencoms.wear
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -509,6 +511,45 @@ class WatchScreenshotTest {
         p.color = 0xFF2B4441.toInt(); c.drawCircle(w * 0.3f, h * 1.2f, h * 0.7f, p)
         val out = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
         return java.util.Base64.getEncoder().encodeToString(out)
+    }
+
+    /** A short video plays here after a tap. One that the phone has no copy of offers the phone. */
+    @Test fun videoReply() {
+        show()
+        val body = MsgAgentBody("The door just now.", listOf(Segment("The door just now.")), listOf(Attachment("video", id = ID, name = "door.mp4", size = 5000)), "The door just now.")
+        claude(AgentState(last = body)); more(); sees("door.mp4")
+        hub.onEnvelope(Envelope.make(Types.FILE_PART, FilePartBody(ID, 0, 1, photo(450, 253)), from = Senders.PHONE))
+        settle(); rule.onNodeWithContentDescription("Play video").assertIsDisplayed(); shot("28-video")
+        rule.onNodeWithText("door.mp4").assertDoesNotExist()
+        touch { down(center); up() }; rule.mainClock.advanceTimeBy(500)
+        rule.waitUntil(10_000) { rule.mainClock.advanceTimeBy(100); rule.onAllNodesWithText("Can't play here").fetchSemanticsNodes().isNotEmpty() }
+        settle(); rule.onNodeWithContentDescription("Open on phone").assertIsDisplayed(); shot("29-video-phone")
+        touch { down(center); up() }; settle()
+        rule.onNodeWithText("Can't play here").assertDoesNotExist(); rule.onNodeWithContentDescription("Play video").assertIsDisplayed()
+        assertEquals(emptyList<String>(), events)
+    }
+
+    /** Getting it can take a while, so the answer stays up as long as it does and while it plays. */
+    @Test fun videoWhileItComes() {
+        val onPart = mutableListOf<(Float) -> Unit>()
+        val still = photo(450, 253).let { java.util.Base64.getDecoder().decode(it) }.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.asImageBitmap()
+        rule.setContent {
+            MaterialTheme {
+                androidx.compose.runtime.CompositionLocalProvider(LocalGetFilm provides { _, part -> onPart += part; kotlinx.coroutines.awaitCancellation() }) {
+                    TalkPage(
+                        Contact("pc:claude", "Claude", "claude"), AgentState(last = Emotions.reply("Here it is.")), "idle", null,
+                        false, null, 0f, false, listOf(Shown(still, ID)), {}, {}, {},
+                    )
+                }
+            }
+        }
+        settle(); touch { down(center); up() }; settle()
+        rule.onNodeWithContentDescription("Getting the video").assertIsDisplayed()
+        onPart.single()(0.6f); settle(); shot("30-video-coming")
+        rule.mainClock.advanceTimeBy(200_000); settle()
+        rule.onNodeWithContentDescription("Getting the video").assertIsDisplayed()
+        touch { down(center); up() }; settle()
+        rule.onNodeWithContentDescription("Getting the video").assertDoesNotExist()
     }
 
     /** The dial scrolls an open answer and zooms a picture; the agent stays the same. */
