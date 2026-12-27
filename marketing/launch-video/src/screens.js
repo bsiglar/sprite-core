@@ -8,7 +8,7 @@ const look = { logos: LOGOS ? 'all' : 'letters' };
 export const loadScreens = () => load({ root: '/' });
 
 const REQUEST = {
-  from: agentOf(pageOf('openclaw')).name, title: 'Send an email', to: 'sam@example.com', about: "Email about Saturday's drive",
+  from: agentOf(pageOf('openclaw')).name, title: 'Send an email', to: 'sam@example.com',
   text: "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map.",
 };
 const pages = AGENTS.map(a => ({ agent: a.page }));
@@ -26,8 +26,8 @@ export const watchScreen = {
   waiting(ctx, from, t) { drawWatch(ctx, { pages: [{ type: 'messages', from: from.map(m => ({ ...m, agent: pageOf(m.agent) })) }, ...pages], page: 0, t }, look); },
   recorder(ctx, pressed, t) { return drawWatch(ctx, { pages: [...pages, { type: 'recorder' }], page: AGENTS.length, press: { record: pressed }, t }, look); },
   recording(ctx, { seconds, marks, pressed, pop, t }) { return drawWatch(ctx, { recording: { seconds, marks, pop }, press: { highlight: pressed }, t }, look); },
-  approval(ctx, { scroll, pressed, done, t }) {
-    return drawWatch(ctx, { pages, page: 3, t, press: { allow: pressed }, ask: { ...REQUEST, scroll, shown: 1 - done } }, look);
+  approval(ctx, { pressed, done, t }) {
+    return drawWatch(ctx, { pages, page: 3, t, press: { allow: pressed }, ask: { ...REQUEST, shown: 1 - done } }, look);
   },
 };
 

@@ -12,7 +12,7 @@ The watches, phone and hand come from [`../kit`](../kit), the app on their scree
 | 0:03 | **OpenComs.** All your agents, on your wrist. | The agents land in a watch. |
 | 0:06 | **Hold. Ask. Let go.** It answers out loud. | A finger holds the watch. You hear the question and the answer. |
 | 0:12 | One dial. All your agents. | A finger pushes the ring round: Claude, ChatGPT, Grok, OpenClaw. |
-| 0:16 | They can **ask first**. You say yes or no, right on your wrist. | The watch buzzes, a flick scrolls the email, a tap on Allow. |
+| 0:16 | They can **ask first**. You say yes or no, right on your wrist. | The watch buzzes and shows the email with Deny and Allow. A tap on Allow. |
 | 0:21 | They message you when it's **done**. Or when they need an answer. | Messages arrive on a phone, close up, and on the watch. |
 | 0:25 | Record **a meeting**. Star the part that matters. | A tap on record, a tap on Highlight. |
 | 0:28 | One command. One scan. You're connected. Works with the plans you already pay for. | `npx opencoms`, a QR code, the phone. |

@@ -1,6 +1,6 @@
 // The launch video, scene by scene. frame(t) draws the picture at t seconds.
 import * as THREE from 'three';
-import { loadKit, makeWatch, makePhone, makeFinger, studio, swipe, strokes } from '../../kit/kit.js';
+import { loadKit, makeWatch, makePhone, makeFinger, studio, strokes } from '../../kit/kit.js';
 import { loadScreens, watchScreen, phoneScreen } from './screens.js';
 import { AGENTS, LOGOS, NEUTRAL, makeBadge } from './agents.js';
 import { makeLaptop, laptopDesk, laptopSetup, fakeCode } from './laptop.js';
@@ -237,16 +237,9 @@ const scenes = {
       shadow(g, cx, 1000 + FLOOR, 420, 0.55);
       const press = yes ? lerp(0.965, 1, spring(prog(t, C.allowTap + 0.1, 0.8))) : 1 - 0.035 * prog(t, C.allowTap - 0.1, 0.1);
       watchAt(yellowWatch, x0 + buzz * sway(t, 95, 0.035), lerp(-6.5 + LOW, -0.05 + LOW, back(prog(u, -0.15, 0.7), 1)), 0, 1.52 * press, 0.04 + sway(t, 1.1, 0.04), 0.3 + sway(t, 0.8, 0.12), buzz * sway(t, 80, 0.03));
-      // A flick: the page sticks to the finger, then glides on by itself.
-      const flick = swipe(t - C.read + 0.22, { from: [0.62, 0.78], to: [0.58, 0.36] }), scroll = flick.moved;
       let spots = {};
-      yellowWatch.setScreen(x => { spots = watchScreen.approval(x, { t, scroll, pressed: prog(t, C.allowTap - 0.1, 0.1) * (1 - prog(t, C.allowTap + 0.25, 0.2)), done: prog(t, C.allowTap + 0.45, 0.35) }); });
-      const lifted = C.read + 0.36, allowAt = [0.74, (spots.allow ?? [0, 0.5])[1] + 0.01];
-      if (t < lifted) reach(yellowWatch, flick.u, flick.v, flick.lift + away(t, C.read - 0.1, 99));
-      else { // it waits beside the screen while the page can be read, then taps
-        const end = swipe(lifted - C.read + 0.22, { from: [0.62, 0.78], to: [0.58, 0.36] });
-        tipAt(yellowWatch, t, [[lifted, end.u, end.v, end.lift], [lifted + 0.55, 0.98, 0.95, 1.3], [C.allowTap - 0.65, 0.98, 0.95, 1.3], ...tap(C.allowTap, ...allowAt)], 0, C.allowTap + 0.15);
-      }
+      yellowWatch.setScreen(x => { spots = watchScreen.approval(x, { t, pressed: prog(t, C.allowTap - 0.1, 0.1) * (1 - prog(t, C.allowTap + 0.25, 0.2)), done: prog(t, C.allowTap + 0.45, 0.35) }); });
+      tipAt(yellowWatch, t, tap(C.allowTap, 0.87, (spots.allow ?? [0, 0.76])[1] + 0.06), C.allowTap - 0.25, C.allowTap + 0.15);
       const q = prog(t, C.allowTap + 0.35, 1.4), e = inOut(q);
       if (q > 0 && q < 1) put(plane, lerp(x0, 8.2, e), LOW + lerp(0.4, by(2.45, 4.5), out(q)), 2.2, 0.8 * back(prog(q, 0, 0.2)), -0.5, 0, lerp(-0.3, 0.6, e));
     },
