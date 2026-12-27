@@ -32,7 +32,7 @@ Agents: `claude chatgpt codex gemini grok copilot openrouter openclaw hermes oll
 |---|---|
 | `{ pages: [...], page: 0.4 }` | The pages you turn through with the dial. Between two numbers it slides |
 | page `{ agent: 'claude' }` | Its logo, "Hold to talk to Claude" |
-| `… listening: true, level: 0.5` | Holding: the ring follows your voice. `released: true` = let go |
+| `… listening: true, level: 0.5` | Holding: the ring follows your voice. `released: true` = let go, `byButton: true` = started with a side button |
 | `… stage: 'you', said, saidShown: 12` | Your words, the first 12 characters. Without `listening`: sent, and thinking |
 | `… stage: 'wait'` | Thinking, without words yet |
 | `… stage: 'reply', reply, scroll, more, phone` | The answer. `scroll` 0 to 1 |
