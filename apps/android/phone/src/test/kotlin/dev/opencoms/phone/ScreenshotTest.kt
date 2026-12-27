@@ -26,6 +26,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
@@ -59,6 +62,7 @@ import dev.opencoms.protocol.Recording
 import dev.opencoms.protocol.RecordingNow
 import dev.opencoms.protocol.Senders
 import dev.opencoms.protocol.SetupJob
+import dev.opencoms.protocol.SetupReach
 import dev.opencoms.protocol.SetupStartup
 import dev.opencoms.protocol.SetupStateBody
 import dev.opencoms.protocol.SetupUpdate
@@ -1145,6 +1149,32 @@ class ScreenshotTest {
         rule.onNodeWithText("Claude Duet and scheduled tasks").assertDoesNotExist()
         tap("Claude"); shot("50-calls")
         assertTrue(hub.urgent.allowed.value == setOf("pc:claude"))
+    }
+
+    /** One switch for the agents' other windows on the computer. */
+    @Test fun otherChats() {
+        paired()
+        fun now(r: SetupReach) { hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", reach = r)); settle() }
+        now(SetupReach(false))
+        show(); press("Settings"); tap("Calls and messages"); now(SetupReach(false))
+        rule.onNodeWithText("Chats on DESKTOP-1").assertExists(); shot("56-other-chats-off")
+        tap("Chats on DESKTOP-1"); rule.onNodeWithText("Connecting…").assertExists()
+        now(SetupReach(true, listOf("Claude Code", "Codex and the ChatGPT desktop app", "Copilot CLI"))); shot("57-other-chats-on")
+        now(SetupReach(true, listOf("Claude Code"), "Grok Build: couldn't connect"))
+        rule.onNodeWithText("Grok Build: couldn't connect").assertExists()
+    }
+
+    /** The vendor takes the address only on its own page, so the computer opens that and has it ready to paste. */
+    @Test fun openOnTheComputer() {
+        val opened = mutableListOf<String>()
+        var note by mutableStateOf<String?>(null)
+        rule.setContent { OpenComsTheme { ReachScreen(Reach.byId("chatgpt"), { Result.success("https://relay.example/mcp/p_1/secret") }, {}, OnComputer("DESKTOP-1", note) { opened += it }) } }
+        settle(); shot("67-reach-chatgpt")
+        tap("Open on DESKTOP-1"); assertTrue(opened == listOf("chatgpt"))
+        rule.onNodeWithText("Opened on DESKTOP-1").assertExists()
+        note = "This computer couldn't copy the address. Copy it on the phone instead."; settle()
+        rule.onNodeWithText("couldn't copy", substring = true).assertExists()
+        tap("Show address"); rule.onNodeWithText("https://relay.example/mcp/p_1/secret").assertExists()
     }
 
     /** One Claude: what it wrote somewhere else says so, and is answered there unless the person says otherwise. */

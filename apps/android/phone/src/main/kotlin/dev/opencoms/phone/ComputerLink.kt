@@ -101,9 +101,28 @@ class ComputerLink(
         _state.update { s -> s?.copy(startup = s.startup?.copy(on = on, note = null)) }
     }
 
-    /** Before the phone forgets this computer: nobody could turn it off from here any more. Null when there is nothing to stop. */
-    fun stopStarting(): JsonObject? = _state.value?.takeIf { it.startup?.on == true }
-        ?.let { body(SetupDoBody(it.session, SetupActions.STARTUP, on = false)) }
+    /** May the person's other chats on that computer message this phone? */
+    fun reachFromChats(on: Boolean) {
+        act(SetupActions.REACH, null, on = on)
+        _state.update { s -> s?.copy(reach = s.reach?.copy(on = on, note = null)) }
+    }
+
+    /** The other chats there still have the old address. */
+    fun addressReplaced() {
+        if (_state.value?.reach?.on == true) reachFromChats(true)
+    }
+
+    /** Copies the address there and opens [vendor]'s own page to paste it. */
+    fun openPage(vendor: String) {
+        act(SetupActions.PAGE, vendor)
+        _state.update { s -> s?.copy(reach = s.reach?.copy(note = null)) }
+    }
+
+    /** Before the phone forgets this computer: nobody could turn these off from here any more. */
+    fun stopAll(): List<JsonObject> = _state.value?.let { s ->
+        listOfNotNull(SetupActions.STARTUP.takeIf { s.startup?.on == true }, SetupActions.REACH.takeIf { s.reach?.on == true })
+            .map { body(SetupDoBody(s.session, it, on = false)) }
+    }.orEmpty()
 
     private fun act(action: String, vendor: String?, install: Boolean? = null, switch: Boolean? = null, on: Boolean? = null) {
         val session = _state.value?.session ?: return refresh()

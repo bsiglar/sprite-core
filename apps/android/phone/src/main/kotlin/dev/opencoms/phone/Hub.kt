@@ -366,9 +366,9 @@ class Hub(private val context: Context) {
     }
 
     fun unpair() {
-        val stop = computer.stopStarting() ?: return forgetComputer()
+        val stop = computer.stopAll().ifEmpty { return forgetComputer() }
         scope.launch {
-            withTimeoutOrNull(3_000) { sendToComputer(Types.SETUP_DO, stop) }
+            withTimeoutOrNull(3_000) { stop.forEach { sendToComputer(Types.SETUP_DO, it) } }
             forgetComputer()
         }
     }

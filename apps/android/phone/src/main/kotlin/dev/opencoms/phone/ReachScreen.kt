@@ -53,6 +53,8 @@ internal data class Reach(
     val command: String? = null,
     /** the vendor's own link that opens its form filled in; [ADDRESS] stands for the address, encoded */
     val link: String? = null,
+    /** the computer can open the vendor's page with the address copied: the vendor's name in `setup.do` */
+    val page: String? = null,
     /** someone got a message from it on a real phone */
     val tested: Boolean = false,
 ) {
@@ -66,17 +68,27 @@ internal data class Reach(
                 "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
                 // https://claude.com/docs/connectors/building/directory-vs-custom
                 link = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=OpenComs&connectorUrl=$ADDRESS",
+                page = "claude",
             ),
             Reach(
                 "grok-bot", "Grok Bot", "grok",
                 listOf("In Grok on your computer, open Connect apps.", "Choose Add a custom connector, then Remote HTTPS.", "Paste the address as Server URL. Choose Add plugin."),
                 "https://docs.grok.com/grok-bot/computer-and-apps",
+                page = "grok",
             ),
             Reach(
                 "chatgpt", "ChatGPT", "chatgpt",
                 listOf("On chatgpt.com, open Plugins.", "Choose +, then Add custom MCP server.", "Paste the address. Choose Create as a plugin."),
                 "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt",
                 plan = "Business, Enterprise or Edu",
+                page = "chatgpt",
+            ),
+            Reach(
+                "gemini", "Gemini", "gemini",
+                listOf("On gemini.google.com, open Settings, then Connected Apps.", "Choose Add a custom app.", "Paste the address. Choose Next."),
+                "https://support.google.com/gemini/answer/17209137",
+                plan = "US only, personal account",
+                page = "gemini",
             ),
             Reach(
                 "openclaw", "OpenClaw", "openclaw",
@@ -96,9 +108,12 @@ internal data class Reach(
     }
 }
 
+/** The paired computer, when it can open a vendor's page by itself. [note]: what didn't work there. */
+internal class OnComputer(val name: String, val note: String?, val open: (vendor: String) -> Unit)
+
 /** [address] asks the relay: false shows the address, true replaces it. */
 @Composable
-internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>, onBack: () -> Unit, open: (Context, String) -> Unit = ::openInBrowser) {
+internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>, onBack: () -> Unit, onComputer: OnComputer? = null, open: (Context, String) -> Unit = ::openInBrowser) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val onOpen = { url: String -> open(context, url) }
@@ -108,6 +123,7 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
     var problem by remember { mutableStateOf<String?>(null) }
     var replacing by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
 
     fun ask(renew: Boolean, inBrowser: Boolean = false) {
         if (busy) return
@@ -144,9 +160,28 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
         CardGroup {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val url = shown
+                val there: (@Composable () -> Unit)? = if (onComputer == null || r.page == null) null else ({
+                    // Grok Bot's page is in its own app, which can't be opened from outside.
+                    val does = if (r.page == "grok") "Copy" else "Open"
+                    val label = if (sent) (if (r.page == "grok") "Copied on ${onComputer.name}" else "Opened on ${onComputer.name}") else "$does on ${onComputer.name}"
+                    val tap = {
+                        sent = true
+                        onComputer.open(r.page)
+                    }
+                    if (r.link != null) QuietButton(label) { tap() } else BigButton(label) { tap() }
+                    onComputer.note?.takeIf { sent }?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = Warn, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                })
                 if (r.link != null && url == null) {
                     BigButton(if (busy) "One moment…" else "Connect", enabled = !busy) { ask(false, inBrowser = true) }
                     Spacer(Modifier.height(4.dp))
+                    there?.invoke()
+                    QuietButton("Show address") { ask(false) }
+                } else if (url == null && there != null) {
+                    there()
                     QuietButton("Show address") { ask(false) }
                 } else if (url == null) {
                     BigButton(if (busy) "One moment…" else if (r.command != null) "Show command" else "Show address", enabled = !busy) { ask(false) }

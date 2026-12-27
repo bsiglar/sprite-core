@@ -216,7 +216,18 @@ fun PhoneRoot(
                     }
                 }
                 is Screen.Add -> AddAgentScreen(hub, back, onReach = { screen = Screen.Reach(it, s) }) { screen = Screen.Setup(it, s) }
-                is Screen.Reach -> ReachScreen(Reach.byId(s.agent), hub.relay::agentAddress, back)
+                is Screen.Reach -> {
+                    val setup by hub.computer.state.collectAsStateWithLifecycle()
+                    val health by hub.computer.reach.collectAsStateWithLifecycle()
+                    // One that isn't answering, or is too old for this, isn't offered.
+                    val there = setup?.takeIf { it.control == "ok" && health == ComputerReach.READY }
+                    ReachScreen(
+                        Reach.byId(s.agent),
+                        { renew -> hub.relay.agentAddress(renew).onSuccess { if (renew) hub.computer.addressReplaced() } },
+                        back,
+                        onComputer = there?.reach?.let { r -> OnComputer(there.computer ?: "your computer", r.note, hub.computer::openPage) },
+                    )
+                }
                 is Screen.Watch -> WatchScreen(hub, back, onboarding = !onboarded) {
                     hub.setOnboarded(true)
                     screen = if (s.from == Screen.Link) Screen.Home else s.from
