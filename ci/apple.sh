@@ -8,22 +8,11 @@ echo "::group::Get the code"
 git clone -q -b claude/project-thread-wgjjcl https://github.com/tylerwarburton/sprite-core.git && cd sprite-core || exit 1
 git log --oneline -1
 echo "::endgroup::"
-echo "::group::run.sh without an account or device (should say what to do)"
-apps/apple/run.sh; echo "exit $?"
-echo "::endgroup::"
 echo "::group::run.sh simulator"
 time apps/apple/run.sh simulator || exit 1
 git status --short
 echo "::endgroup::"
-export OPENCOMS_HOME=$(mktemp -d) OPENCOMS_NO_UPDATE=1
-echo "::group::npx opencoms from npm, no AI on this Mac"
-( cd /tmp; tail -f /dev/null | npx -y opencoms --no-browser >/tmp/plain.log 2>&1 & echo $! >/tmp/plain.pid ); sleep 40
-hide </tmp/plain.log | head -60
-pkill -f 'opencoms --no-browser'; sleep 2
-echo "::endgroup::"
-echo "::group::npx opencoms link claude, without Claude Code"
-( cd /tmp; perl -e 'alarm 60; exec @ARGV' npx -y opencoms link claude </dev/null 2>&1 | hide | head -30 )
-echo "::endgroup::"
+export OPENCOMS_NO_UPDATE=1
 echo "::group::The app talks to it through the public relay"
 export OPENCOMS_HOME=$(mktemp -d)
 ( cd /tmp; tail -f /dev/null | npx -y opencoms --agent echo --no-browser >/tmp/echo.log 2>&1 & )
