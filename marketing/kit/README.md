@@ -1,0 +1,52 @@
+# 3D kit
+
+Watches, phones and a finger for pictures and videos, as three.js modules. The app is drawn live on their screens.
+
+```js
+import * as THREE from 'three';                     // 0.170
+import { loadKit, makeWatch, makePhone, makeFinger, studio } from '../kit/kit.js';
+
+await loadKit('../kit/models/');                    // once
+studio(scene, renderer);                            // light and reflections; the background stays yours (or transparent)
+
+const watch = makeWatch({ model: 'classic' });      // a THREE.Group, in centimetres, facing +Z, up is +Y
+scene.add(watch);
+watch.setScreen(ctx => drawWatch(ctx, state));      // 900 x 900 canvas; or an image, or another canvas. Call it for every frame
+watch.setDial(angle);                               // radians, clockwise
+watch.pressButton(0, 1);                            // button 0 top, 1 middle, 2 bottom; 0 = out, 1 = in
+
+const phone = makePhone({ model: 'slab' });         // the same, with a 1080 x 2340 canvas
+const finger = makeFinger();
+scene.add(finger);
+finger.touch(watch, u, v, lift);                    // u, v from the top left, 0 to 1. lift in cm: 0 touches
+finger.turn(watch, angle, lift);                    // on the edge of the dial, at the angle it has turned to
+```
+
+Nothing keeps time by itself, so the same calls always give the same picture. Logos or letters is a choice of whoever draws the screen.
+
+The hand moves with the device: call `touch` or `turn` after the device for every frame, and its tip stays where it was. `drawWatch` and `drawPhone` of [app-screens](../app-screens/README.md) give back where the buttons are, as `[u, v]`. The phone's status bar comes from the kit (`clock: null` leaves it out).
+
+Options: `makeWatch({ model, metal, band })`, `makePhone({ model, frame, back, clock })`, `makeFinger({ skin, sleeve, size })`. Metals: `silver`, `graphite`, `black`, `gold` or any color. `WATCHES` and `PHONES` list the models. `backdrop(color, { floor })` is a colored wall and floor that catches shadows. Without it the background is transparent.
+
+## Try it
+
+`npm install`, then `npm run example`: pictures in `example/out/`. `example/scene.js` is a good start for a film of your own, and `node shoot.js <your folder> <seconds...>` takes pictures of it. Each folder needs `three` 0.170, the same copy as the kit.
+
+## Lifelike stills
+
+`kit.py` makes the same devices in Blender, with real light. Slower (half a minute for a picture), better for posters:
+
+```python
+import kit                                   # pip install bpy
+kit.studio(1600, 1000, clear=True)           # clear: see-through background. Else kit.backdrop('#FFCA25')
+w = kit.classic('screen.png')                # a square picture of the app
+w.rotation_euler = (.12, 0, .42)
+kit.save('out.png')
+```
+
+`python3 export.py` turns the devices into `models/` for three.js. Change a shape in `kit.py`, never in the models.
+
+## Rules
+
+- The devices are our own designs. No maker's name, logo or model name on them or in a caption, and no Apple Watch or iPhone lookalikes.
+- The app's agents: letters for contests and store pictures. Logos elsewhere only where the owner allows it.
