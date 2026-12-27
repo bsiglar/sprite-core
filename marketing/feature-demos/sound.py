@@ -1,6 +1,6 @@
 """The sound of one demo: music.m4a, and over it a sound for each thing that happens, made here from nothing.
 
-The music is 34 seconds of "Favorite" by Alexander Nakarada, CC0 1.0 (public domain). Its beat comes in with the first thing that happens.
+The music is 34 seconds of "Favorite" by Alexander Nakarada (creatorchords.com), CC BY 4.0: posting a video needs the credit in README.md. Its beat comes in with the first thing that happens.
 """
 import json
 import os

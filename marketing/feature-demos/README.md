@@ -31,7 +31,10 @@ node render.js talk --stills 2,5.5     # only pictures at these seconds, to look
 - The app changed: change its function in `app-screens`, then render again. A button that is gone stops the render, so a finger never taps nothing.
 - Words, times, camera: `demos/<name>.js`. Times are seconds. `captions` = [from, to, words, small words]; `moves` = what the finger does; `sounds` = what is heard when.
 - `stage.js` holds the camera, finger, words and ending; `steps.js` turning the dial and talking; `sound.py` makes every effect from nothing and puts them over `music.m4a`.
-- Music: 34 seconds of "Favorite" by Alexander Nakarada, CC0 1.0 (public domain, no credit needed), from freepd.com. Another track: replace the file and set `BEAT` in `sound.py`, the second where its beat starts.
+- Music: 34 seconds of "Favorite". It needs a credit, so put this line in the description wherever a video is posted:
+  > Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+
+  Another track: replace the file and set `BEAT` in `sound.py`, the second where its beat starts.
 - A new demo: a file in `demos/`, and a line in `player.js`.
 
 Everything on screen is made up. The code on the laptop only looks like a QR code. Videos aren't kept in git.
