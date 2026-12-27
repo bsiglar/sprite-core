@@ -15,7 +15,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -515,15 +514,15 @@ class WatchScreenshotTest {
 
     /** A short video plays here after a tap. One that the phone has no copy of offers the phone. */
     @Test fun videoReply() {
+        hub.getFilm = { _, _ -> throw PhoneAway() }
         show()
         val body = MsgAgentBody("The door just now.", listOf(Segment("The door just now.")), listOf(Attachment("video", id = ID, name = "door.mp4", size = 5000)), "The door just now.")
         claude(AgentState(last = body)); more(); sees("door.mp4")
         hub.onEnvelope(Envelope.make(Types.FILE_PART, FilePartBody(ID, 0, 1, photo(450, 253)), from = Senders.PHONE))
         settle(); rule.onNodeWithContentDescription("Play video").assertIsDisplayed(); shot("28-video")
         rule.onNodeWithText("door.mp4").assertDoesNotExist()
-        touch { down(center); up() }; rule.mainClock.advanceTimeBy(500)
-        rule.waitUntil(10_000) { rule.mainClock.advanceTimeBy(100); rule.onAllNodesWithText("Can't play here").fetchSemanticsNodes().isNotEmpty() }
-        settle(); rule.onNodeWithContentDescription("Open on phone").assertIsDisplayed(); shot("29-video-phone")
+        touch { down(center); up() }; settle(); sees("Can't play here")
+        rule.onNodeWithContentDescription("Open on phone").assertIsDisplayed(); shot("29-video-phone")
         touch { down(center); up() }; settle()
         rule.onNodeWithText("Can't play here").assertDoesNotExist(); rule.onNodeWithContentDescription("Play video").assertIsDisplayed()
         assertEquals(emptyList<String>(), events)
@@ -543,7 +542,8 @@ class WatchScreenshotTest {
                 }
             }
         }
-        settle(); touch { down(center); up() }; settle()
+        // the first tap brings the answer back, the second plays
+        settle(); touch { down(center); up() }; settle(); touch { down(center); up() }; settle()
         rule.onNodeWithContentDescription("Getting the video").assertIsDisplayed()
         onPart.single()(0.6f); settle(); shot("30-video-coming")
         rule.mainClock.advanceTimeBy(200_000); settle()

@@ -747,7 +747,7 @@ fun WatchScreen(
                 else -> "idle"
             }
             val openChat = { hub.opener.chat(contact.id) }
-            CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalGetFilm provides hub.films::get, LocalOnButton provides { hub.press(contact.id, it, context) }) {
+            CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalGetFilm provides hub.getFilm, LocalOnButton provides { hub.press(contact.id, it, context) }) {
                 TalkPage(
                     contact, st, emotion, speaking,
                     listening = current && listening, heard = heard, level = level,

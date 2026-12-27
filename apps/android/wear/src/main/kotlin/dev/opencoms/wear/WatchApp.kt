@@ -124,7 +124,7 @@ class WatchHub(private val context: Context) {
     val phone: StateFlow<PhoneLink> = finder.link
 
     /** Short videos in answers. */
-    internal val films = Films(context, ::phoneNode)
+    internal var getFilm: GetFilm = Films(context, ::phoneNode)::get
 
     /** Small copies of pictures in recent answers, and the first picture of short videos, by attachment id. The phone sends them after the message. */
     private val _pictures = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())

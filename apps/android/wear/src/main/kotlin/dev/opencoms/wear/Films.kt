@@ -76,9 +76,8 @@ internal class Films(private val context: Context, private val node: suspend () 
         dir.mkdirs()
         dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(KEEP).forEach { it.delete() }
         withTimeoutOrNull(MOST_MS) {
-            val phone = node() ?: throw PhoneAway()
             val channels = Wearable.getChannelClient(context)
-            val ch = channels.openChannel(phone, VideoWire.path(id)).await()
+            val ch = withTimeoutOrNull(OPEN_MS) { node()?.let { channels.openChannel(it, VideoWire.path(id)).await() } } ?: throw PhoneAway()
             coroutineScope {
                 // Reads block, so giving up closes the channel to free them.
                 val watcher = launch { try { awaitCancellation() } finally { channels.close(ch) } }
@@ -94,6 +93,7 @@ internal class Films(private val context: Context, private val node: suspend () 
 
     private companion object {
         const val KEEP = 4
+        const val OPEN_MS = 15_000L
         const val MOST_MS = 120_000L
     }
 }
