@@ -1035,6 +1035,8 @@
             "grok",
             "copilot",
             "microsoft365",
+            "opencode",
+            "kimi",
             "openclaw",
             "hermes",
             "ollama",
@@ -1165,6 +1167,8 @@
                   "grok",
                   "copilot",
                   "microsoft365",
+                  "opencode",
+                  "kimi",
                   "openclaw",
                   "hermes",
                   "ollama",
@@ -1195,6 +1199,25 @@
               },
               "canSwitch": {
                 "const": true
+              },
+              "runs": {
+                "type": "object",
+                "required": [
+                  "on"
+                ],
+                "properties": {
+                  "on": {
+                    "enum": [
+                      "here",
+                      "elsewhere"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
               },
               "usage": {
                 "type": "object",
@@ -1265,6 +1288,8 @@
                 "grok",
                 "copilot",
                 "microsoft365",
+                "opencode",
+                "kimi",
                 "openclaw",
                 "hermes",
                 "ollama",

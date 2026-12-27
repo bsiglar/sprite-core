@@ -484,7 +484,13 @@ data class SetupVendorInfo(
     val account: String? = null,
     val plan: String? = null,
     val canSwitch: Boolean = false,
+    /** for an agent that runs by itself: where; null when the computer can't tell */
+    val runs: AgentPlace? = null,
 )
+
+/** [on]: "here" on the paired computer, or "elsewhere", which it only passes messages on to. [name]: that machine, if known. */
+@Serializable
+data class AgentPlace(val on: String, val name: String? = null)
 
 @Serializable
 data class SetupJob(

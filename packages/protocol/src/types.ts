@@ -226,7 +226,7 @@ export interface PairAcceptBody {
 export const LOCAL_VENDORS = ["openclaw", "hermes", "ollama", "lmstudio"] as const;
 
 /** What the phone can link on the computer: the person's AI accounts, then agents that run there. */
-export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "microsoft365", ...LOCAL_VENDORS] as const;
+export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "microsoft365", "opencode", "kimi", ...LOCAL_VENDORS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
 export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup"] as const;
@@ -304,6 +304,11 @@ export interface SetupVendorInfo {
   canSwitch?: true;
   /** absent when the vendor's own tool doesn't report it. `at`: when the vendor said so, ms since 1970 */
   usage?: { at: number; limits: UsageLimit[] };
+  /**
+   * LOCAL_VENDORS: where the agent itself runs. here: on this computer. elsewhere: this computer only passes messages on,
+   * over the network or a tunnel; `name` is that machine's name or address, if known. Absent when the bridge can't tell.
+   */
+  runs?: { on: "here" | "elsewhere"; name?: string };
 }
 
 /**
