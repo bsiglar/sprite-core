@@ -1,9 +1,7 @@
 // "Turn the dial." Each click of the dial brings the next agent, and its name fills the picture.
 import { INK, WHT, back, clamp, ease, held, mix, out, part, spring } from '../stage.js';
-import { AGENTS } from '../screens.js';
-const CLICKS = [1.5, 2.25, 3, 3.5, 4];
-const BG = { claude: '#D9684A', chatgpt: '#0E8F6E', grok: '#4A5568', openclaw: '#C9343B', gemini: '#3E6FE0', copilot: '#5B4BC4' };
-const NAME = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', openclaw: 'OpenClaw', gemini: 'Gemini', copilot: 'Copilot' };
+import { AGENTS, NAMES as NAME, SLIDES as BG } from '../screens.js';
+const CLICKS = [1.5, 2.25, 3, 3.75];
 export default {
   id: 'dial', dur: 8, end: 6.4,
   sounds: [[0, 'whoosh'], ...CLICKS.map((c, i) => [c, 'click', i]), [4.8, 'chord']],

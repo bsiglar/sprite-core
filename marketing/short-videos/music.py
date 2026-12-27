@@ -67,7 +67,7 @@ SETS = {'dial': ([(48, (60, 64, 67, 71)), (45, (60, 64, 67, 69)), (41, (60, 65, 
         'record': ([(45, (57, 60, 64, 69)), (45, (57, 60, 64, 71)), (41, (57, 60, 65, 69)), (43, (59, 62, 67, 71))], (0, None, 0, None, 3, None, 1, 2)),
         'setup': ([(48, (60, 64, 67, 72)), (41, (60, 65, 69, 72)), (43, (59, 62, 67, 74)), (48, (60, 64, 67, 76))], (0, 2, 3, None, 1, None, 3, 2)),
         'spin': ([(48, (60, 64, 67, 71)), (45, (60, 64, 67, 69)), (43, (59, 62, 67, 71))], (0, None, 2, 1, 3, None, 2, 3))}
-chords, riff = SETS[film['id']]; K, C, H, O = kick(), clap(), hat(), hat(.16); loop = film.get('loop')
+chords, riff = SETS.get(film['id'], SETS['dial']); K, C, H, O = kick(), clap(), hat(), hat(.16); loop = film.get('loop')
 beats = int(D * 2) if loop else int(end * 2)
 for b in range(beats):
     t = b * .5; root, ch = chords[b // 4 % len(chords)]; soft = not loop and b < 2

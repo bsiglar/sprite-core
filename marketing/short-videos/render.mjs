@@ -35,7 +35,7 @@ async function page() {
 }
 const shot = (p, t) => p.evaluate(t => video.frame(t).toDataURL('image/jpeg', .95).split(',')[1], t).then(s => Buffer.from(s, 'base64'));
 
-const first = await page(), all = await first.evaluate(() => video.films()), list = all.filter(f => films === 'all' || films.split(',').includes(f.id));
+const first = await page(), all = await first.evaluate(() => video.films()), list = all.filter(f => (films === 'all' && !f.reel) || (films === 'reels' && f.reel) || films.split(',').includes(f.id));
 mkdirSync(path.join(outDir, 'stills'), { recursive: true });
 const pages = [first]; while (mode === 'video' && pages.length < jobs) pages.push(await page());
 for (const film of list) for (const format of formats.split(',')) {
