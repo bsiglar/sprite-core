@@ -78,9 +78,9 @@ Here is a real one, made by running the project's own code. The question was "Wh
   "thread": "t_1",
   "body": {
     "$enc": "x1",
-    "n": "g0yVf8kb263jIuW1uXhzD4_BXQeUbB-T",
-    "c": "d2T0IQV35xsXkHF7izmb15c3vk5OaU5eyps1Bg7B7n5I1DV7bq6VmSHo8LsJ6HUWZ9EFoUF6LoyvV2DI",
-    "h": "lxfuz8-YzOqewJdd1MHo_ord99SOhNjWQWCMtVKxwuY"
+    "n": "hM-FZY0D9joDx8VmRUmpeift31FBLIuY",
+    "c": "gLVTsHOe9TSpvRH1D8i_5kErO1B1bqL6VCfLkPFbO6N0IIV71_Hkb5sqxwNkfJ01KWNxXqrrFa5yNN-7Lw",
+    "h": "TCnn1ECslmXicY_pIYNnWOIF8kO854rltXPDZKv9_6k"
   }
 }
 ```
@@ -93,14 +93,14 @@ The outside is protected against changes too, in two ways. The version, message 
 h = HMAC-SHA256(HKDF-SHA256(key, info = "opencoms/x1h"), agent, thread, ts, n, c)
 ```
 
-Each field goes in with its length in front, so that the end of one can't pass as the start of the next. We changed the message above in different ways and gave it to the bridge's own code:
+Each field goes in with its length in front, so that the end of one can't pass as the start of the next. The encrypted text also ends with a line break, which says "this was sent with `h`". The relay can delete `h`, but it can't delete the line break. We changed the message above in different ways and gave it to the bridge's own code:
 
 | Changed | Result |
 |---|---|
 | `type`, `id`, `from` or `pair` | Refused: `invalid tag` |
 | `agent`, `thread` or `ts` | Refused: `the agent, conversation or time was changed on the way` |
 | Body replaced with plain text | Refused: `refusing plaintext msg.user on an encrypted pairing` |
-| `h` removed and `agent` changed | Refused once a message with `h` has arrived from that phone. **Accepted before that.** |
+| `h` removed and `agent` changed | Refused: `the proof of its agent was taken off on the way` |
 
 One field stays open on purpose. `wake` tells the relay whether to push, and nothing else depends on it.
 
@@ -108,7 +108,9 @@ One field stays open on purpose. `wake` tells the relay whether to push, and not
 
 `h` is new. While checking an earlier draft of this article against the code, we ran the same test, and a message with a changed `agent` was accepted. Whoever took over the relay couldn't have read your question, but could have handed it to another of your agents, or shown an answer under another agent's name. We fixed that before publishing.
 
-The fix is in `opencoms` 0.1.17 and phone app 0.1.685, and both sides need it. It sits beside the encrypted text instead of inside it, so older versions skip it and nobody has to pair again.
+The first fix had a hole as well. A message without `h` had to be accepted, because older versions don't send it, so a relay could have deleted `h` from every message and passed one side off as an older version. That is what the line break is for. JSON allows it at the end, so older versions read the message as before, and nobody has to pair again.
+
+Both sides need the fix: `opencoms` 0.1.18 on the computer, and the phone app released with it or a later one.
 
 ## Pushing without telling Google
 
@@ -144,7 +146,7 @@ And the relay is only one stop. The company behind your agent still sees what yo
 
 ## Known limits
 
-**The new check can be missing at first.** Older versions don't send `h`, so each side accepts messages without it until the first one with it arrives. From then until the next pairing, it refuses messages without it, apart from setup messages, which name no agent. Until that first one arrives, a dishonest relay could strip `h`, pass either side off as an older version and still misdirect its messages.
+**Older versions aren't fully covered.** Until both the phone and the computer have the fix, a relay that was taken over could still misdirect messages, though not read or rewrite them.
 
 **It could deliver an old message again.** The bridge ignores an id it has already handled, but keeps that list in memory. After a restart, it would accept a stored copy, though only for the same agent as before.
 
@@ -171,4 +173,4 @@ You can also watch the whole thing work without a phone. [CONTRIBUTING.md](https
 
 ---
 
-*Drafted with AI and checked against the code of OpenComs 0.1.17 on December 27, 2026. OpenComs is MIT licensed and isn't affiliated with the companies whose products it connects to.*
+*Drafted with AI and checked against the code of OpenComs 0.1.18 on December 27, 2026. OpenComs is MIT licensed and isn't affiliated with the companies whose products it connects to.*
