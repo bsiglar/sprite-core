@@ -26,7 +26,18 @@ Nothing keeps time by itself, so the same calls always give the same picture. Lo
 
 The hand moves with the device: call `touch` or `turn` after the device for every frame, and its tip stays where it was. `drawWatch` and `drawPhone` of [app-screens](../app-screens/README.md) give back where the buttons are, as `[u, v]`. The phone's status bar comes from the kit (`clock: null` leaves it out).
 
-Options: `makeWatch({ model, metal, band })`, `makePhone({ model, frame, back, clock })`, `makeFinger({ skin, sleeve, size })`. Metals: `silver`, `graphite`, `black`, `gold` or any color. `WATCHES` and `PHONES` list the models. `backdrop(color, { floor })` is a colored wall and floor that catches shadows. Without it the background is transparent.
+Options: `makeWatch({ model, metal, band })`, `makePhone({ model, frame, back, clock })`, `makeFinger({ skin, sleeve, size })`. Metals: `silver`, `graphite`, `black`, `gold` or any color. `WATCHES` and `PHONES` list the models.
+
+| Model | What it is | Moves |
+|---|---|---|
+| `classic` | Rounded square case, ring around the screen | `setDial` turns the ring, three side buttons |
+| `slim` | Thin and round | two side buttons, no dial: swipe with `touch` |
+| `pebble` | A drop of glass | `setDial` rolls the crown, one side button |
+| `slab` | Flat phone | |
+| `flip` | Folding phone | `setFold(0)` is open, `setFold(1.5)` a right angle |
+
+`node shoot.js lineup 1 2` shows them all. `finger.turn` works on `classic` and `pebble`.
+ `backdrop(color, { floor })` is a colored wall and floor that catches shadows. Without it the background is transparent.
 
 ## Try it
 
@@ -39,7 +50,7 @@ Options: `makeWatch({ model, metal, band })`, `makePhone({ model, frame, back, c
 ```python
 import kit                                   # pip install bpy
 kit.studio(1600, 1000, clear=True)           # clear: see-through background. Else kit.backdrop('#FFCA25')
-w = kit.classic('screen.png')                # a square picture of the app
+w = kit.classic('screen.png')                # a square picture of the app. Also slim, pebble, phone, flip
 w.rotation_euler = (.12, 0, .42)
 kit.save('out.png')
 ```

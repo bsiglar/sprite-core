@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const METAL = { silver: '#C9CCD1', graphite: '#4A4D52', black: '#17181A', gold: '#D8BE9A' };
-export const WATCHES = ['classic'];
-export const PHONES = ['slab'];
+export const WATCHES = ['classic', 'slim', 'pebble'];
+export const PHONES = ['slab', 'flip'];
 const loaded = {};
 
 export async function loadKit(base = './models/') {
@@ -31,21 +31,27 @@ const paint = (d, names, c) => { if (c) for (const n of names) d.mats[n]?.color.
 
 function device(name, w, h) {
   const d = copy(name);
-  let face;
-  d.traverse(o => { if (o.name.startsWith('display')) face = o; });
-  const box = new THREE.Box3().setFromBufferAttribute(face.geometry.attributes.position);
+  const faces = []; // two on a folding phone
+  let top;
+  d.traverse(o => { if (o.name.startsWith('display')) faces.push(o); if (o.name === 'top') top = o; });
+  const box = new THREE.Box3();
+  for (const f of faces) box.union(new THREE.Box3().setFromBufferAttribute(f.geometry.attributes.position));
   d.face = { w: box.max.x - box.min.x, h: box.max.y - box.min.y, z: box.max.z };
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d'), map = new THREE.CanvasTexture(canvas);
   map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16;
-  face.material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
-  face.castShadow = face.receiveShadow = false;
+  const lit = new THREE.MeshBasicMaterial({ map, toneMapped: false });
   // Only what the glass mirrors, added on top of the app.
-  const glass = new THREE.Mesh(face.geometry, new THREE.MeshPhysicalMaterial({ color: 0, roughness: .04, metalness: 0, specularIntensity: .7, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glass.position.z = .002;
-  glass.renderOrder = 1;
-  face.add(glass);
+  const shine = new THREE.MeshPhysicalMaterial({ color: 0, roughness: .04, metalness: 0, specularIntensity: .7, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const f of faces) {
+    f.material = lit;
+    f.castShadow = f.receiveShadow = false;
+    const glass = new THREE.Mesh(f.geometry, shine);
+    glass.position.z = .002;
+    glass.renderOrder = 1;
+    f.add(glass);
+  }
   d.canvas = canvas; d.ctx = ctx; d.after = () => {};
   /** what: ctx => { draw }, or a picture or canvas that fills the screen. Gives back what the function gave. */
   d.setScreen = what => {
@@ -58,8 +64,12 @@ function device(name, w, h) {
     map.needsUpdate = true;
     return r;
   };
+  /** The piece that carries the screen at height v. */
+  d.part = v => top && v < .5 ? top : d;
+  /** Folding phones: 0 is open and flat, 1.5 is a right angle. */
+  d.setFold = a => { if (top) top.rotation.x = a; };
   /** Where a point of the screen is in the scene, lift centimetres above the glass. */
-  d.point = (u, v, lift = 0) => { d.updateWorldMatrix(true, false); return d.localToWorld(new THREE.Vector3((u - .5) * d.face.w, (.5 - v) * d.face.h, d.face.z + lift)); };
+  d.point = (u, v, lift = 0) => { const p = d.part(v); p.updateWorldMatrix(true, false); return p.localToWorld(new THREE.Vector3((u - .5) * d.face.w, (.5 - v) * d.face.h, d.face.z + lift)); };
   d.setScreen(() => {});
   return d;
 }
@@ -67,14 +77,16 @@ function device(name, w, h) {
 /** metal: silver, graphite, black, gold or a color. band: a color. */
 export function makeWatch({ model = 'classic', metal, band } = {}) {
   const d = device(model, 900, 900), buttons = [];
-  let ring;
-  d.traverse(o => { if (o.name === 'ring') ring = o; if (/^button/.test(o.name)) buttons.push(o); });
+  let ring, crown;
+  d.traverse(o => { if (o.name === 'ring') ring = o; if (o.name === 'crown') crown = o; if (/^button/.test(o.name)) buttons.push(o); });
   buttons.sort((a, b) => b.position.y - a.position.y);
   const home = buttons.map(b => b.position.clone());
   paint(d, ['steel', 'satin'], metal);
   paint(d, ['band'], band);
-  d.hasDial = !!ring;
-  d.setDial = a => { d.dial = a; if (ring) ring.rotation.z = -a; };
+  d.dialKind = ring ? 'ring' : crown ? 'crown' : null;
+  d.crown = crown;
+  /** Turns the ring around the screen, or rolls the crown at the side. */
+  d.setDial = a => { d.dial = a; if (ring) ring.rotation.z = -a; if (crown) crown.rotation.x = -a; };
   d.pressButton = (i, k = 1) => { const b = buttons[i]; if (b) b.position.copy(home[i]).add(new THREE.Vector3(-.09 * k, 0, 0).applyQuaternion(b.quaternion)); };
   /** A point on a button, for a finger. */
   d.buttonPoint = (i, lift = 0) => { d.updateWorldMatrix(true, true); return buttons[i].localToWorld(new THREE.Vector3(.15 + lift, 0, 0)); };
@@ -125,10 +137,15 @@ export function makeFinger({ skin, sleeve, size = .85 } = {}) {
     if (f.parent) { f.parent.updateWorldMatrix(true, false); f.applyMatrix4(f.parent.matrixWorld.clone().invert()); }
   };
   /** Tip on the screen at u, v (0 to 1 from the top left), lift centimetres above it. It stays there when the device moves, if you call it for every frame. side turns the hand, in radians: more than 0 brings it in from the right. */
-  f.touch = (d, u, v, lift = 0, { lean = 0, side = .25 } = {}) => place(d, d.point(u, v, lift), lean, side);
-  /** Tip on the dial, moved along by angle from where it started (clockwise from the top, in radians). */
+  f.touch = (d, u, v, lift = 0, { lean = 0, side = .25 } = {}) => place(d.part(v), d.point(u, v, lift), lean, side);
+  /** Tip on the ring, or on the crown, moved along by angle from where it started (clockwise from the top, in radians). */
   f.turn = (w, angle, lift = 0, { start = 1.9, lean = 0, side = .25 } = {}) => {
+    if (!w.dialKind) throw new Error('This watch has no dial. Swipe with touch() instead.');
     w.updateWorldMatrix(true, false);
+    if (w.dialKind === 'crown') { // a stroke upwards, as far as a finger reaches
+      const c = w.crown.position, b = Math.min(.9, Math.max(-.9, angle - .5));
+      return place(w, w.localToWorld(new THREE.Vector3(c.x + .13, c.y + .33 * Math.sin(b), c.z + .33 * Math.cos(b) + lift)), lean, side);
+    }
     const a = start + angle, r = 1.95;
     place(w, w.localToWorld(new THREE.Vector3(r * Math.sin(a), r * Math.cos(a), .4 + lift)), lean, side);
   };

@@ -296,6 +296,58 @@ def classic(screen, frames=0, start=1, metal='silver', band='#1B1D21', font=None
     return g
 
 
+def slim(screen, frames=0, start=1, metal='graphite', band='#EC7F62', **_):
+    """Thin and round with short lugs and two flat buttons, 44 mm. No dial."""
+    g = group('slim')
+    steel = mat('steel', METAL[metal], 1, .26, bump=(180, .02))
+    satin = mat('satin', METAL[metal], 1, .4, bump=(260, .05))
+    black = mat('insert', '#0B0C0E', .1, .12, coat=1)
+    body('case', [(1.5, .42), (1.92, .40), (2.10, .30), (2.18, .16), (2.2, .0), (2.17, -.14), (2.08, -.25), (1.99, -.292), (1.95, -.296), (1.935, -.27)][::-1], satin, n=256, parent=g, cap=False)
+    body('under', [(1.55, .40), (1.5, .47), (1.2, .53), (.6, .55)], mat('sensor', '#0A0A0C', 0, .1, coat=1), parent=g)
+    body('edge', [(2.0, -.291), (1.985, -.304), (1.955, -.306), (1.94, -.296)], steel, n=256, parent=g, cap=False)
+    body('rim', [(1.945, -.29), (1.9, -.300), (1.72, -.302), (1.7, -.29)], black, n=256, parent=g, cap=False)
+    dial(mat('glass', '#030303', 0, .08, coat=1), 1.8, -.2985, g, 'glass')
+    dial(screen_mat(screen, frames, start), 1.72, -.3025, g)
+    for sz in (1, -1):  # a bridge between case and strap
+        rings = []
+        for i in range(9):
+            t = i / 8
+            w, z, y, th = 2.62 - .16 * t, 1.55 + .78 * t, -.02 + .26 * t * t, .40 - .08 * t
+            rings.append([(x, y + v, sz * z) for x, v in rounded(w, th, th * .45, 8)])
+        loft('bridge', rings, satin, True, g)
+    button(g, steel, .42, 2.17, .03, .62, .2, .1)
+    button(g, steel, -.42, 2.17, .03, .62, .2, .1)
+    strap(g, mat('band', band, 0, .62, bump=(420, .12), sheen=.15), 2.26, 1.9, .28, 2.2, .26, reach=(2.55, 2.95), ridge=.04)
+    return g
+
+
+def pebble(screen, frames=0, start=1, metal='silver', band='#E9E4DA', **_):
+    """A drop of glass on a round case, with a crown and one flat button, 45 mm. The crown is `crown`."""
+    g = group('pebble')
+    steel = mat('steel', METAL[metal], 1, .22, bump=(180, .02))
+    satin = mat('satin', METAL[metal], 1, .34, bump=(260, .04))
+    glass = mat('glass', '#030304', 0, .05, coat=1)
+    body('case', [(2.235, -.02), (2.25, .04), (2.24, .16), (2.16, .32), (1.95, .46), (1.6, .54), (.8, .57)], satin, n=256, parent=g, cap=False)
+    # The glass bends down to the case all around; its middle is nearly flat.
+    dome = []
+    for i in range(22):
+        t = i / 21
+        dome.append((1.66 + (2.235 - 1.66) * math.sin(t * math.pi / 2), -.44 + .42 * (1 - math.cos(t * math.pi / 2))))
+    body('dome', dome, glass, n=256, parent=g, cap=False)
+    dial(glass, 1.665, -.44, g, 'under')
+    dial(screen_mat(screen, frames, start), 1.66, -.4425, g)
+    c = group('crown')
+    c.parent = g
+    rings = []
+    for x, r in ((-.1, .3), (.02, .3), (.05, .33), (.2, .33), (.24, .30), (.255, .2)):
+        rings.append([(x, (r - (.012 if .04 < x < .21 and j % 4 < 2 else 0)) * math.cos(a), (r - (.012 if .04 < x < .21 and j % 4 < 2 else 0)) * math.sin(a)) for j, a in enumerate(k / 160 * TAU for k in range(160))])
+    loft('knob', rings, steel, True, c)
+    c.location = (2.23, .13, 0)
+    button(g, steel, .5, 2.2, .14, .66, .2, .06)
+    strap(g, mat('band', band, 0, .66, bump=(420, .1), sheen=.2), 2.3, 1.9, .3, 2.0, .2, reach=(2.6, 2.95), ridge=.05, flare=.1)
+    return g
+
+
 # ---------- phones
 
 def phone(screen, frames=0, start=1, frame='#8E8B86', back='#3A3C40', w=7.16, h=None, aspect=2340 / 1080):
@@ -323,6 +375,48 @@ def phone(screen, frames=0, start=1, frame='#8E8B86', back='#3A3C40', w=7.16, h=
             slab('line', .02, .06, .009, -.30, .30, .005, dark, g, at=(sx * (w / 2 - .003), sz * (h / 2 - 1.55)))
     for z0, l in ((2.6, 1.6), (.55, .95)):
         b = slab('key', .1, l, .045, -.13, .13, .04, titan, g, at=(w / 2 + .005, z0))
+    return g
+
+
+def flip(screen, frames=0, start=1, frame='#B9C4D6', back='#8FA3C4', w=7.2, aspect=2340 / 1080, fold=0.):
+    """A phone that folds in the middle. The upper half is `top`: turn it round X to close it."""
+    g = group('flip')
+    lip = .16
+    sw = w - 2 * lip - .08
+    sh = sw * aspect
+    h = sh + 2 * lip + .08
+    r = .85
+    metal, shell = mat('frame', frame, 1, .28, bump=(300, .03)), mat('back', back, .1, .3, coat=.6)
+    front, shine = mat('front', '#020203', 0, .06, coat=1), screen_mat(screen, frames, start)
+    top = group('top')
+    top.parent = g
+    dark = mat('line', '#3A3F4A', .6, .4)
+    for sz, parent in ((1, top), (-1, g)):
+        def half(outline, cut=.012):
+            """The upper or lower half of an outline, cut straight at the hinge."""
+            pts = [(x, z) for x, z in outline if z * sz > cut]
+            xs = max(x for x, _ in pts)
+            pts.sort(key=lambda p: math.atan2(p[1] * sz - cut, p[0]))
+            return [(xs, sz * cut)] + pts + [(-xs, sz * cut)]
+        steps = 6
+        prof = [(.08 * (1 - math.sin(i / steps * math.pi / 2)), .08 * (1 - math.cos(i / steps * math.pi / 2))) for i in range(steps + 1)]
+        y0, y1 = -.33, .33
+        rings = [[(x, y0 + y, z) for x, z in half(rounded(w - 2 * q, h - 2 * q, r - q))] for q, y in prof]
+        rings += [[(x, y1 - y, z) for x, z in half(rounded(w - 2 * q, h - 2 * q, r - q))] for q, y in reversed(prof)]
+        loft('frame', rings, metal, True, parent)
+        loft('back', [[(x, y, z) for x, z in half(rounded(w - .14, h - .14, r - .07), .2)] for y in (.3, .345)], shell, True, parent)
+        loft('front', [[(x, y, z) for x, z in half(rounded(w - .06, h - .06, r - .03), .0)] for y in (-.30, -.345)], front, True, parent)
+        flat('display', half(rounded(sw, sh, r - .03 - lip), 0), -.3465, shine, sw, sh, parent)
+        loft('cap', [[(x + sx * (w / 2 - .02), y, z + sz * .3) for y, z in rounded(.62, .52, .1, 6)] for sx in (1,) for x in (-.02, .045)], dark, True, parent)
+        loft('cap', [[(x - (w / 2 - .02), y, z + sz * .3) for y, z in rounded(.62, .52, .1, 6)] for x in (-.045, .02)], dark, True, parent)
+    hole = mat('hole', '#010102', 0, .05, coat=1)
+    lens = mat('lens', '#10182A', .4, .08, coat=1)
+    for r0, y, m in ((.16, -.3475, hole), (.07, -.3480, lens)):
+        o = dial(m, r0, y, top, 'hole')
+        o.location.z = sh / 2 - .34
+    for z0, l in ((4.6, 1.5), (2.6, .95)):
+        slab('key', .1, l, .045, -.12, .12, .04, metal, top, at=(w / 2 + .005, z0))
+    top.rotation_euler = (fold, 0, 0)
     return g
 
 

@@ -45,5 +45,8 @@ def export(name, make):
 
 if __name__ == '__main__':
     export('classic', lambda: kit.classic(BLANK, font=FONT))
+    export('slim', lambda: kit.slim(BLANK))
+    export('pebble', lambda: kit.pebble(BLANK))
     export('slab', lambda: kit.phone(BLANK, aspect=2340 / 1080))
+    export('flip', lambda: kit.flip(BLANK))
     export('finger', kit.finger)
