@@ -72,6 +72,19 @@ class LinkAllTest {
         assertEquals(emptySet<String>(), run.triedOn(s.copy(session = "s2")))
     }
 
+    @Test fun `after looking again, only what is there is tried again`() {
+        val run = LinkRun()
+        val s = state(null, "claude" to "off", "grok" to "not_installed")
+        run.trying(s, "claude"); run.trying(s, "grok")
+        run.checking = true
+        assertNull("not while it looks", nextToLink(listOf(Vendors.claude to LinkStep.NEXT), s.copy(looking = true)))
+        run.looked(s)
+        assertEquals(setOf("grok"), run.triedOn(s))
+        assertEquals(false, run.checking)
+        run.looked(state(null, "claude" to "off", "grok" to "off"))
+        assertEquals(emptySet<String>(), run.triedOn(s))
+    }
+
     @Test fun `full auto and agents without a choice are left alone`() {
         val all = listOf("ask", "auto", "full")
         val modes = listOf(AgentModeInfo("a", "ask", all), AgentModeInfo("b", "full", all), AgentModeInfo("c", "ask", listOf("ask", "full")), AgentModeInfo("d", "ask", all))

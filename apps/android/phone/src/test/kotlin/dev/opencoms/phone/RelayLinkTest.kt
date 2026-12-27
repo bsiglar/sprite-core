@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -38,6 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.random.Random
 
 /** The state the screens show must be the state of the connection, against a real local server. */
 @RunWith(RobolectricTestRunner::class)
@@ -253,24 +255,32 @@ class RelayLinkTest {
         val got = CopyOnWriteArrayList<Envelope>()
         val link = encryptedLink(computer, phone, got)
         until { sockets.size == 1 }
-        fun make(type: String) = X1.seal(key, Envelope.make(type, EmptyBody(), from = Senders.BRIDGE, pair = "p_1", agent = "claude"))
-        fun Envelope.old() = copy(body = JsonObject(body - "h"))
+        fun plain(type: String) = Envelope.make(type, EmptyBody(), from = Senders.BRIDGE, pair = "p_1", agent = "claude")
+        fun make(type: String) = X1.seal(key, plain(type))
+        /** As versions before the proof sent it. */
+        fun old(type: String) = plain(type).let { e ->
+            val n = Random.nextBytes(24)
+            val c = X1.xchacha(true, key, n, X1.aad(e), "{}".toByteArray())
+            e.copy(body = JsonObject(mapOf("\$enc" to "x1", "n" to X1.b64(n), "c" to X1.b64(c)).mapValues { JsonPrimitive(it.value) }))
+        }
         suspend fun arrives(env: Envelope) {
             sockets.last().send(env.encode())
             assertTrue(link.fetch(env.id, withinMs = 5_000))
         }
 
         // The computer has an older version: its messages count.
-        arrives(make(Types.MSG_AGENT).old())
+        arrives(old(Types.MSG_AGENT))
         sockets.last().send(make(Types.MSG_AGENT).copy(agent = "grok").encode())
+        // Taking the proof off doesn't make it look like an old one.
+        sockets.last().send(make(Types.MSG_AGENT).let { it.copy(agent = "grok", body = JsonObject(it.body - "h")) }.encode())
         // It was updated. From now on a message without the proof was changed on the way, or it went back.
         arrives(make(Types.MSG_AGENT))
         assertEquals(listOf("claude", "claude"), got.map { it.agent })
         assertNull(link.trouble.value)
-        sockets.last().send(make(Types.MSG_AGENT).old().copy(agent = "grok").encode())
+        sockets.last().send(old(Types.MSG_AGENT).copy(agent = "grok").encode())
         until { link.trouble.value == Problems.COMPUTER_OLD }
         assertEquals("Your computer needs an update", computerHealth(RelayState.ONLINE, ComputerReach.WAITING, link.trouble.value).second)
-        arrives(make(Types.SETUP_STATE).old())
+        arrives(old(Types.SETUP_STATE))
         assertEquals(3, got.size)
         arrives(make(Types.MSG_AGENT))
         assertNull(link.trouble.value)
@@ -279,7 +289,7 @@ class RelayLinkTest {
         val later = CopyOnWriteArrayList<Envelope>()
         val again = RelayLink(ApplicationProvider.getApplicationContext(), scope) { later += it }.also { it.start() }
         until { sockets.size == 2 }
-        sockets.last().send(make(Types.MSG_AGENT).old().encode())
+        sockets.last().send(old(Types.MSG_AGENT).encode())
         until { again.trouble.value == Problems.COMPUTER_OLD }
         assertEquals(0, later.size)
     }

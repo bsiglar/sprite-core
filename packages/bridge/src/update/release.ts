@@ -58,7 +58,7 @@ export async function findNewer(current: string, f: Fetch = fetch, node = proces
     tarball: String(v.dist?.tarball),
     integrity: String(v.dist?.integrity),
     attestations: String(v.dist?.attestations?.url),
-    ...(needs > parseInt(node) ? { problem: `Version ${version} needs Node.js ${needs} or newer on this computer.` } : {}),
+    ...(needs > parseInt(node, 10) ? { problem: `Version ${version} needs Node.js ${needs} or newer on this computer.` } : {}),
   };
 }
 

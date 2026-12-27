@@ -2,6 +2,38 @@
 
 LinkedIn allows 3,000 characters and shows the first two or three lines before "see more", so those have to stand alone. Attach the picture or video to the post and put the link in the first comment. The long versions in [build-in-public.md](build-in-public.md) are written for LinkedIn too.
 
+## Start of the year
+
+clip: `todo`, effects only (square, 9 seconds, no company logos). For early January, before the launch post. The paragraph in brackets is for Tyler: a real moment, or delete it.
+
+```linkedin
+I wanted AI closer than my phone. So I put it on my watch.
+
+I hold the screen, ask my question and let go. A moment later, one of my AI agents answers out loud. It feels like a walkie-talkie with an AI on the other end.
+
+[TYLER: one real moment, two sentences. Where were you, what did you ask, what came back?]
+
+It's called OpenComs. My first version only worked through one agent system. Over the holidays I started again from scratch, with AI agents doing much of the coding, and now I can talk to Claude, ChatGPT, Grok and OpenClaw from the same watch. I turn the dial to pick who I'm talking to.
+
+The agents run on my own machines, through the plans I already pay for. Messages between them and my phone are encrypted. And it's open source, so you can read how it works or change it.
+
+It's early. You need an Android phone, a Wear OS watch and a computer that stays on, and some things will break. If that sounds like fun, I'm looking for people to try it and tell me what annoys them.
+
+What's the first thing you'd ask, if an AI was always on your wrist?
+
+OpenComs is my own project, not affiliated with or endorsed by the companies named here.
+
+#AIAgents #WearOS #OpenSource
+```
+
+First comment:
+
+```linkedin
+Code and install steps: https://github.com/tylerwarburton/sprite-core
+```
+
+If the Medium article is out by then, add a second line to that comment: "The longer story: " and its link.
+
 ## 1. Launch
 
 video: `launch`. Hold until you've pressed Allow on your wrist once, and a finished job has landed in your inbox.

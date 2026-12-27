@@ -3,10 +3,18 @@
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "postinstall": "pnpm --filter @opencoms/relay build",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome lint --error-on-warnings",
+    "lint:kotlin": "node scripts/lint-kotlin.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12"
   }
 }

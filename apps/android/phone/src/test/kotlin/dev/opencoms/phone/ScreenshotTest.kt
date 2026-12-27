@@ -70,6 +70,7 @@ import dev.opencoms.protocol.VendorUsage
 import dev.opencoms.protocol.WatchButton
 import dev.opencoms.protocol.WatchButtons
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -80,6 +81,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -270,6 +272,11 @@ class ScreenshotTest {
         rule.onNodeWithText("Almost there").assertExists()
         rule.onNodeWithText("Choose").assertExists()
         rule.onNodeWithText("Next: your watch").assertExists()
+        // The computer looks for what was installed there meanwhile.
+        tap("Check again"); assertEquals(true, hub.computer.state.value?.looking)
+        rule.onNodeWithText("Check again").assertDoesNotExist(); shot("9-linking-checking")
+        now(); rule.onNodeWithText("Check again").assertExists()
+        assertEquals("still not there, so it isn't asked for again", null, asked())
         tap("Install"); assertEquals("grok", asked())
         now(SetupJob("grok", "confirm_install", installs = "irm https://x.ai/cli/install.ps1 | iex"))
         rule.onNodeWithText("Install Grok on DESKTOP-1?").assertExists()
@@ -448,11 +455,12 @@ class ScreenshotTest {
         rule.onNodeWithText("To: sam@example.com").assertExists()
         rule.onNodeWithText("Email about Saturday's drive").assertExists()
         rule.onNodeWithText("Allow").assertIsEnabled()
-        // A long one can't be allowed until its end has been on screen.
+        // A long one is cut short, and still answered right there.
         asks(request((1..40).joinToString("\n") { "Line $it of the email Mail wants to send." })); shot("32-approval-long-card")
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow").assertIsEnabled()
+        rule.onNodeWithText("Deny").assertIsEnabled()
         tap("Read all"); shot("33-approval-page")
-        rule.onNodeWithText("Allow").assertIsNotEnabled()
+        rule.onNodeWithText("Allow").assertIsEnabled()
         // performScrollTo never returns while the test holds the clock.
         repeat(5) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.15f) }; settle() }
         shot("34-approval-page-end")
@@ -903,6 +911,9 @@ class ScreenshotTest {
     }
 
     @Test fun updates() {
+        // The page looks online for a newer app, and the real answer would replace the one below.
+        hub.updates.javaClass.getDeclaredField("http").apply { isAccessible = true }
+            .set(hub.updates, OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build())
         paired(); show()
         watches(watch(version = "0.0.9", build = 0))
         val file = AppFile("https://x", "", 1)

@@ -191,7 +191,7 @@ export class OpenClawApprovals {
 
   private async decide(id: string, seen: string, action: "allow" | "deny") {
     const item = this.items.get(id);
-    if (!item || item.state !== "open" || item.seen !== seen) return this.log("ignored an answer to a request that isn't open");
+    if (item?.state !== "open" || item.seen !== seen) return this.log("ignored an answer to a request that isn't open");
     if (item.expiresAt <= Date.now()) return this.refresh(id);
     if (action === "allow" && !item.canAllow) return this.log("ignored an Allow for a request that can only be denied here");
     try {

@@ -129,6 +129,8 @@ class AiWidgetTest {
             val t = shot(Widgets.cardViews(app, thinking, cover), w, h, "widget-$where-thinking")
             assertEquals(View.VISIBLE, t.findViewById<View>(R.id.widget_moving).visibility)
             shot(Widgets.cardViews(app, other, cover), w, h, "widget-$where-other")
+            // GitHub's logo says it's Copilot
+            shot(Widgets.cardViews(app, WidgetCard(Hub.Contact("pc:copilot", "GitHub Copilot", "copilot", ""), WidgetCard.State.IDLE), cover), w, h, "widget-$where-copilot")
             val i = shot(Widgets.inboxViews(app, listOf(done, replied), cover), w, h, "widget-$where-inbox")
             assertEquals("3 new messages", i.findViewById<TextView>(R.id.widget_name).text.toString())
             assertEquals(View.GONE, i.findViewById<View>(R.id.widget_row3).visibility)

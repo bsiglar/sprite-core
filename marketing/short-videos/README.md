@@ -1,11 +1,12 @@
 # Short videos
 
-Seven clips of 5 to 9 seconds for social posts, and [23 quick reels](#quick-reels). One idea each, in three shapes: wide (1920 x 1080), square (1080 x 1080) and tall (1080 x 1920, clear of the parts that TikTok, Reels and Shorts cover). The finished videos are too big for the repository, so they are made from this folder.
+Eight clips of 5 to 9 seconds for social posts, and [23 quick reels](#quick-reels). One idea each, in three shapes: wide (1920 x 1080), square (1080 x 1080) and tall (1080 x 1920, clear of the parts that TikTok, Reels and Shorts cover). The finished videos are too big for the repository, so they are made from this folder.
 
 | Video | Seconds | What happens | Words |
 |---|---|---|---|
 | `dial` | 8 | A finger turns the dial. Each click brings another agent and its colour. | Turn the dial. / ChatGPT, Grok, Codex, OpenClaw / One watch. All your agents. |
 | `talk` | 9 | Hold, ask about today's calendar, let go, hear the answer. | Hold. Ask. Let go. / No typing. No phone in hand. |
+| `todo` | 9 | The same with a to-do list, and no agent's logo, letter or name in it. | The same |
 | `allow` | 8 | The watch buzzes: an agent wants to send an email. One tap on Allow. | Your agent wants to send an email. / It asks first. / You say yes. It gets sent. |
 | `inbox` | 9 | A big job goes in, the sky goes from day to night, the answer arrives. | Give it a big job. / Go live your life. / It messages you when it's done. |
 | `record` | 8 | Tap to record, tap to mark a moment. The closing card says that the recorder is experimental. | Tap. It's recording. / Tap to mark the good part. / Phone stays in your pocket. |

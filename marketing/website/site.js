@@ -19,16 +19,20 @@ const A = {
   openrouter:{name:'OpenRouter', how:'Many models', testing:1, letter:'OR', color:'#7a72e0', bg:'#fff', logo:.6, line:1, ok:1},
   codex:   {name:'Codex', how:'ChatGPT Plus or Pro', letter:'Cx', color:'#0d0d0d', bg:'#FFFFFF', logo:1.0, line:1},
   elevenlabs:{name:'ElevenLabs', how:'Voices, your own key', letter:'11', color:'#0d1117', bg:'#FFFFFF', logo:1.0, line:1},
+  opencode:{name:'OpenCode', how:'Go or free models', testing:1, letter:'Oc', color:'#3b3f46', bg:'#000000', logo:0.5},
+  kimi:{name:'Kimi Code', how:'Kimi membership', testing:1, letter:'K', color:'#5468ff', bg:'#000000', logo:1.0, ext:'png'},
+  ollama:{name:'Ollama', how:'Your own models', testing:1, letter:'Ol', color:'#5b6068', bg:'#FFFFFF', logo:0.68, line:1, ext:'png'},
+  lmstudio:{name:'LM Studio', how:'Your own models', testing:1, letter:'LM', color:'#6b5bd6', bg:'#FFFFFF', logo:0.62, line:1, ok:1},
 };
 const $ = s => document.querySelector(s);
 const real = a => a.logo && (LOGOS === 'all' || LOGOS === 'cleared' && a.ok);
 const badge = id => { const a = A[id];
-  return real(a) ? `<span class="badge" style="--bg:${a.bg};--fit:${a.logo}${a.line ? ';box-shadow:inset 0 0 0 1.5px #dfe2e7' : ''}"><img src="logos/${id}.svg" alt=""></span>`
+  return real(a) ? `<span class="badge" style="--bg:${a.bg};--fit:${a.logo}${a.line ? ';box-shadow:inset 0 0 0 1.5px #dfe2e7' : ''}"><img src="logos/${id}.${a.ext || 'svg'}" alt=""></span>`
                  : `<span class="badge" style="--bg:${a.color};--fg:#fff${a.letter.length > 2 ? ';font-size:calc(var(--s,48px)*.3)' : ''}">${a.letter}</span>` };
 const face = id => { const a = A[id], r = real(a);
   return `<span class="face" style="--bg:${r ? a.bg : a.color};--fg:#fff;--ink2:${r ? a.ink : '#fff'};${r ? `--w:${a.face[0]};--y:${a.face[1] * 100}%` : ''}">${r ? `<img src="logos/${id}.svg" alt="" draggable="false">` : `<b>${a.letter}</b>`}<small>Hold to talk to ${a.name}</small></span>` };
 
-$('#agents').innerHTML = ['claude', 'chatgpt', 'codex', 'grok', 'copilot', 'openclaw', 'hermes', 'gemini', 'openrouter', 'elevenlabs']
+$('#agents').innerHTML = ['claude', 'chatgpt', 'codex', 'grok', 'openclaw', 'copilot', 'opencode', 'kimi', 'gemini', 'openrouter', 'hermes', 'ollama', 'lmstudio', 'elevenlabs']
   .map(id => `<li>${badge(id)}<span>${A[id].name}<small>${A[id].how}</small>${A[id].testing ? '<em>In testing</em>' : ''}</span></li>`).join('');
 
 // ---- the watch you can try

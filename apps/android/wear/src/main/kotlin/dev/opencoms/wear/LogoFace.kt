@@ -21,8 +21,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Text
 import dev.opencoms.protocol.AiBrand
+import dev.opencoms.ui.NameTag
 
 /** The colour for text and dots on top of [LogoFace]. */
 internal fun faceInk(brand: AiBrand): Color = brand.mark?.face?.let { Color(it.ink) }
@@ -38,6 +40,8 @@ internal fun LogoFace(brand: AiBrand, d: Dp) {
     if (mark?.face != null && image != null) {
         Box(Modifier.fillMaxSize().then(shape).background(Color(mark.face!!.surface))) {
             Image(painterResource(image), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            // Below this it is a small picture, not the whole screen.
+            if (d >= 150.dp) NameTag(brand, d * 0.06f, Modifier.align(Alignment.Center).offset(y = d * 0.265f))
         }
         return
     }

@@ -35,8 +35,11 @@ test('nothing private, and nothing we may not claim', () => {
 test('logos are the vendor files, unchanged', () => {
   const list = js.slice(js.indexOf('const A = {'), js.indexOf('\n};'));
   const agents = list.split(/\n(?=  \w+\s*:\s*\{)/).slice(1).filter(a => a.includes('logo:')).map(a => a.match(/\w+/)[0]);
-  assert.equal(agents.length, 10);
-  for (const id of agents) assert.deepEqual(readFileSync(at(`logos/${id}.svg`)), readFileSync(at(`../../characters/logos/${marks[id === 'copilot' ? 'github' : id].file}`)), id);
+  assert.equal(agents.length, 14);
+  for (const id of agents) {
+    const { file } = marks[id === 'copilot' ? 'github' : id];
+    assert.deepEqual(readFileSync(at(`logos/${id}.${file.split('.').pop()}`)), readFileSync(at(`../../characters/logos/${file}`)), id);
+  }
 });
 
 test('only cleared logos show by default, and every agent has a logo file', () => {

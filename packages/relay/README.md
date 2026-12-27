@@ -107,17 +107,20 @@ the relay sends an FCM high-priority *data* message
 
 ```
 key  = HKDF-SHA256(ikm = X25519(myPriv, peerPub), salt = utf8(pairId), info = "opencoms/x1", 32 bytes)
-body = {"$enc":"x1","n":<24-byte nonce>,"c":XChaCha20-Poly1305(key, nonce, utf8(JSON(body)), aad = "v|id|pair|from|type"),
+body = {"$enc":"x1","n":<24-byte nonce>,"c":XChaCha20-Poly1305(key, nonce, utf8(JSON(body) + "\n"), aad = "v|id|pair|from|type"),
         "h":HMAC-SHA256(HKDF-SHA256(ikm = key, no salt, info = "opencoms/x1h", 32 bytes), f(agent) f(thread) f(ts) f(n) f(c))}
 f(x) = <length of x in UTF-8 bytes>:x, or - when the envelope has no x. ts is written as a whole number, n and c as in the body.
 ```
 
 `h` locks the rest of the header to the body, so a relay can't hand a question to another
 agent or show an answer as another agent's. Messages from before `h` don't have it, and
-older versions pass over it. A side that has received one valid `h` drops later messages
+older versions pass over it. The line break at the end of the encrypted text says that the
+message was sent with `h`: with the line break and without `h`, somebody took the proof off, and
+the message is dropped, even if it is the first one. The first versions with `h` (phone app
+0.1.685, computer 0.1.17) didn't send the line break. For them and for older ones, a side that has received one valid `h` drops later messages
 without it (except `setup.*`), and remembers that until the next pairing. The relay needs no
 change for it. `packages/protocol/fixtures/valid/encrypted-proof.json` is a test message
-(receiver's private key: 32 bytes of 2, sender's: 32 bytes of 1). `wake` stays open to change:
+from such a first version, and `encrypted-proof-marked.json` one with the line break (receiver's private key: 32 bytes of 2, sender's: 32 bytes of 1). `wake` stays open to change:
 it only decides whether to push.
 
 What this doesn't stop: the relay can hold messages back, and it can write as a connector agent
@@ -125,7 +128,7 @@ What this doesn't stop: the relay can hold messages back, and it can write as a 
 are kept in memory, so an old question to the same agent could be repeated after the computer restarts.
 
 Envelopes from the remote MCP endpoint use `{"$enc":"x1s","e":<ephemeral pub>,"n","c"}`:
-the same construction with a fresh ephemeral key, so only the device can read it.
+the same construction without `h` and the line break, with a fresh ephemeral key, so only the device can read it.
 On Android this is libsodium (`crypto_scalarmult`, `crypto_aead_xchacha20poly1305_ietf_*`) plus HKDF.
 
 Two deliberate cleartext cases in a pairing, because the relay itself must read them:

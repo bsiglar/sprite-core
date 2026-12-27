@@ -24,7 +24,12 @@ data class AiBrand(
     val mark: BrandMark? = null,
     /** short text on the monogram badge, chosen so no two brands look alike; defaults to the initial */
     val monogram: String? = null,
+    /** a word below the logo, for an AI whose maker gives it the same logo as something else */
+    val tag: String? = null,
 ) {
+    /** Letters already tell them apart, so only a logo needs it. */
+    val shownTag: String? get() = tag.takeIf { mark != null }
+
     val badgeText: String get() = monogram ?: initials.take(1)
 
     val initials: String get() = name.split(' ', '-').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
@@ -39,7 +44,7 @@ object Brands {
         AiBrand("claude-code", "Claude Code", 0xFFE07A5F, monogram = "C"),
         AiBrand("chatgpt", "ChatGPT", 0xFF10A37F, monogram = "GPT"),
         AiBrand("openai", "ChatGPT", 0xFF10A37F, monogram = "GPT"),
-        AiBrand("codex", "Codex", 0xFF10A37F, monogram = "</>"),
+        AiBrand("codex", "Codex", 0xFF10A37F, monogram = "</>", tag = "Codex"),
         AiBrand("gemini", "Gemini", 0xFF4F8EF7, monogram = "Ge"),
         AiBrand("google", "Gemini", 0xFF4F8EF7, monogram = "Ge"),
         AiBrand("grok", "Grok", 0xFFD0D3D8, monogram = "Gr"),
@@ -47,11 +52,11 @@ object Brands {
         AiBrand("openrouter", "OpenRouter", 0xFF7C7FF2, monogram = "OR"),
         AiBrand("openclaw", "OpenClaw", 0xFFF2545B, monogram = "OC"),
         AiBrand("hermes", "Hermes", 0xFFC9A227),
-        AiBrand("copilot", "Copilot", 0xFF3FA9F5),
+        AiBrand("copilot", "Copilot", 0xFF3FA9F5, tag = "Copilot"),
         AiBrand("opencode", "OpenCode", 0xFFD6CFC4, monogram = "Op"),
         AiBrand("kimi", "Kimi Code", 0xFF5B9DFF, monogram = "Ki"),
         AiBrand("copilots", "Copilot", 0xFF3FA9F5, monogram = "Co"),
-        AiBrand("microsoft365", "Microsoft 365 Copilot", 0xFF5B8DEF, monogram = "365"),
+        AiBrand("microsoft365", "Microsoft 365 Copilot", 0xFF5B8DEF, monogram = "365", tag = "365"),
         AiBrand("copilot-studio", "Copilot Studio", 0xFF9B7BFF, monogram = "St"),
         AiBrand("ms-copilot", "Personal Copilot", 0xFF8A97A8, monogram = "Me"),
         AiBrand("ollama", "Ollama", 0xFFB9C2CF, monogram = "Ol"),

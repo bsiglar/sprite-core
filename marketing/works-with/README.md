@@ -8,6 +8,6 @@ One picture with everything OpenComs connects to, grouped by how you connect it.
 - `works: false`: built, but nobody has confirmed a real answer yet. The picture says "In testing". Change it here after the first real answer.
 - Under `more`: no logo in [characters/logos](../../characters/logos/logos.json) yet, so only the name.
 
-Not in it: Gemini plans and Microsoft Copilot, which other apps may not use, and API keys for Claude, ChatGPT and Grok, which work like Gemini's.
+Not in it: Microsoft 365 Copilot, which is switched off until OpenComs is registered with Microsoft, personal Microsoft Copilot, which other apps may not use, and API keys for Claude, ChatGPT and Grok, which work like Gemini's.
 
-Before anything is public, each logo needs its owner's permission.
+Before anything is public, each logo needs its owner's permission. LM Studio's is allowed already. Kimi's may only be used for editorial, media and non-commercial promotion, so ask before using it in paid ads or a store listing.

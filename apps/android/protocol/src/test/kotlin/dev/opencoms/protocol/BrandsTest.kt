@@ -43,6 +43,17 @@ class BrandsTest {
         assertEquals(setOf("openrouter", "lmstudio"), cleared)
     }
 
+    /** Two agents with the same logo, or one maker's logo in two colours, need a word to tell them apart. */
+    @Test
+    fun aTagTellsSharedLogosApart() {
+        assertEquals("Copilot", Brands.of("copilot", "GitHub Copilot").shownTag)
+        assertEquals("Codex", Brands.of("codex").shownTag)
+        assertEquals("365", Brands.of("microsoft365").shownTag)
+        for (k in listOf("claude", "chatgpt", "copilots", "copilot-studio", "kimi")) assertNull(Brands.of(k).shownTag, k)
+        Brands.lettersOnly = true
+        try { assertNull(Brands.of("copilot").shownTag) } finally { Brands.lettersOnly = false }
+    }
+
     @Test
     fun monogramsTellBrandsApart() {
         val shown = listOf("claude", "chatgpt", "codex", "gemini", "grok", "openrouter", "openclaw", "hermes", "copilots", "microsoft365", "copilot-studio", "ms-copilot", "opencode", "kimi", "ollama", "lmstudio", "elevenlabs", "computer", "mock")
