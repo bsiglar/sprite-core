@@ -61,6 +61,7 @@
         "pong",
         "mood",
         "urgent.stop",
+        "msg.read",
         "setup.get",
         "setup.do",
         "setup.state",
@@ -380,6 +381,22 @@
               "properties": {
                 "body": {
                   "$ref": "#/$defs/FilePart"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "msg.read"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "$ref": "#/$defs/MsgRead"
                 }
               }
             }
@@ -1465,6 +1482,23 @@
           ]
         }
       ]
+    },
+    "MsgRead": {
+      "type": "object",
+      "required": [
+        "ids"
+      ],
+      "properties": {
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          }
+        }
+      }
     },
     "About": {
       "type": "object",
