@@ -36,7 +36,7 @@ Or do it yourself: `apps/apple/run.sh`. It builds the app and opens it on your d
 2. In the app, tap **Scan code**. No camera button on an older iPad? Point the Camera app at the code.
 3. Pick an AI and write to it.
 
-No AI in the list? Stop it with Ctrl+C, run `npx opencoms link claude`, then `npx opencoms` again. A code works once, for 10 minutes: type `qr` and press Enter for a new one.
+No AI in the list? Stop it with Ctrl+C, run `npx opencoms link claude` (your browser may open to sign in), then `npx opencoms` again. A code works once, for 10 minutes: type `qr` and press Enter for a new one.
 
 ## 4. What to try
 
