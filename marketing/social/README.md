@@ -29,7 +29,10 @@ When to post what is decided in the launch plan, not here.
 | Name in the posts | File |
 |---|---|
 | `card: ...` | 1080 x 1350, fits every feed. Made by [cards/make.mjs](cards/make.mjs), see below |
-| `picture: ...` | The marketing pictures `1-hero` to `6-how-it-works`, `social-wide`, `social-square` |
+| `picture: 1-talk` to `7-setup`, `post-wide`, `post-square` | The scenes with the 3D watch and phone, made in [store/](../store/README.md) |
+| `picture: works-with-wide`, `works-with-tall` | Everything OpenComs works with, and what is still in testing |
+| `picture: all-devices` | The 3D watches and a phone together, from [kit/](../kit/README.md) |
+| `picture: 6-how-it-works` | The drawing of watch, phone, relay and computer |
 | `video: launch` | The finished launch video, `opencoms-launch.mp4`, made in [launch-video/](../launch-video/README.md). It shows Allow and the inbox, so hold it until both have worked on your real watch and phone |
 | `clip: ...` | A finished short clip, made in [short-videos/](../short-videos/README.md), in wide, square and tall |
 | `film: ...` | Something to film on your own wrist. The post says what |
@@ -68,7 +71,9 @@ The finished cards aren't in this public folder: most logo owners want to say ye
 - Don't write "first", "only", "best", user numbers, or a speed figure without what it was measured on.
 - Don't write "fully private", "fully encrypted" or "never leaves your computer". The true line: messages between your phone and your computer are encrypted, and the agents run on your computer.
 - Don't write that agents "always" ask first. Some can't, and you can switch asking off.
-- Leave out until someone has seen them work on real devices: urgent calls, the recorder on the watch, GitHub Copilot, Hermes, Ollama, LM Studio.
+- Working today: Claude, ChatGPT, Codex, Grok, OpenClaw. "In testing": GitHub Copilot (always the full name), Gemini, OpenRouter, Hermes Agent, Ollama, LM Studio. Never list those six without saying so.
+- Where logos show and the picture doesn't say it, add if there's room: "Product names and logos belong to their owners. OpenComs is not affiliated with or endorsed by them."
+- Leave out until someone has seen them work on real devices: urgent calls, the recorder on the watch.
 - Say "open source", not "free": the AI plans cost money. Where a community asks whether it's free to try, say the app costs nothing.
 - Don't ask for upvotes, anywhere.
 - When filming, cover the setup code, notifications, names and email addresses.

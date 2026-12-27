@@ -39,6 +39,16 @@ Both ends dial out, so there's no port to open. MIT license, and you can run you
 {link}
 ```
 
+### What it works with
+
+picture: `works-with-wide`
+
+```bluesky
+OpenComs works with Claude, ChatGPT, Codex, Grok and OpenClaw today.
+
+GitHub Copilot, Gemini, OpenRouter, Hermes Agent, Ollama and LM Studio are in testing. If you use one of those, tell me how it goes.
+```
+
 ### A question
 
 no picture
@@ -76,7 +86,7 @@ https://creativecommons.org/licenses/by/4.0
 
 ### The OK
 
-picture: `3-allow-or-deny`. Hold until you've pressed Allow on your wrist once.
+picture: `3-approve`. Hold until you've pressed Allow on your wrist once.
 
 ```threads
 My agent wants to send an email. My watch shows me who it's going to and what it says.

@@ -35,7 +35,7 @@ Code and install steps: {link}
 
 ## 2. The approval problem
 
-picture: `3-allow-or-deny`. Hold until you've pressed Allow on your wrist once.
+picture: `3-approve`. Hold until you've pressed Allow on your wrist once.
 
 ```linkedin
 Everyone who uses AI agents at work ends up choosing between two bad settings.
@@ -55,7 +55,7 @@ How do you handle this today? I'm curious what other people have settled on.
 
 ## 3. One place for all of them
 
-picture: `1-hero`
+picture: `works-with-wide`
 
 ```linkedin
 I use several AI agents, and each has its own app, its own window and its own way of getting my attention.
@@ -64,7 +64,11 @@ They're good at different things, so I don't want to pick one. I want one place 
 
 OpenComs is my attempt at that, on a watch and a phone. Turn the dial, and you're talking to the next agent. It belongs to none of the AI companies, and the message format is open, so anyone can add an agent.
 
+Claude, ChatGPT, Codex, Grok and OpenClaw answer today. GitHub Copilot, Gemini, OpenRouter, Hermes Agent, Ollama and LM Studio are built and still in testing.
+
 Early test version, Android and Wear OS, open source.
+
+Product names and logos belong to their owners. OpenComs is not affiliated with or endorsed by them.
 
 #AIAgents #OpenSource
 ```
@@ -92,7 +96,7 @@ Kotlin for the apps, TypeScript for the rest, MIT license. Most of it can be bui
 
 ## 5. Looking for testers
 
-picture: `social-wide`. Hold until the Google Play test is open.
+picture: `post-wide`. Hold until the Google Play test is open.
 
 ```linkedin
 I'm looking for people to test OpenComs.
