@@ -22,7 +22,7 @@ node render.js talk switch --tall      # two of them, upright, 1080 x 1920
 node render.js talk --stills 2,5.5     # only pictures at these seconds, to look at a change quickly
 ```
 
-`--sound` puts new sound under videos that are already in the folder, in seconds instead of minutes.
+`--sound` puts new sound under videos that are already in the folder, in seconds instead of minutes. `--effects` leaves the music out.
 
 `--logos cleared` (the default) shows a logo only where its owner allows it, `letters` none (contests, stores), `all` every one (drafts only). See app-screens. `--kit file` tries other devices with the same calls.
 
@@ -31,8 +31,16 @@ node render.js talk --stills 2,5.5     # only pictures at these seconds, to look
 - The app changed: change its function in `app-screens`, then render again. A button that is gone stops the render, so a finger never taps nothing.
 - Words, times, camera: `demos/<name>.js`. Times are seconds. `captions` = [from, to, words, small words]; `moves` = what the finger does; `sounds` = what is heard when.
 - `stage.js` holds the camera, finger, words and ending; `steps.js` turning the dial and talking; `sound.py` makes every effect from nothing and puts them over `music.m4a`.
-- Music: 34 seconds of "Favorite". It needs a credit, so put this line in the description wherever a video is posted:
-  > Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+- Music: 34 seconds of "Favorite". Its composer asks for a credit. YouTube, Facebook and Instagram claim a video without one, so have these lines in the description from the start:
+
+  ```
+  Music: Favorite by Alexander Nakarada (shortened, volume changed)
+  https://creatorchords.com
+  Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0
+  ```
+
+  For YouTube Shorts and TikTok the composer asks you to add the track from the platform's own library. Upload a version with only the effects there: `node render.js --tall --effects`.
 
   Another track: replace the file and set `BEAT` in `sound.py`, the second where its beat starts.
 - A new demo: a file in `demos/`, and a line in `player.js`.

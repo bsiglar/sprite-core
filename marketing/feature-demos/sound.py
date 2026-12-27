@@ -122,7 +122,7 @@ peaks = np.array([loud[k:k + step].max() for k in range(0, length, step)])
 for k in range(1, len(peaks)):
     peaks[k] = max(peaks[k], peaks[k - 1] * 0.94)
 room = np.interp(np.arange(length), np.arange(len(peaks)) * step, 1 - 0.45 * np.minimum(1, peaks / 0.25))
-music = music * room
+music = music * room * demo.get("music", 1)  # 0 = only the effects
 music[:, : int(0.25 * SR)] *= np.linspace(0, 1, int(0.25 * SR))
 
 x = effects + music

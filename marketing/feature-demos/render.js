@@ -1,4 +1,4 @@
-// Turns demos into videos: node render.js [talk switch …] [--logos letters|cleared|all] [--tall] [--out folder] [--stills 1,2.5] [--sound] [--kit file]
+// Turns demos into videos: node render.js [talk switch …] [--logos letters|cleared|all] [--tall] [--out folder] [--stills 1,2.5] [--sound] [--effects] [--kit file]
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
-  options: { logos: { type: 'string', default: 'cleared' }, tall: { type: 'boolean' }, out: { type: 'string', default: join(here, 'dist') }, stills: { type: 'string' }, kit: { type: 'string' }, sound: { type: 'boolean' }, fps: { type: 'string', default: '30' } },
+  options: { logos: { type: 'string', default: 'cleared' }, tall: { type: 'boolean' }, out: { type: 'string', default: join(here, 'dist') }, stills: { type: 'string' }, kit: { type: 'string' }, sound: { type: 'boolean' }, effects: { type: 'boolean' }, fps: { type: 'string', default: '30' } },
 });
 const all = readdirSync(join(here, 'demos')).map((f) => f.replace('.js', ''));
 const ids = positionals.length ? positionals : all;
@@ -45,7 +45,7 @@ async function open(browser, id) {
 }
 const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 mkdirSync(o.out, { recursive: true });
-const name = (id) => `${id}${o.tall ? '-tall' : ''}-${o.logos}`;
+const name = (id) => `${id}${o.tall ? '-tall' : ''}-${o.logos}${o.effects ? '-effects' : ''}`;
 
 if (o.stills) {
   const browser = await launch();
@@ -61,7 +61,7 @@ if (o.stills) {
     const pages = await Promise.all(browsers.map((b) => open(b, id))), { demo } = pages[0];
     const count = Math.round(demo.duration * fps), tmp = join(o.out, `.${name(id)}`), file = join(o.out, `${name(id)}.mp4`);
     mkdirSync(tmp, { recursive: true });
-    writeFileSync(join(tmp, 'sounds.json'), JSON.stringify(demo));
+    writeFileSync(join(tmp, 'sounds.json'), JSON.stringify({ ...demo, music: o.effects ? 0 : 1 }));
     const sound = spawnSync('python3', [join(here, 'sound.py'), join(tmp, 'sounds.json'), join(tmp, 'sound.wav')], { stdio: 'inherit' });
     if (sound.status) throw new Error('sound.py failed (it needs python3 with numpy)');
     if (o.sound) { // new sound under pictures that are already there
