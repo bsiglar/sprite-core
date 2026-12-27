@@ -2,6 +2,7 @@ package dev.opencoms.phone
 
 import dev.opencoms.protocol.AgentInfo
 import dev.opencoms.protocol.AgentModels
+import dev.opencoms.protocol.Problem
 import dev.opencoms.protocol.Problems
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.SetupStateBody
@@ -48,7 +49,8 @@ data class ConnectionDetail(
 data class KeyCheck(val problem: String? = null, val usage: List<UsageRow> = emptyList())
 
 /** Whether the paired computer can be reached right now. Every screen asks here, so they can't disagree. */
-internal fun computerHealth(relay: RelayState, reach: ComputerReach): Pair<Health, String> = when {
+internal fun computerHealth(relay: RelayState, reach: ComputerReach, trouble: Problem? = null): Pair<Health, String> = when {
+    relay == RelayState.OFFLINE && trouble != null -> Health.BAD to trouble.title.removeSuffix(".")
     relay == RelayState.OFFLINE -> Health.BAD to "Can't reach the computer"
     relay != RelayState.ONLINE -> Health.CHECKING to "Connecting…"
     reach == ComputerReach.SILENT -> Health.BAD to "The computer isn't answering"
@@ -64,9 +66,10 @@ object ConnectionDetails {
         now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault(),
         /** the phone is set to 17:00 instead of 5:00 PM */
         clock24: Boolean = false,
+        trouble: Problem? = null,
     ): List<ConnectionDetail> =
         keys.mapNotNull { onPhone(it, checks[it.vendor]) } +
-            if (relay == RelayState.UNPAIRED) emptyList() else onComputer(agents, relay, reach, setup, models, now, zone, clock24)
+            if (relay == RelayState.UNPAIRED) emptyList() else onComputer(agents, relay, reach, setup, models, now, zone, clock24, trouble)
 
     private fun onPhone(c: Connection, check: KeyCheck?): ConnectionDetail? {
         val v = Vendors.byId(c.vendor) ?: return null
@@ -88,9 +91,9 @@ object ConnectionDetails {
         )
     }
 
-    private fun onComputer(agents: List<AgentInfo>, relay: RelayState, reach: ComputerReach, setup: SetupStateBody?, models: List<AgentModels>, now: Long, zone: ZoneId, clock24: Boolean): List<ConnectionDetail> {
+    private fun onComputer(agents: List<AgentInfo>, relay: RelayState, reach: ComputerReach, setup: SetupStateBody?, models: List<AgentModels>, now: Long, zone: ZoneId, clock24: Boolean, trouble: Problem?): List<ConnectionDetail> {
         val computer = setup?.computer ?: "Your computer"
-        val (health, status) = computerHealth(relay, reach)
+        val (health, status) = computerHealth(relay, reach, trouble)
         val seen = mutableSetOf<String>()
         return agents.filter { it.kind != "mock" }.mapNotNull { a ->
             val v = Vendors.byId(a.vendor)

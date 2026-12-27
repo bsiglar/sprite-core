@@ -9,6 +9,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Envelope } from "../src/envelope.js";
+import { troubleFrom } from "../src/full.js";
 import { Gate, network } from "../src/gate.js";
 import { Hub, type AskRecord, type Conn, type HubState, type MailStore, type Sockets } from "../src/hub.js";
 import { handleMcpFetch } from "../src/mcp-fetch.js";
@@ -16,7 +17,7 @@ import { FcmPusher, MemoryPusher, type Pusher } from "../src/push.js";
 import { parseReport, REPORT_LIMIT, REPORT_TTL_MS, REPORTS_PER_HOUR } from "../src/reports.js";
 import { newPairAnswer, newPairOptions, onFrame, routePair, type PairHost } from "../src/routes.js";
 import {
-  authInPair, isAbandoned, keepWaiting, MAIL_TTL_MS, sameSecret, MAILBOX_LIMIT, newPairId, newPairRecord, pairIdFromToken,
+  authInPair, isAbandoned, keepWaiting, MAIL_TTL_MS, sameSecret, MAILBOX_BYTES, MAILBOX_LIMIT, newPairId, newPairRecord, pairIdFromToken,
   TOO_MANY_PAIRS,
   type PairRecord, type Side,
 } from "../src/store.js";
@@ -54,6 +55,13 @@ function json(status: number, body?: unknown): Response {
     status,
     headers: body === undefined ? CORS : { ...CORS, "content-type": "application/json" },
   });
+}
+
+/** Says whether the relay is full, which nobody can fix at home, or only stumbled. */
+function trouble(e: unknown): Response {
+  const t = troubleFrom(e);
+  console.log(`error: ${(e as Error)?.stack ?? e}`);
+  return json(t.reason === "full" ? 503 : 500, t);
 }
 
 function bearer(req: Request): string | undefined {
@@ -105,7 +113,11 @@ export default {
     const fwd = new Request(req);
     fwd.headers.set(ORIGIN_HEADER, origin);
     fwd.headers.set(PAIR_HEADER, pairId);
-    return stub.fetch(fwd);
+    try {
+      return await stub.fetch(fwd);
+    } catch (e) {
+      return trouble(e); // an object that can't start can't explain itself
+    }
   },
 } satisfies ExportedHandler<Env>;
 
@@ -119,8 +131,10 @@ class DoStore implements MailStore {
     this.sql.exec("INSERT OR IGNORE INTO mail (side, id, ts, json) VALUES (?, ?, ?, ?)", side, env.id, env.ts, JSON.stringify(env));
     this.room.sweepLater();
     this.sql.exec(
-      "DELETE FROM mail WHERE side = ? AND seq NOT IN (SELECT seq FROM mail WHERE side = ? ORDER BY seq DESC LIMIT ?)",
-      side, side, MAILBOX_LIMIT,
+      `DELETE FROM mail WHERE side = ? AND seq IN (SELECT seq FROM (
+         SELECT seq, ROW_NUMBER() OVER (ORDER BY seq DESC) AS n, SUM(LENGTH(json)) OVER (ORDER BY seq DESC) AS size FROM mail WHERE side = ?
+       ) WHERE n > ? OR size > ?)`,
+      side, side, MAILBOX_LIMIT, MAILBOX_BYTES,
     );
   }
 
@@ -241,11 +255,9 @@ export class PairRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.sql.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
-    this.sql.exec(
-      "CREATE TABLE IF NOT EXISTS mail (seq INTEGER PRIMARY KEY AUTOINCREMENT, side TEXT NOT NULL, id TEXT NOT NULL, ts INTEGER NOT NULL, json TEXT NOT NULL, UNIQUE (side, id))",
-    );
-    const row = this.sql.exec<{ v: string }>("SELECT v FROM kv WHERE k = 'pair'").toArray()[0];
+    // Anyone can ask for a pairing that doesn't exist. That must not write or leave anything behind.
+    const made = this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kv'").toArray().length > 0;
+    const row = made ? this.sql.exec<{ v: string }>("SELECT v FROM kv WHERE k = 'pair'").toArray()[0] : undefined;
     this.pair = row ? (JSON.parse(row.v) as PairRecord) : null;
     let pusher: Pusher = new MemoryPusher();
     if (env.FCM_SERVICE_ACCOUNT) {
@@ -256,6 +268,13 @@ export class PairRoom extends DurableObject<Env> {
       }
     }
     this.hub = new Hub(new DoStore(this.sql, this), pusher, (m) => console.log(m), new DoSockets(ctx), new DoHubState(this.sql, this));
+  }
+
+  private makeTables() {
+    this.sql.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS mail (seq INTEGER PRIMARY KEY AUTOINCREMENT, side TEXT NOT NULL, id TEXT NOT NULL, ts INTEGER NOT NULL, json TEXT NOT NULL, UNIQUE (side, id))",
+    );
   }
 
   /** Nobody may ever come back for a message, so it can't wait for a visit to be deleted. */
@@ -296,8 +315,7 @@ export class PairRoom extends DurableObject<Env> {
     try {
       return await this.route(req);
     } catch (e) {
-      console.log(`error: ${(e as Error).stack ?? e}`);
-      return json(500, { error: "internal error" });
+      return trouble(e);
     }
   }
 
@@ -313,6 +331,7 @@ export class PairRoom extends DurableObject<Env> {
       if (this.pair) return json(409, { error: "pair id collision, try again" });
       const want = newPairOptions(await readJson(req), this.env.ALLOW_INSECURE === "1");
       if ("status" in want) return json(want.status, want.body);
+      this.makeTables();
       this.pair = newPairRecord({ ...want, id: pairId });
       if (this.env.WAITING_MS) this.stillWaiting();
       this.savePair();
@@ -364,7 +383,14 @@ export class PairRoom extends DurableObject<Env> {
     const side = this.ctx.getTags(ws)[0] as Side;
     const pair = this.pair;
     if (!pair) return ws.close(4001, "unlinked");
-    const back = onFrame(this.hub, pair, side, typeof data === "string" ? data : new TextDecoder().decode(data));
+    let back: object | undefined;
+    try {
+      back = onFrame(this.hub, pair, side, typeof data === "string" ? data : new TextDecoder().decode(data));
+    } catch (e) {
+      // Not confirmed, so the sender keeps it. Connecting again tells it what is wrong.
+      console.log(`error: ${(e as Error).stack ?? e}`);
+      return ws.close(1013, troubleFrom(e).reason);
+    }
     if (back) ws.send(JSON.stringify(back));
   }
 

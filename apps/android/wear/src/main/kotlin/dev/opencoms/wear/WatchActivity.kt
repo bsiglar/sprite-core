@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.util.Log
@@ -26,6 +27,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -42,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -52,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import dev.opencoms.ui.PlaceLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -64,7 +68,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.material.MaterialTheme
 import dev.opencoms.protocol.Brands
 import dev.opencoms.protocol.ButtonActions
@@ -121,7 +127,11 @@ class WatchActivity : ComponentActivity() {
                 runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
         }
     }
-    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok && hub.open) StayOpen.start(this) }
+
+    /** The wrist is turned away: the app stays, on a dark screen that changes once a minute. */
+    private val resting = mutableStateOf(false)
+    private val minute = mutableIntStateOf(0)
 
     private val systemVoice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val text = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -147,27 +157,47 @@ class WatchActivity : ComponentActivity() {
             agent = { currentAgent },
             onProblem = { notHeard = it },
         )
+        try {
+            lifecycle.addObserver(AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+                override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
+                    resting.value = true
+                    rest()
+                }
+                override fun onUpdateAmbient() { minute.intValue++ }
+                override fun onExitAmbient() {
+                    resting.value = false
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) wake()
+                }
+            }))
+        } catch (e: NoClassDefFoundError) {
+            // The manifest doesn't insist on the watch's own library. Without it the screen just goes dark.
+            Log.w(WatchHub.TAG, "no always-on screen here", e)
+        }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             MaterialTheme {
-                WatchScreen(
-                    hub = hub,
-                    requested = requested.value,
-                    wanted = wanted.value,
-                    listening = listening.value,
-                    heard = heard.value,
-                    level = level.value,
-                    onPageAgent = { currentAgent = it },
-                    onPressStart = ::touchTalking,
-                    onPressEnd = ::stopTalking,
-                    byButton = byButton.value,
-                    released = released.value,
-                    turns = turns,
-                    onAsking = { asking = it },
-                    onSettings = { hub.updates.check(now = true) },
-                    onRecord = ::record,
-                    onRecording = ::showRecording,
-                )
+                Upright {
+                    WatchScreen(
+                        hub = hub,
+                        requested = requested.value,
+                        wanted = wanted.value,
+                        listening = listening.value,
+                        heard = heard.value,
+                        level = level.value,
+                        onPageAgent = { currentAgent = it },
+                        onPressStart = ::touchTalking,
+                        onPressEnd = ::stopTalking,
+                        byButton = byButton.value,
+                        released = released.value,
+                        turns = turns,
+                        onAsking = { asking = it },
+                        onSettings = { hub.updates.check(now = true) },
+                        onRecord = ::record,
+                        onRecording = ::showRecording,
+                        resting = resting.value,
+                        minute = minute.intValue,
+                    )
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -236,8 +266,34 @@ class WatchActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        hub.open = true
+        StayOpen.start(this)
+    }
+
+    override fun onStop() {
+        // With the screen off the person hasn't left. Going home, swiping it away or opening another app is leaving.
+        if (!isChangingConfigurations && (isFinishing || getSystemService(PowerManager::class.java).isInteractive)) {
+            hub.open = false
+            StayOpen.stop(this)
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (!resting.value) wake()
+    }
+
+    override fun onPause() {
+        rest()
+        super.onPause()
+    }
+
+    /** In front with the screen on. */
+    private fun wake() {
+        if (hub.foreground) return
         buttons.onQuick = { down -> if (!asking) press(KnownWatches.QUICK, down) }
         buttons.open(this)
         hub.foreground = true
@@ -245,7 +301,8 @@ class WatchActivity : ComponentActivity() {
         hub.updates.check()
     }
 
-    override fun onPause() {
+    private fun rest() {
+        if (!hub.foreground) return
         hub.foreground = false
         hub.stopLooking()
         buttons.onQuick = null
@@ -253,10 +310,14 @@ class WatchActivity : ComponentActivity() {
         tooLong?.cancel()
         // The screen went off, or another app came up: what was said until now still counts.
         if (listening.value) finishTalking()
-        super.onPause()
     }
 
     override fun onDestroy() {
+        // Swiped away while the screen was already dark.
+        if (isFinishing) {
+            hub.open = false
+            StayOpen.stop(this)
+        }
         voice.cancel()
         super.onDestroy()
     }
@@ -320,7 +381,9 @@ class WatchActivity : ComponentActivity() {
     private fun record() {
         val missing = listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 })
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) startRecording() else recordPermission.launch(missing.toTypedArray())
+        // Without the place it records just the same. Android stops asking by itself after a second no.
+        val where = if (hub.recorder.places && hub.recorder.placesOk == true && !PlaceLog.allowed(this)) PlaceLog.PERMISSIONS else emptyList()
+        if (missing.isEmpty() && where.isEmpty()) startRecording() else recordPermission.launch((missing + where).toTypedArray())
     }
 
     private fun startRecording() {
@@ -372,6 +435,9 @@ fun WatchScreen(
     onRecord: () -> Unit = {},
     onRecording: () -> Unit = {},
     wanted: Pair<String, Long>? = null,
+    /** The wrist is turned away. */
+    resting: Boolean = false,
+    minute: Int = 0,
 ) {
     val states by hub.states.collectAsStateWithLifecycle()
     val playing by hub.speaker.playing.collectAsStateWithLifecycle()
@@ -441,14 +507,9 @@ fun WatchScreen(
         val ix = contacts.indexOfFirst { it.id == requested?.first }
         if (ix >= 0) pager.scrollToPage(ix)
     }
-    LaunchedEffect(contacts) {
-        hub.replies.collect { agent ->
-            val ix = contacts.indexOfFirst { it.id == agent }
-            if (ix >= 0 && ix != pager.currentPage) pager.animateScrollToPage(ix)
-        }
-    }
     LaunchedEffect(pager.currentPage, contacts, settingsPage) {
         val contact = contacts.getOrNull(pager.currentPage)
+        hub.shown = contact?.id
         if (contact != null) onPageAgent(contact.id) else if (pager.currentPage == settingsPage) onSettings()
     }
     LaunchedEffect(ask == null) {
@@ -589,6 +650,7 @@ fun WatchScreen(
                     released = released,
                     onFace = { faces[contact.id] = it },
                     onPhone = openChat,
+                    still = resting,
                 )
             }
         }
@@ -602,6 +664,16 @@ fun WatchScreen(
             val others = listOf(1, -1).map { contacts[(pager.currentPage + it).mod(contacts.size)] }.filter { it.id != shown.id }.distinct()
             SideHint(Brands.of(shown.kind, shown.name), others.map { Brands.of(it.kind, it.name) })
         }
+        val unheard by hub.unheard.collectAsStateWithLifecycle()
+        val waiting = unheard.asReversed().firstNotNullOfOrNull { id -> contacts.firstOrNull { it.id == id } }
+        if (waiting != null && !listening && !resting && dial.onTurn == null) {
+            // Words on screen stay readable: then only its logo, above them.
+            val small = shown != null && !onLogo
+            ReplyWaiting(waiting.name, Brands.of(waiting.kind, waiting.name), small, Modifier.align(Alignment.TopCenter).padding(top = if (small) 0.dp else 14.dp)) {
+                scope.launch { pager.scrollToPage(contacts.indexOf(waiting)) }
+                hub.play(waiting.id)
+            }
+        }
         if (ask != null) ApprovalPage(ask, answers[ask.id], onAnswer = { hub.answer(ask, it) }, onPhone = { hub.opener.ask(ask.id) }, onLater = {
             later = later + ask.id
             hub.later(ask)
@@ -609,6 +681,10 @@ fun WatchScreen(
         onPhone?.let { now ->
             val brand = contacts.firstOrNull { it.id == now.request.chat }?.let { Brands.of(it.kind, it.name) }
             OnPhonePage(now, brand, onApp = { now.request.chat?.let { hub.opener.chat(it, app = true) } }, onClose = hub.opener::close)
+        }
+        if (resting) {
+            val note = waiting?.let { "${it.name} replied" } ?: ask?.let { "${it.agentName} needs your OK" } ?: if (thinking) "Thinking…" else null
+            RestingScreen(shown?.let { Brands.of(it.kind, it.name) }, note, minute)
         }
     }
 }

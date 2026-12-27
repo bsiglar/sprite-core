@@ -81,7 +81,7 @@ internal val PageEdge = 20.dp
  * would touch either one.
  */
 @Composable
-internal fun TopBar(title: String = "OpenComs", left: @Composable () -> Unit = {}, right: @Composable () -> Unit = {}) {
+internal fun TopBar(title: String = "OpenComs", left: @Composable () -> Unit = {}, right: @Composable () -> Unit = {}, onTitle: (() -> Unit)? = null) {
     Layout(
         contents = listOf(
             left,
@@ -89,6 +89,7 @@ internal fun TopBar(title: String = "OpenComs", left: @Composable () -> Unit = {
                 Text(
                     title, color = Ink, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = if (onTitle == null) Modifier else Modifier.clickable(onClickLabel = "Rename", onClick = onTitle),
                 )
             },
             right,
@@ -254,7 +255,7 @@ internal fun Pill(text: String, color: Color) {
 
 // ---------------------------------------------------------------- icons
 
-internal enum class Glyph { BACK, NEXT, CHECK, PLUS, SEND, PLAY, WATCH, PHONE, MENU, COPY, BARS, INBOX, CLOSE, CAMERA, PICTURE, FILE, LINK, SHARE, AGAIN, MIC, COMPUTER, RECORD }
+internal enum class Glyph { BACK, NEXT, CHECK, PLUS, SEND, PLAY, PAUSE, WATCH, PHONE, MENU, COPY, BARS, INBOX, CLOSE, CAMERA, PICTURE, FILE, LINK, SHARE, AGAIN, MIC, COMPUTER, RECORD, PIN }
 
 /** Line icons on a 24-unit grid, one stroke weight. */
 @Composable
@@ -285,6 +286,10 @@ private fun DrawScope.drawGlyph(g: Glyph, color: Color) {
             drawPath(poly(5.5f, 11f, 12f, 4.5f, 18.5f, 11f), color, style = line)
         }
         Glyph.PLAY -> drawPath(poly(7f, 4.5f, 19.5f, 12f, 7f, 19.5f, close = true), color, style = Fill)
+        Glyph.PAUSE -> {
+            drawPath(poly(6.5f, 5f, 10f, 5f, 10f, 19f, 6.5f, 19f, close = true), color, style = Fill)
+            drawPath(poly(14f, 5f, 17.5f, 5f, 17.5f, 19f, 14f, 19f, close = true), color, style = Fill)
+        }
         Glyph.WATCH -> {
             drawCircle(color, 6.5f * u, Offset(12f * u, 12f * u), style = line)
             drawPath(poly(8.6f, 5.8f, 9.4f, 2f, 14.6f, 2f, 15.4f, 5.8f), color, style = line)
@@ -340,6 +345,11 @@ private fun DrawScope.drawGlyph(g: Glyph, color: Color) {
         Glyph.RECORD -> {
             drawCircle(color, 9f * u, Offset(12f * u, 12f * u), style = line)
             drawCircle(color, 4.5f * u, Offset(12f * u, 12f * u))
+        }
+        Glyph.PIN -> {
+            drawArc(color, 150f, 240f, false, Offset(5f * u, 2.5f * u), Size(14f * u, 14f * u), style = line)
+            drawPath(poly(5.94f, 13f, 12f, 21.5f, 18.06f, 13f), color, style = line)
+            drawCircle(color, 2.2f * u, Offset(12f * u, 9.5f * u))
         }
         Glyph.COMPUTER -> {
             box(4.5f, 4.5f, 15f, 11f, 2f)

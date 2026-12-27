@@ -182,6 +182,12 @@ Files go through the relay encrypted, in pieces, up to 25 MB each. They are kept
 in `~/.opencoms/files` and deleted after a week. When the phone shows markdown,
 agents are told so; only the opening of a reply is read aloud.
 
+**The inbox.** Every agent is told how to leave the person a message or a question,
+now or later ("ask me in 5 minutes"): it writes a block in its reply, and the bridge
+sends it at that time (`src/mail.ts`). The person's answer goes to that agent as its
+next message. What still has to go out, and questions without an answer, are kept in
+`~/.opencoms/outbox.json`, so a restart doesn't lose them.
+
 CLI agents run in `~/.opencoms/workspace`. Every agent gets the watch style
 prompt (short, conclusion first, `<<<emotion>>>` markers), plus the character's
 `behavior` when a `characters/<id>/character.json` "fronts" that agent.

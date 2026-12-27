@@ -105,6 +105,8 @@ class Hub(private val context: Context) {
     /** A chat came on screen, so its messages are read. */
     fun onShown(contactId: String) {
         showing.value = contactId
+        // One agent doesn't talk into another one's chat.
+        if (tts.playing.value?.agent.let { it != null && it != contactId }) tts.stop()
         inbox.markRead(contactId)
         notifier.cancel(contactId)
     }
@@ -146,7 +148,7 @@ class Hub(private val context: Context) {
 
     val recorder = RecorderCenter(context, scope)
 
-    val updates = Updates(context, scope)
+    val updates = Updates(context, scope, recording = { recorder.core.now.value != null })
 
     private val voice get() = VoiceCenter.get(context)
 
@@ -431,10 +433,8 @@ class Hub(private val context: Context) {
                 val p = pending[part.replyTo]
                 val character = p?.character ?: characterForAgent(env.agent)
                 _doing.update { it - character }
-                if (part.seq == 0) {
-                    Timing.mark(part.replyTo, "first part")
-                    if (nobodyWaits(part.replyTo, character)) silent += part.replyTo
-                }
+                if (part.seq == 0) Timing.mark(part.replyTo, "first part")
+                if (nobodyWaits(part.replyTo, character) || elsewhere(character)) silent += part.replyTo
                 inbox.showPart(ChatItem(ChatItem.PART + part.replyTo, character, false, upd.shown, "computer"))
                 if (p == null || p.fromWatch) {
                     scope.launch { watchSender.send(env.copy(agent = character, from = Senders.PHONE), p?.sourceNode, announce = true) }
@@ -466,6 +466,7 @@ class Hub(private val context: Context) {
                 // The watch rings only together with the phone, which knows who may.
                 val out = env.copy(agent = character, from = Senders.PHONE, body = if (rang) content else JsonObject(content - "urgent"))
                 val speaking = parts.hasSpoken(body.replyTo) && body.replyTo !in silent
+                val unspoken = body.replyTo in silent || elsewhere(character)
                 val quiet = !speaking && nobodyWaits(body.replyTo, character)
                 body.replyTo?.let { silent -= it }
                 val tail = parts.onFinal(body.replyTo, body.spoken)
@@ -473,7 +474,8 @@ class Hub(private val context: Context) {
                     answerGoesToWatch(p?.fromWatch, quiet) -> scope.launch {
                         if (watchSender.send(out, p?.sourceNode, announce = true)) sent.filter { it.kind == "image" }.forEach { pictureToWatch(it, p?.sourceNode) }
                     }
-                    body.spoken.isBlank() -> {}
+                    // Its message waits in the chat and in the inbox.
+                    unspoken || body.spoken.isBlank() -> {}
                     tail == body.spoken -> tts.speak(body, Cast.byId(character), agent = character)
                     tail.isNotEmpty() -> tts.speak(Emotions.reply(tail), Cast.byId(character), append = true, agent = character)
                 }
@@ -494,6 +496,10 @@ class Hub(private val context: Context) {
 
     /** The answer took so long that the person has moved on. */
     private fun nobodyWaits(replyTo: String?, contactId: String) = Inbox.kindOf(replyTo) == InboxKind.TASK_DONE && showing.value != contactId
+
+    /** Looking at something else on this phone. A phone that was put down, with its screen off, still reads the answer out. */
+    internal fun elsewhere(contactId: String) =
+        showing.value.let { it != contactId && (it != null || context.getSystemService(android.os.PowerManager::class.java).isInteractive) }
 
     private fun approvalsForWatch(): Envelope =
         Envelope.make(Types.APPROVALS_STATE, Approvals.forWatch(approvals.state.value ?: ApprovalsStateBody("none", "unavailable")), from = Senders.PHONE)
@@ -624,7 +630,7 @@ class Hub(private val context: Context) {
             var problem: String? = null
             val body = try {
                 // Only the demo makes answers up.
-                if (agentId.startsWith(PC)) Problems.COMPUTER_AWAY.reply(env.id)
+                if (agentId.startsWith(PC)) (relay.trouble.value ?: Problems.COMPUTER_AWAY).reply(env.id)
                 else Emotions.reply(backendFor(agentId).reply(Cast.byId(agentId), history, text), replyTo = env.id)
             } catch (e: Exception) {
                 Log.w(TAG, "backend failed", e)
@@ -635,7 +641,7 @@ class Hub(private val context: Context) {
             val out = Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = agentId, thread = env.thread)
             arrived(ChatItem(out.id, agentId, false, body.text, "phone", reply = body, problem = problem), onWatch = fromWatch)
             _busy.update { it - agentId }
-            if (fromWatch) watchSender.send(out, sourceNode) else tts.speak(body, Cast.byId(agentId), agent = agentId)
+            if (fromWatch) watchSender.send(out, sourceNode) else if (!elsewhere(agentId)) tts.speak(body, Cast.byId(agentId), agent = agentId)
         }
     }
 

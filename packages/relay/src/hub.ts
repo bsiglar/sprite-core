@@ -1,7 +1,22 @@
-import { isEncBody, makeEnvelope, summarize, type AgentMsgBody, type AnswerBody, type Envelope, type From } from "./envelope.js";
+import { isEncBody, makeEnvelope, summarize, type AnswerBody, type Envelope, type From } from "./envelope.js";
 import { sealBody } from "./crypto.js";
 import type { Pusher } from "./push.js";
 import type { PairRecord, Side, Store } from "./store.js";
+
+/**
+ * What only matters while someone is looking: progress, the first sentences of a reply, and lists the
+ * phone asks for again whenever it connects. A connected device gets these without a write to storage,
+ * which is what the hosted relay pays for. Everything else is stored first.
+ */
+const PASSING = new Set([
+  "status", "msg.agent.part", "agents.list", "agents.list.result", "setup.get", "setup.state", "voice.get", "voice.state",
+  "approvals.get", "approvals.state", "models.get", "models.state", "file.get", "file.part", "ping", "pong", "about", "unsupported",
+]);
+const isPassing = (env: Envelope) => PASSING.has(env.type) && !env.wake;
+
+/** One side of a pairing may send this much a minute. People and agents stay far below it. */
+export const SENDS_PER_MINUTE = 3000;
+export const STORED_PER_MINUTE = 300;
 
 /** Agent ids starting with this prefix are served by the relay's remote MCP endpoint, not the bridge. */
 export const MCP_AGENT_PREFIX = "mcp";
@@ -111,6 +126,63 @@ export class Hub {
     private ackWaitMs = 4000,
   ) {}
 
+  /** Passing messages that a connected device hasn't confirmed yet. Unconfirmed after [ackWaitMs], they are stored after all. */
+  private held = new Map<string, Map<string, { env: Envelope; timer: ReturnType<typeof setTimeout> }>>();
+  private sent = new Map<string, { since: number; all: number; stored: number }>();
+
+  private hold(pairId: string, side: Side, env: Envelope) {
+    const key = `${pairId}|${side}`;
+    const box = this.held.get(key) ?? new Map<string, { env: Envelope; timer: ReturnType<typeof setTimeout> }>();
+    if (box.has(env.id)) return;
+    this.held.set(key, box);
+    const timer = setTimeout(() => {
+      this.letGo(pairId, side, env.id);
+      try {
+        this.store.enqueue(pairId, side, env);
+      } catch (e) {
+        this.log(`couldn't keep a message: ${(e as Error).message}`);
+      }
+    }, this.ackWaitMs);
+    box.set(env.id, { env, timer });
+  }
+
+  private letGo(pairId: string, side: Side, id: string) {
+    const key = `${pairId}|${side}`;
+    const box = this.held.get(key);
+    const h = box?.get(id);
+    if (!box || !h) return false;
+    clearTimeout(h.timer);
+    box.delete(id);
+    if (!box.size) this.held.delete(key);
+    return true;
+  }
+
+  /** Everything this side hasn't confirmed, oldest first. */
+  waiting(pairId: string, side: Side): Envelope[] {
+    const stored = this.store.pending(pairId, side);
+    const held = this.held.get(`${pairId}|${side}`);
+    return held ? [...stored, ...[...held.values()].map((h) => h.env)].sort((a, b) => a.ts - b.ts) : stored;
+  }
+
+  /** Drop what waits for this side. */
+  clear(pairId: string, side: Side) {
+    for (const id of [...(this.held.get(`${pairId}|${side}`)?.keys() ?? [])]) this.letGo(pairId, side, id);
+    this.store.clear(pairId, side);
+  }
+
+  private tooMany(pairId: string, side: Side, stored: boolean, now = Date.now()): boolean {
+    const key = `${pairId}|${side}`;
+    let n = this.sent.get(key);
+    if (!n || now - n.since >= 60_000) {
+      // Nobody else's count matters once its minute is over.
+      for (const [k, v] of this.sent) if (now - v.since >= 60_000) this.sent.delete(k);
+      this.sent.set(key, (n = { since: now, all: 0, stored: 0 }));
+    }
+    n.all++;
+    if (stored) n.stored++;
+    return n.all > SENDS_PER_MINUTE || (stored && n.stored > STORED_PER_MINUTE);
+  }
+
   /** Node relay: register a `ws` socket and flush its mailbox. */
   attach(pairId: string, side: Side, ws: NodeLikeSocket) {
     (this.sockets as NodeSockets).add(pairId, side, ws);
@@ -119,7 +191,7 @@ export class Hub {
 
   /** Send everything still queued for this side down a freshly connected socket. */
   flushTo(pairId: string, side: Side, conn: Conn) {
-    for (const env of this.store.pending(pairId, side)) conn.send(JSON.stringify(env));
+    for (const env of this.waiting(pairId, side)) conn.send(JSON.stringify(env));
   }
 
   isOnline(pairId: string, side: Side) {
@@ -132,6 +204,7 @@ export class Hub {
     const fromDevice = env.from === "phone" || env.from === "watch";
     if (senderSide === "device" && !fromDevice) return "devices may only send from phone|watch";
     if (senderSide === "bridge" && env.from !== "bridge") return "bridge must send from bridge";
+    if (this.tooMany(pair.id, senderSide, !isPassing(env) || !this.isOnline(pair.id, fromDevice ? "bridge" : "device"))) return "too many messages, slow down";
 
     if (fromDevice) {
       // Answers to relay-MCP questions are consumed here.
@@ -157,14 +230,15 @@ export class Hub {
   }
 
   deliver(pair: PairRecord, side: Side, env: Envelope) {
-    this.store.enqueue(pair.id, side, env);
     const live = this.sockets.list(pair.id, side);
+    if (live.length && isPassing(env)) this.hold(pair.id, side, env);
+    else this.store.enqueue(pair.id, side, env);
     const frame = JSON.stringify(env);
     for (const ws of live) {
       try {
         ws.send(frame);
       } catch {
-        // Socket is closing; the envelope stays queued until it is acked.
+        // Socket is closing; the envelope waits until it is acked.
       }
     }
     if (side !== "device" || !pair.pushTokens.length || !shouldPush(env)) return;
@@ -174,15 +248,14 @@ export class Hub {
   }
 
   private push(pair: PairRecord, env: Envelope) {
-    let summary: string | undefined;
-    if (!pair.secure && !isEncBody(env.body)) summary = (env.body as Partial<AgentMsgBody>)?.summary;
     this.pusher
-      .send(pair.pushTokens, { pair: pair.id, id: env.id, type: env.type, agent: env.agent, summary })
+      .send(pair.pushTokens, { pair: pair.id, id: env.id })
       .catch((e) => this.log(`push failed: ${(e as Error).message}`));
   }
 
   ack(pairId: string, side: Side, ids: string[]) {
-    this.store.ack(pairId, side, ids);
+    const stored = ids.filter((id) => !this.letGo(pairId, side, id));
+    if (stored.length) this.store.ack(pairId, side, stored);
   }
 
   // ---------- helpers used by the remote MCP endpoint ----------

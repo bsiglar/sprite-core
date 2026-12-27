@@ -444,8 +444,9 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
     val watches by hub.watches.all.collectAsStateWithLifecycle()
     val reach by hub.computer.reach.collectAsStateWithLifecycle()
     val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val trouble by hub.relay.trouble.collectAsStateWithLifecycle()
     val (on, off) = remember(conns, relayState, agents, setup) { Vendors.all.partition { hub.isConnected(it.id) } }
-    val (health, problem) = computerHealth(relayState, reach)
+    val (health, problem) = computerHealth(relayState, reach, trouble)
     KeepAsking(hub, relayState)
     val parts = rememberParts(hub)
     Page(onBack, title = "Settings") {
