@@ -25,6 +25,7 @@ export const MESSAGE_TYPES = [
   "pong",
   "mood",
   "urgent.stop",
+  "msg.read",
   "setup.get",
   "setup.do",
   "setup.state",
@@ -169,6 +170,12 @@ export interface MsgAgentBody {
   replyTo?: string;
   /** why this can't wait: the phone may ring like a call and shows this line. Only when the person would want to be interrupted */
   urgent?: string;
+}
+
+/** Phone and watch: the person read these messages on the other one. */
+export interface MsgReadBody {
+  /** envelope ids of msg.agent, 1 to 200 */
+  ids: string[];
 }
 
 /**
@@ -556,6 +563,7 @@ export interface BodyByType {
   pong: Record<string, never>;
   mood: MoodBody;
   "urgent.stop": Record<string, never>;
+  "msg.read": MsgReadBody;
   "setup.get": Record<string, never>;
   "setup.do": SetupDoBody;
   "setup.state": SetupStateBody;
