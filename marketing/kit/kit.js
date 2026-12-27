@@ -83,6 +83,7 @@ export function makeWatch({ model = 'classic', metal, band } = {}) {
   const home = buttons.map(b => b.position.clone());
   paint(d, ['steel', 'satin'], metal);
   paint(d, ['band'], band);
+  d.mats.band.envMapIntensity = .6; // or light colors wash out
   d.dialKind = ring ? 'ring' : crown ? 'crown' : null;
   d.crown = crown;
   /** Turns the ring around the screen, or rolls the crown at the side. */
@@ -127,7 +128,7 @@ function statusBar(g, clock) {
 export function makeFinger({ skin, sleeve, size = .85 } = {}) {
   const f = copy('finger');
   f.mats.skin.color.set(skin ?? '#A86B48');
-  f.mats.skin.envMapIntensity = f.mats.nail.envMapIntensity = .75;
+  f.mats.skin.envMapIntensity = f.mats.nail.envMapIntensity = .5;
   f.mats.nail.color.set(skin ?? '#A86B48').lerp(new THREE.Color('#F3D9C8'), .3);
   paint(f, ['sleeve'], sleeve);
   const q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3(), e = new THREE.Euler();
