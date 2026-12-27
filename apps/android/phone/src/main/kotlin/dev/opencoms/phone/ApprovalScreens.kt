@@ -77,7 +77,7 @@ internal fun ApprovalCard(a: Approval, sending: String?, onRead: () -> Unit, onL
     Column(Modifier.fillMaxWidth().clip(shape).background(Card).border(1.dp, Warn.copy(alpha = 0.5f), shape).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${a.agentName} needs your OK", color = Warn, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(timeLeft(a, now()), color = Muted, fontSize = 13.sp)
+            Text(timeLeft(a, now()), color = Muted, fontSize = 14.sp)
         }
         Spacer(Modifier.height(8.dp))
         Text(a.title, color = Ink, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
@@ -258,7 +258,7 @@ internal fun ActsCard(hub: Hub, info: AgentTools, name: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(ACTS, color = Ink, fontSize = 15.sp)
-                Text(if (on) "It does this without asking you" else "Off: no commands, no file changes", color = if (on) Warn else Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(if (on) "It does this without asking you" else "Off: no commands, no file changes", color = if (on) Warn else Muted, fontSize = 14.sp, lineHeight = 20.sp)
             }
             Spacer(Modifier.width(12.dp))
             Switch(
@@ -356,7 +356,7 @@ internal fun ApprovalSwitch(hub: Hub) {
                         "connecting" -> "Connecting…"
                         else -> "Every request from every OpenClaw agent"
                     },
-                    color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
+                    color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
                 )
             }
             Spacer(Modifier.width(12.dp))

@@ -100,7 +100,7 @@ private fun Choice(title: String, about: String?, on: Boolean, recommended: Bool
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
-            if (about != null) Text(about, color = Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (about != null) Text(about, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (recommended) Pill("Recommended", Brand)
         Tick(on)

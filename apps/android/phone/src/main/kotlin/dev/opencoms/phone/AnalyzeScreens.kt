@@ -177,7 +177,7 @@ private fun VoicesPage(center: RecorderCenter, r: SavedRecording, onBack: () -> 
             Text("Sounds like ${it.joinToString(" and ")}. Tap the name in the text to confirm.", color = Muted, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
         }
         if (saved.isNotEmpty()) {
-            Text("Saved voices", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp))
+            Text("Saved voices", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp))
             CardGroup {
                 saved.forEachIndexed { i, n ->
                     if (i > 0) RowDivider()

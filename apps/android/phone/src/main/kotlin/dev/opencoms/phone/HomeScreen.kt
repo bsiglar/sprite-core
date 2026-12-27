@@ -247,7 +247,7 @@ private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix
                     linked -> problem.orEmpty()
                     else -> "No voice is linked yet."
                 },
-                color = Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                color = Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -337,7 +337,7 @@ private fun AddRow(files: ChatFiles, takesAny: Boolean, onPicked: (List<Uri>) ->
             ) {
                 Icon(glyph, Ink, 24.dp)
                 Spacer(Modifier.height(6.dp))
-                Text(label, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
         choice(Glyph.CAMERA, "Camera") {
@@ -372,7 +372,7 @@ private fun Bubble(item: ChatItem, accent: Color, files: ChatFiles, onView: (Att
                         if (speaks) {
                             Icon(Glyph.PLAY, accent, 12.dp)
                             Spacer(Modifier.width(6.dp))
-                            Text("Play", color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("Play", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.width(12.dp))
                         }
                         report?.let { ReportLink(it) }
@@ -397,15 +397,15 @@ private fun Bubble(item: ChatItem, accent: Color, files: ChatFiles, onView: (Att
 private fun Details(text: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     Text(
-        if (open) "Hide details" else "Details", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+        if (open) "Hide details" else "Details", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(top = 6.dp).clip(CircleShape).clickable { open = !open }.padding(vertical = 8.dp),
     )
-    if (open) SelectionContainer { Text(text, color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+    if (open) SelectionContainer { Text(text, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(bottom = 4.dp)) }
 }
 
 @Composable
 private fun ReportLink(onClick: () -> Unit) {
-    Text("Report", color = Muted, fontSize = 13.sp, modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Report this answer", onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp))
+    Text("Report", color = Muted, fontSize = 14.sp, modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Report this answer", onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp))
 }
 
 @Composable

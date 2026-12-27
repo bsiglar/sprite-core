@@ -257,7 +257,7 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> 
                 NoModeCard(v.name, ONLY_CHATS)
             }) { hub.disconnect(v.id) }
         }
-        mode == "choose" -> Page(onBack, bottom = { QuietButton("Skip for now", onClick = onDone) }) {
+        mode == "choose" -> Page(onBack, centered = true, bottom = { QuietButton("Skip for now", onClick = onDone) }) {
             VendorHeader(v, 112.dp)
             Heading("Connect ${v.name}")
             Spacer(Modifier.height(28.dp))
@@ -307,15 +307,20 @@ internal fun Step(
 
 @Composable
 internal fun Connected(v: Vendor, how: String, unlink: String, onBack: () -> Unit, onDone: () -> Unit, next: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, onDisconnect: () -> Unit) {
-    Page(onBack, bottom = {
+    Page(onBack, centered = true, bottom = {
         BigButton(if (next != null) "Next" else "Done", onClick = next ?: onDone)
         Spacer(Modifier.height(4.dp))
         QuietButton(unlink, Bad, onDisconnect)
     }) {
-        VendorHeader(v, 64.dp)
-        Spacer(Modifier.height(16.dp))
-        Picture(Scene.DONE, v)
-        Spacer(Modifier.height(24.dp))
+        // Its logo with a tick says it all.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            VendorHeader(v, 148.dp)
+            Box(
+                Modifier.padding(start = 92.dp, top = 92.dp).size(44.dp).clip(CircleShape).background(Bg).padding(4.dp).clip(CircleShape).background(Good),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Glyph.CHECK, Bg, 20.dp) }
+        }
+        Spacer(Modifier.height(12.dp))
         Heading("${v.name} connected", how)
         extra()
     }
@@ -323,7 +328,7 @@ internal fun Connected(v: Vendor, how: String, unlink: String, onBack: () -> Uni
 
 @Composable
 private fun NotAvailable(v: Vendor, onBack: () -> Unit) {
-    Page(onBack, bottom = { BigButton("OK", onClick = onBack) }) {
+    Page(onBack, centered = true, bottom = { BigButton("OK", onClick = onBack) }) {
         VendorHeader(v, 112.dp)
         Heading(v.name, v.noPlanNote ?: "Can't be connected yet")
     }
@@ -385,7 +390,7 @@ internal fun CommandBox(command: String, label: String? = null) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (label != null) Text(label, color = Muted, fontSize = 13.sp)
+            if (label != null) Text(label, color = Muted, fontSize = 14.sp)
             Text(command, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 15.sp)
         }
         Spacer(Modifier.width(12.dp))
@@ -583,7 +588,7 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
         }
     }
     val kinds = remember(conns, agents) { hub.contacts().map { it.kind }.filter { it != "mock" }.ifEmpty { allLogos } }
-    Page(onBack, bottom = {
+    Page(onBack, centered = !onboarding, bottom = {
         val finish = if (onboarding) "Finish" else "Done"
         when (best) {
             WatchLink.NEARBY, WatchLink.ONLINE -> {
@@ -629,7 +634,7 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
                     onClick = { buttonsOf = only.id }, leading = { ButtonIcon(has.map { it.at }, Ink) },
                 ) { Icon(Glyph.NEXT, Muted, 18.dp) }
                 RowDivider()
-                PartRow("Watch app", watchStatus(only, versionLabel, BuildConfig.BUILD)) { Icon(Glyph.WATCH, Ink, 28.dp) }
+                PartRow("Watch app", watchStatus(only, versionLabel, BuildConfig.BUILD)) { Tile(Glyph.WATCH) }
             }
         }
         if (watches.size > 1) {

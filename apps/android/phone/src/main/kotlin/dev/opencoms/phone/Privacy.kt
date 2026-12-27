@@ -92,11 +92,12 @@ internal fun ReportPage(item: ChatItem, agent: String, name: String, onBack: () 
     var sent by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(Bg).pointerInput(Unit) { detectTapGestures {} }) {
-        if (sent) return@Box Page(onBack, title = "Report", bottom = { BigButton("Done", onClick = onBack) }) {
-            Spacer(Modifier.height(80.dp))
+        if (sent) return@Box Page(onBack, title = "Report", centered = true, bottom = { BigButton("Done", onClick = onBack) }) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.CHECK, Good, 72.dp) }
+            Spacer(Modifier.height(16.dp))
             Heading("Thanks, we got it")
         }
-        Page(onBack, title = "Report", bottom = {
+        Page(onBack, title = "What's wrong with it?", bottom = {
             error?.let { Text(it, color = Bad, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp)) }
             BigButton(if (busy) "Sending…" else "Send report", enabled = reason != null && !busy) {
                 val why = reason ?: return@BigButton
@@ -108,9 +109,7 @@ internal fun ReportPage(item: ChatItem, agent: String, name: String, onBack: () 
                 }
             }
         }) {
-            Spacer(Modifier.height(12.dp))
-            Heading("What's wrong with it?", "OpenComs gets this answer from $name, not the rest of the chat")
-            Spacer(Modifier.height(16.dp))
+            Lead("OpenComs gets this answer from $name, not the rest of the chat")
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
                 Text(reportedText(item), color = Muted, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
@@ -145,7 +144,7 @@ internal fun PrivacyScreen(hub: Hub, onBack: () -> Unit, policy: String? = PRIVA
             }
             ListRow(
                 "Delete all chats", if (chats.isEmpty()) "No chats on this phone" else null, onClick = { asking = chats.isNotEmpty() },
-                leading = { Icon(Glyph.CLOSE, if (chats.isEmpty()) Muted else Bad, 20.dp) },
+                leading = { Tile(Glyph.CLOSE, if (chats.isEmpty()) Muted else Bad) },
             ) {}
         }
         if (asking && chats.isNotEmpty()) {
