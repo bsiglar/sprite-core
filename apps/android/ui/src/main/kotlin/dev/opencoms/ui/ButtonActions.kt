@@ -1,4 +1,4 @@
-package dev.opencoms.phone
+package dev.opencoms.ui
 
 import android.content.Context
 import android.content.Intent
@@ -8,7 +8,7 @@ import android.util.Log
 import dev.opencoms.protocol.AnswerButton
 
 /** What a tap on a button in an answer opens. A reply opens nothing: it's sent. */
-internal fun AnswerButton.intent(): Intent? = when (this) {
+fun AnswerButton.intent(): Intent? = when (this) {
     is AnswerButton.Reply -> null
     is AnswerButton.Timer -> Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_MESSAGE, label).putExtra(AlarmClock.EXTRA_SKIP_UI, false)
     // the dialer with the number in it: calling takes one more tap there
@@ -17,10 +17,13 @@ internal fun AnswerButton.intent(): Intent? = when (this) {
 }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** False when no app here can do it. */
-internal fun AnswerButton.open(context: Context): Boolean = try {
-    context.startActivity(intent() ?: return false)
-    true
-} catch (e: Exception) {
-    Log.w("OpenComs", "no app for this button", e)
-    false
+fun AnswerButton.open(context: Context): Boolean {
+    val intent = intent() ?: return false
+    return try {
+        context.startActivity(intent)
+        true
+    } catch (e: Exception) {
+        Log.w("OpenComs", "no app for this button", e)
+        false
+    }
 }

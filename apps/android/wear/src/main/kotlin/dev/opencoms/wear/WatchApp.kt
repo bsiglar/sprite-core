@@ -50,6 +50,7 @@ import dev.opencoms.protocol.Types
 import dev.opencoms.protocol.UnsupportedBody
 import dev.opencoms.protocol.bySentence
 import dev.opencoms.protocol.short
+import dev.opencoms.ui.open
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

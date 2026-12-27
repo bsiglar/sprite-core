@@ -44,6 +44,7 @@ import dev.opencoms.protocol.AnswerButton
 import dev.opencoms.protocol.Markdown
 import dev.opencoms.protocol.MdBlock
 import dev.opencoms.protocol.Span
+import dev.opencoms.ui.open
 
 private fun styled(spans: List<Span>, accent: Color): AnnotatedString = buildAnnotatedString {
     for (s in spans) {
