@@ -1,0 +1,21 @@
+name: Apple
+on:
+  push:
+    paths: ["apps/apple/**", "packages/protocol/**", "ci/apple*.sh", ".github/workflows/apple.yml", "!**.md"]
+  pull_request:
+    paths: ["apps/apple/**", "packages/protocol/**", "ci/apple*.sh", ".github/workflows/apple.yml", "!**.md"]
+  workflow_dispatch:
+permissions:
+  # To put builds on the releases page. Pull requests from forks get a read-only token.
+  contents: write
+jobs:
+  test:
+    # A branch in this repository was already tested by its push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/apple.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
