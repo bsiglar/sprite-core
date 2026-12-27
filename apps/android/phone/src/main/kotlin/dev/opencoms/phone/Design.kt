@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -149,11 +148,8 @@ internal fun Page(
 ) {
     Column(Modifier.fillMaxSize()) {
         TopBar(title, left = { if (onBack != null) BackButton(onBack) }, right = right)
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
-                verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top, content = content,
-            )
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (centered) Alignment.Center else Alignment.TopCenter) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
         }
         if (bottom != null) {
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, content = bottom)

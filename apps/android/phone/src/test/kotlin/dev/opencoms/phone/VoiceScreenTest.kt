@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.opencoms.protocol.AgentInfo
@@ -63,7 +62,7 @@ class VoiceScreenTest {
     }
 
     private fun settle() { repeat(3) { rule.mainClock.advanceTimeBy(700); rule.waitForIdle() } }
-    private fun tap(text: String) { rule.onAllNodesWithText(text).onFirst().performScrollTo().performClick(); settle() }
+    private fun tap(text: String) { rule.bring(rule.onAllNodesWithText(text).onFirst()).performClick(); settle() }
     // The button sits below the scrolling part.
     private fun unlink() { rule.onNodeWithText("Unlink").performClick(); settle() }
     private fun shot(name: String) = rule.onRoot().captureRoboImage("build/shots/$name.png")
@@ -132,7 +131,7 @@ class VoiceScreenTest {
         // ElevenLabs works for it, so nothing says that ElevenLabs needs a key.
         rule.onNodeWithText("ElevenLabs speaks and listens for ChatGPT").assertExists()
         rule.onNodeWithText("Needs API key").assertDoesNotExist()
-        rule.onNodeWithText("OpenAI API key").performScrollTo().performClick(); settle()
+        rule.bring(rule.onNodeWithText("OpenAI API key")).performClick(); settle()
         rule.onNodeWithText("Link OpenAI").assertExists()
     }
 
@@ -267,9 +266,9 @@ class VoiceScreenTest {
 
     @Test fun kokoroFromDownloadToVoices() {
         open()
-        rule.onNodeWithText("Free, runs on this phone · 330 MB").performScrollTo().assertExists(); shot("34-voice-kokoro-offer")
+        rule.bring(rule.onNodeWithText("Free, runs on this phone · 330 MB")).assertExists(); shot("34-voice-kokoro-offer")
         kokoro(Kokoro.State.Downloading(0.42f)); settle()
-        rule.onNodeWithText("Downloading 42%").performScrollTo().assertExists(); shot("35-voice-kokoro-downloading")
+        rule.bring(rule.onNodeWithText("Downloading 42%")).assertExists(); shot("35-voice-kokoro-downloading")
         kokoro(Kokoro.State.Ready); voices(VoiceSettings(kokoro = true)); settle()
         rule.onNodeWithText("Heart · Kokoro").assertExists()
         tune(Kokoro.Tuning(2, 6)); tap("Kokoro"); shot("36-voice-kokoro-voices")
@@ -280,7 +279,7 @@ class VoiceScreenTest {
         tune(Kokoro.Tuning(1, 0, listOf(Kokoro.Setup(Kokoro.MODEL, 4) to 1.4f))); settle(); shot("38-voice-kokoro-slow")
         rule.onNodeWithText("Playing, but the volume is off").assertExists()
         rule.onNodeWithText("Too slow on this phone").assertExists()
-        rule.onNodeWithText("Copy details").performScrollTo().performClick()
+        rule.bring(rule.onNodeWithText("Copy details")).performClick()
         tune(Kokoro.Tuning(1, 0, listOf(Kokoro.Setup(Kokoro.MODEL, 4) to 0.6f))); settle()
         rule.onNodeWithText("Fast enough on this phone").assertExists()
         force<VoiceCenter.Sample?>(VoiceCenter.get(app), "_sampling", null)

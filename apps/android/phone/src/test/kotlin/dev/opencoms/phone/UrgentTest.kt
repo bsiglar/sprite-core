@@ -73,6 +73,8 @@ class UrgentTest {
         val hub = app.hub
         hub.inbox.add(ChatItem("1", "pc:mcp:openclaw", false, "Disk is full.", "computer"), unread = true)
         assertTrue(hub.contacts().any { it.id == "pc:mcp:openclaw" && it.kind == "openclaw" })
+        assertTrue("the relay could read what it gets", hub.askable().none { it.id == "pc:mcp:openclaw" })
+        assertTrue(Hub.mayGetRecordings("pc:claude")); assertFalse(Hub.mayGetRecordings("pc:mcp")); assertFalse(Hub.mayGetRecordings(Hub.DEMO))
         assertTrue(Hub.isConnector("mcp"))
         assertFalse(Hub.isConnector("mcphee"))
     }

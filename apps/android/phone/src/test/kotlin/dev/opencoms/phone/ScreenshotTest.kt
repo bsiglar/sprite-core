@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -120,7 +119,7 @@ class ScreenshotTest {
     }
 
     private fun settle() { repeat(3) { rule.mainClock.advanceTimeBy(700); rule.waitForIdle() } }
-    private fun tap(text: String) { rule.onAllNodesWithText(text).onFirst().performClick(); settle() }
+    private fun tap(text: String) { rule.bring(rule.onAllNodesWithText(text).onFirst()).performClick(); settle() }
     private fun press(label: String) { rule.onNodeWithContentDescription(label, substring = true).performClick(); settle() }
     /** An open menu is a window of its own, above the app's. */
     @OptIn(ExperimentalRoborazziApi::class)
@@ -148,7 +147,12 @@ class ScreenshotTest {
         shadowOf(ApplicationProvider.getApplicationContext<OpenComsApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
         press("Back"); c.explained(); tap("Turn on")
         assertTrue(c.on.value); rule.onNodeWithText("Record").assertExists(); shot("62-recorder-on")
-        press("Recorder options"); shot("62-recorder-options"); tap("Location"); rule.onNodeWithText("Where it was said").assertExists(); shot("69-location"); tap("Not now"); assertFalse(c.places.value); press("Back")
+        press("Recorder options"); shot("62-recorder-options"); tap("Location"); rule.onNodeWithText("Where it was said").assertExists(); shot("69-location"); tap("Not now"); assertFalse(c.places.value)
+        shadowOf(ApplicationProvider.getApplicationContext<OpenComsApp>()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        tap("Location"); tap("General area"); assertTrue(c.places.value); assertFalse(c.exactPlaces.value); rule.onNodeWithText("General area").assertExists()
+        tap("Location"); shot("69-location-on"); tap("Exact place"); assertTrue(c.exactPlaces.value); rule.onNodeWithText("Exact place").assertExists()
+        tap("Location"); tap("Turn off"); assertFalse(c.places.value)
+        press("Back")
         force(c.core, "_now", RecordingNow(Recording("p", 0, marks = listOf(1_000)), 754_000, android.os.SystemClock.elapsedRealtime())); settle()
         rule.onNodeWithText("Highlight").assertExists(); shot("63-recorder-running")
         press("Back"); press("Back"); rule.onNodeWithText("Recording").assertExists(); shot("64-home-recording"); tap("Recording")
@@ -890,7 +894,7 @@ class ScreenshotTest {
     @Test fun alwaysOnAgents() {
         paired()
         show(); press("Settings"); tap("Add an agent")
-        rule.onNodeWithText("Grok Bot").performScrollTo(); settle(); shot("60-add-always-on")
+        rule.bring(rule.onNodeWithText("Grok Bot")); shot("60-add-always-on")
         tap("Grok Bot"); shot("61-reach")
         rule.onNodeWithText("Not tested yet").assertExists()
         tap("Show address") // no relay here

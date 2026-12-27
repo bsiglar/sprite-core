@@ -382,7 +382,7 @@ class WatchActivity : ComponentActivity() {
         val missing = listOfNotNull(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 })
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         // Without the place it records just the same. Android stops asking by itself after a second no.
-        val where = if (hub.recorder.places && hub.recorder.placesOk == true && !PlaceLog.allowed(this)) PlaceLog.PERMISSIONS else emptyList()
+        val where = hub.recorder.let { if (it.placesOk == true) it.placesToAsk else emptyList() }
         if (missing.isEmpty() && where.isEmpty()) startRecording() else recordPermission.launch((missing + where).toTypedArray())
     }
 
