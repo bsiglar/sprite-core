@@ -38,7 +38,7 @@ export async function makeDevices(S, { logos, look }) {
         if (t < down - .75 || t > up + .6) return;
         const lift = t < down ? 9 * (1 - ease(Math.min(1, (t - down + .75) / .75))) : t > up ? 9 * ease((t - up) / .6) : 0;
         const [u, v] = spots[spot] ?? spot;
-        hand.visible = lift < 8.9; hand.touch(w, Array.isArray(spot) ? u : u + .1, v, lift, { side });
+        hand.visible = lift < 8.9; hand.touch(w, Array.isArray(spot) ? u : u + (spot === 'allow' ? .05 : .1), v, lift, { side });
       },
     },
     phone: { place: place(p, PHONE), screen: state => p.setScreen(ctx => drawPhone(ctx, state, { logos })) },
