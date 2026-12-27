@@ -115,10 +115,10 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
     }
     val contact = contacts.firstOrNull { it.id == selected } ?: contacts.first()
     /** the message chosen in the inbox to answer */
-    var answering by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(replyTo) {
         if (replyTo != null) {
-            answering = replyTo
+            chosen = replyTo
             onReplying()
         }
     }
@@ -187,10 +187,10 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
         val thread = items.filter { it.agent == contact.id }
         val last = Hub.fromElsewhere(thread)
         // The same AI, but not the one on the computer: a reply goes to where the message came from.
-        val to = (thread.firstOrNull { it.id == answering && it.via != null } ?: last?.takeIf { it.id != notTo })?.takeUnless { Hub.isConnector(contact.id.removePrefix(Hub.PC)) }
+        val to = (thread.firstOrNull { it.id == chosen && it.via != null } ?: last?.takeIf { it.id != notTo })?.takeUnless { Hub.isConnector(contact.id.removePrefix(Hub.PC)) }
         val say = { text: String, files: List<Attachment> ->
             hub.sendFromPhone(contact.id, text, files, replyTo = to?.id)
-            answering = null
+            chosen = null
             if (Build.VERSION.SDK_INT >= 33 && !hub.notifier.allowed) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         // the reply shows itself growing, so dots only until its first words arrive
@@ -254,7 +254,7 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
             if (to != null) contact.copy(takes = emptyList()) else contact, accent, hub.files, to = to?.via,
             onNotTo = if (to?.isOpenQuestion() == true) null else ({
                 notTo = last?.id
-                answering = null
+                chosen = null
             }),
             onTalk = talk.takeIf { contact.id != Hub.DEMO }, onSend = say,
         )
