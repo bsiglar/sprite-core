@@ -86,7 +86,10 @@ I'd like feedback on two things. Does the video make clear what it does? And if 
 
 {link}
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ## r/opensource

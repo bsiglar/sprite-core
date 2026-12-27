@@ -21,7 +21,10 @@ It's called OpenComs. Open source, Android and Wear OS, early test version.
 First reply, needed with the launch video:
 
 ```bluesky
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ### For developers
@@ -65,7 +68,10 @@ What would you ask first?
 First reply, only with the launch video:
 
 ```threads
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ### The OK

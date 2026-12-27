@@ -20,7 +20,10 @@ The agents run on your own computer, signed in with the plans you already have. 
 
 What you need: an Android phone, a Wear OS 3 or newer watch if you want it on your wrist, and a computer that stays on, with Node 22 or newer.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 The app screens show example content. OpenComs is an independent open source project. It isn't made or endorsed by Anthropic, OpenAI, xAI or OpenClaw, whose names belong to them.
 ```

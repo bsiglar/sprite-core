@@ -33,7 +33,10 @@ Tell me what breaks for you.
 Second reply, needed with the launch video:
 
 ```x
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ### The same, calmer
@@ -164,7 +167,10 @@ It's an early test version. If you try it, I'd love to hear what breaks: {link}
 9 · needed with the launch video
 
 ```x
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ## Features, one per post
@@ -280,5 +286,8 @@ All your AI agents on your watch and phone. Talk to them, and let them reach you
 First reply:
 
 ```x
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```

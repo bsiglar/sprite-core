@@ -8,7 +8,7 @@ const LIMITS = {
   instagram: 2200, tiktok: 2200, "youtube-title": 100, youtube: 5000,
   "reddit-title": 300, reddit: 40000, discord: 2000,
 };
-const CREDIT = 'Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/';
+const CREDIT = "Music: Favorite by Alexander Nakarada (shortened, volume changed)\nhttps://creatorchords.com\nLicensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\nhttps://creativecommons.org/licenses/by/4.0";
 const MAX_HASHTAGS = { instagram: 5, tiktok: 5 };
 const NEVER = [
   [/open\s?comms/i, "the name has one m"],

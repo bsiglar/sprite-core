@@ -36,11 +36,17 @@ When to post what is decided in the launch plan, not here.
 
 A real wrist beats an animation wherever people can ask "does it work?": Reddit, Hacker News, X replies. The animations fit Instagram, LinkedIn and YouTube.
 
-**Music credit.** The finished videos and clips use music that asks for a credit wherever they're posted. Every post with one of them has this line in it, or right under it where the post has no room:
+**Music credit.** The finished videos and clips use music that asks for a credit wherever they're posted. Every post with one of them has these lines in it. On X, Bluesky and Threads they go in the reply right under it.
 
-> Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+> Music: Favorite by Alexander Nakarada (shortened, volume changed)\
+> https://creatorchords.com\
+> Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\
+> https://creativecommons.org/licenses/by/4.0
 
-Videos you film yourself don't need it, unless you put that music under them.
+- YouTube, Facebook and Instagram: the lines have to be there **when the video goes up**. The composer's label looks for them and claims videos without them.
+- TikTok and YouTube Shorts: the composer asks people to add the track from the platform's own music library. Post the version with only the sound effects there, add "Favorite" in the app, and leave the lines out.
+
+Videos you film yourself don't need them, unless you put that music under them.
 
 Always add the picture description (alt text). Each card's text is in [cards/cards.json](cards/cards.json), together with its description.
 

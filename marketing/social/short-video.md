@@ -88,14 +88,20 @@ Management, but horizontal. #aiagents #workfromhome #wearos
 
 These go up as they are, no filming. Use the tall version.
 
+- **Instagram Reels:** the clip with music, and the caption as it is. The music lines have to be there when it goes up.
+- **TikTok and YouTube Shorts:** the clip with only the sound effects. Add "Favorite" by Alexander Nakarada from the app's own music library, and take the four music lines out of the caption.
+
 ### Turn the dial
 
 clip: `dial`
 
-```tiktok
+```instagram
 One watch. Turn the dial, talk to a different agent.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 #wearos #galaxywatch #aiagents #opensource
 ```
@@ -104,10 +110,13 @@ Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC B
 
 clip: `talk`
 
-```tiktok
+```instagram
 No typing, no phone in your hand. Hold the watch, ask, let go, and hear the answer.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 #wearos #aiagents #voiceassistant #opensource
 ```
@@ -116,10 +125,13 @@ Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC B
 
 clip: `allow`. Hold until you've pressed Allow on your wrist once.
 
-```tiktok
+```instagram
 It wants to send an email. You read it on your watch and say yes, or you don't.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 #aiagents #wearos #automation
 ```
@@ -128,10 +140,13 @@ Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC B
 
 clip: `inbox`. Hold until a finished job has landed in the inbox on your real phone.
 
-```tiktok
+```instagram
 Give your agent a big job and leave. It messages you when it's done.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 #aiagents #productivity #android
 ```
@@ -140,10 +155,13 @@ Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC B
 
 clip: `setup`
 
-```tiktok
+```instagram
 One command on your computer, one scan with your phone. That connects your agents.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 #opensource #coding #aiagents #android
 ```

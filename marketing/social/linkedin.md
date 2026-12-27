@@ -19,7 +19,10 @@ It's open source, and it's early: an Android phone and a Wear OS watch, some ass
 
 If you have both and like trying unfinished things, I'd be glad to hear what breaks for you. The link is in the first comment.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 
 #AIAgents #WearOS #OpenSource
 ```
@@ -118,5 +121,8 @@ It's an app called OpenComs. I press on my watch, ask a question, and an AI on m
 
 The code is open, and it's still an early test version for Android phones and watches. If you have both and like to tinker, tell me and I'll help you set it up.
 
-Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
