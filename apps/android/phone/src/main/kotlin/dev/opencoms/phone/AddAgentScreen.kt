@@ -23,7 +23,8 @@ internal fun AddAgentScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> U
     val setup by hub.computer.state.collectAsStateWithLifecycle()
     KeepAsking(hub, relay)
     val (local, online) = remember(conns, relay, agents, setup) {
-        Vendors.all.filterNot { hub.isConnected(it.id) }.partition { it.style == ApiStyle.COMPUTER }
+        // A family stays as long as there is something in it to add.
+        Vendors.choices.filterNot { v -> v.members.ifEmpty { listOf(v) }.all { it.style == ApiStyle.SOON || hub.isConnected(it.id) } }.partition { it.style == ApiStyle.COMPUTER }
     }
     Page(onBack, title = "Add an agent") {
         if (online.isEmpty() && local.isEmpty()) {
