@@ -83,17 +83,30 @@ const asks = () => { allow.innerHTML = `<div class="need"><span>Mail needs your 
   const [yes, no] = allow.querySelectorAll('button'); const end = (t, c) => { allow.innerHTML = `<div class="need ${c} in" role="status">${t}</div>`; setTimeout(asks, 2600); };
   yes.onclick = () => end('Allowed', 'done'); no.onclick = () => end('Denied', 'no'); };
 asks();
-$('#inbox').innerHTML = '<h4>Inbox</h4>' + [
-  ['claude', '9:41', 'The hotel wants an answer today. Should I book it?', 'Needs your answer'],
-  ['chatgpt', '9:12', 'I found three. The 2019 is the best deal.'],
-  ['openclaw', '4:10', 'The backup finished. No errors.', '', 1],
-  ['claude', '8:30', 'The report is ready. I checked all 14 pages.', '', 1],
-].map(([id, t, m, q, old]) => `<div class="msg${old ? ' old' : ''}">${badge(id)}<div style="flex:1"><b>${A[id].name}<time>${t}</time></b><p>${m}</p>${q ? `<em>${q}</em>` : ''}</div></div>`).join('');
-let secs = 754, stars = 2;
+const msg = ([id, t, m, q]) => `<div class="msg">${badge(id)}<div><b>${A[id].name}<time>${t}</time></b><p>${m}</p>${q ? `<em>${q}</em>` : ''}</div></div>`;
+$('#inbox').innerHTML = `<h4><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Inbox</h4>
+  <h5>Today<span>Mark all read</span></h5><div class="new">${[
+    ['claude', '9:41 AM', 'The hotel wants an answer today. Should I book it?', 'Needs your answer'],
+    ['chatgpt', '9:12 AM', 'I found three. The 2019 is the best deal.']].map(msg).join('')}</div>
+  <h5>Yesterday</h5><div>${[
+    ['claude', '6:30 PM', 'The report is ready. I checked all 14 pages.'],
+    ['openclaw', '4:10 PM', 'The backup finished. No errors.']].map(msg).join('')}</div>`;
+
+const rec = $('#recorder'); let secs = 749, stars = 1, paused = false;
 const clock = () => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-$('#recorder').innerHTML = `<div class="time"><i></i><span id="clock">${clock()}</span><button>★ <span id="stars">${stars}</span> Highlight</button></div>`;
-$('#recorder button').onclick = () => $('#stars').textContent = ++stars;
-setInterval(() => { secs++; $('#clock').textContent = clock(); }, 1000);
+rec.innerHTML = `<div class="time"><span><i></i><b>Recording</b></span><strong>${clock()}</strong><button><u>★</u> Highlight · <b>${stars}</b></button><p><button>Pause</button><button class="end">Stop</button></p></div>`;
+const [mark, rest, end] = rec.querySelectorAll('button');
+const halt = on => { paused = on; rec.querySelector('span b').textContent = on ? 'Paused' : 'Recording'; rest.textContent = on ? 'Resume' : 'Pause'; rec.classList.toggle('off', on); };
+mark.onclick = () => mark.querySelector('b').textContent = ++stars;
+rest.onclick = () => halt(!paused);
+end.onclick = () => { secs = 0; stars = 0; mark.querySelector('b').textContent = 0; rec.querySelector('strong').textContent = clock(); halt(false); };
+setInterval(() => { if (!paused) rec.querySelector('strong').textContent = (secs++, clock()); }, 1000);
+
+// ---- short films, loaded only when asked for
+const box = $('#demo-box'), film = box.querySelector('video');
+document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => { film.src = `media/${b.dataset.demo}.mp4`; box.showModal(); film.play().catch(() => {}); });
+box.onclick = e => { if (e.target !== film) box.close(); };
+box.onclose = () => { film.pause(); film.removeAttribute('src'); film.load(); };
 
 $('#path').innerHTML = [
   ['Watch', 'Hold and talk', '<circle cx="12" cy="12" r="6"/><path d="M9 6.8 9.6 2h4.8l.6 4.8M9 17.2l.6 4.8h4.8l.6-4.8"/>'],

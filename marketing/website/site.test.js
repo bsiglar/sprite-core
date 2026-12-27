@@ -10,7 +10,8 @@ const repo = 'https://github.com/tylerwarburton/sprite-core/';
 
 test('every file the page asks for is here', () => {
   const files = [...html.matchAll(/(?:src|href|poster|content)="((?:img|media|fonts)\/[^"]+|site\.\w+)"/g), ...css.matchAll(/url\((fonts\/[^)]+)\)/g)].map(m => m[1]);
-  assert.ok(files.length > 10);
+  files.push(...[...html.matchAll(/data-demo="(\w+)"/g)].map(m => `media/${m[1]}.mp4`));
+  assert.ok(files.length > 14);
   for (const f of files) assert.ok(existsSync(at(f)), f);
 });
 
@@ -45,6 +46,7 @@ test('only cleared logos show by default', () => {
 });
 
 test('the page stays light', () => {
-  for (const f of ['dial-body', 'dial-ring', 'slim', 'ring']) assert.ok(statSync(at(`img/${f}.webp`)).size < 150_000, f);
-  assert.ok(statSync(at('media/launch.mp4')).size < 4_000_000, 'link a larger video instead');
+  for (const f of ['dial-body', 'dial-ring', 'slim', 'pebble']) assert.ok(statSync(at(`img/${f}.webp`)).size < 150_000, f);
+  for (const [f, max] of [['launch', 4], ['approve', 1.5], ['messages', 1.5], ['record', 1.5], ['setup', 1.5]]) assert.ok(statSync(at(`media/${f}.mp4`)).size < max * 1e6, `${f}: make it smaller`);
+  assert.match(html, /<video controls playsinline preload="none"/);
 });
