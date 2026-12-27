@@ -112,8 +112,7 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
     let buf = "";
     const timer = setTimeout(() => child.kill("SIGTERM"), o.timeoutMs ?? 3_600_000);
     o.signal?.addEventListener("abort", () => child.kill("SIGTERM"));
-    child.stdout.on("data", (d: Buffer) => {
-      const s = d.toString();
+    child.stdout.setEncoding("utf8").on("data", (s: string) => {
       stdout += s;
       if (o.onLine) {
         buf += s;
@@ -124,7 +123,7 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
         }
       }
     });
-    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
+    child.stderr.setEncoding("utf8").on("data", (s: string) => (stderr += s));
     child.on("error", (e) => {
       clearTimeout(timer);
       reject(e);

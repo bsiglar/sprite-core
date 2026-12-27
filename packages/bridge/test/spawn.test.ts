@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeCmdArg, resolveLaunch, which, type ResolveEnv } from "../src/adapters/spawn.js";
+import { escapeCmdArg, resolveLaunch, run, which, type ResolveEnv } from "../src/adapters/spawn.js";
 
 const NPM_SHIM = `@ECHO off
 GOTO start
@@ -35,6 +35,14 @@ function winEnv(files: Record<string, string>): ResolveEnv {
 }
 
 const prompt = 'You are Claude.\n\n---\n\nsay "hi" & calc.exe | del %USERPROFILE%';
+
+it("keeps a letter whole that arrives in two halves", async () => {
+  const code = `const b = Buffer.from("é👍\\n"); process.stdout.write(b.subarray(0, 4)); process.stderr.write(b.subarray(0, 1));
+    setTimeout(() => { process.stdout.write(b.subarray(4)); process.stderr.write(b.subarray(1)); }, 200);`;
+  const lines: string[] = [];
+  const r = await run(process.execPath, ["-e", code], { onLine: (l) => lines.push(l) });
+  expect([r.stdout, r.stderr, lines]).toEqual(["é👍\n", "é👍\n", ["é👍"]]);
+});
 
 describe("resolveLaunch", () => {
   it("leaves macOS/Linux alone (no shell there)", () => {
