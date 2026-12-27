@@ -304,6 +304,11 @@ export interface SetupVendorInfo {
   canSwitch?: true;
   /** absent when the vendor's own tool doesn't report it. `at`: when the vendor said so, ms since 1970 */
   usage?: { at: number; limits: UsageLimit[] };
+  /**
+   * LOCAL_VENDORS: where the agent itself runs. here: on this computer. elsewhere: this computer only passes messages on,
+   * over the network or a tunnel; `name` is that machine's name or address, if known. Absent when the bridge can't tell.
+   */
+  runs?: { on: "here" | "elsewhere"; name?: string };
 }
 
 /**

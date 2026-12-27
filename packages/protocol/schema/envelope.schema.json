@@ -1198,6 +1198,25 @@
               "canSwitch": {
                 "const": true
               },
+              "runs": {
+                "type": "object",
+                "required": [
+                  "on"
+                ],
+                "properties": {
+                  "on": {
+                    "enum": [
+                      "here",
+                      "elsewhere"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
+              },
               "usage": {
                 "type": "object",
                 "required": [
