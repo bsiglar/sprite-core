@@ -1,0 +1,22 @@
+name: CI
+# Builds and publishes what lands on the base branch. Pull requests are checked by checks.yml.
+on:
+  push:
+    # Only words changed: nothing to build, and no new version for everyone's phone.
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    # Another branch only when it asks for a test build (ci/build.sh).
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/claude/project-thread-wgjjcl' || contains(github.event.head_commit.message, '[test-apk]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash ci/build.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The private app key (docs/RELEASING.md). Empty until it is added: builds then use the public key.
+          OPENCOMS_KEYSTORE_BASE64: ${{ secrets.OPENCOMS_KEYSTORE_BASE64 }}
+          OPENCOMS_KEYSTORE_PASSWORD: ${{ secrets.OPENCOMS_KEYSTORE_PASSWORD }}
