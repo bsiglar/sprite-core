@@ -52,7 +52,7 @@ Without the phone
                                 \`tools allow commands\` lets it run commands and change files
   npx opencoms say "text"       Send a message to your phone and watch, from any script or agent.
                                 --agent <id> says who it's from. --urgent "why" can ring the phone
-                                like a call, if you allowed that agent to in Settings > Urgent calls
+                                like a call, if you allowed that agent to in Settings > Calls
   npx opencoms ask "question" [--options "Yes,No"]
   npx opencoms simulate <opencoms://pair?...>   Terminal stand-in for the phone app
   npx opencoms relay            Run a standalone relay (self-hosting)

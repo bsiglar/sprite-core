@@ -3,6 +3,8 @@ package dev.opencoms.phone
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.PersistableBundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +51,8 @@ internal data class Reach(
     val plan: String? = null,
     /** what to run where the agent lives; [ADDRESS] stands for the address */
     val command: String? = null,
+    /** the vendor's own link that opens its form filled in; [ADDRESS] stands for the address, encoded */
+    val link: String? = null,
     /** someone got a message from it on a real phone */
     val tested: Boolean = false,
 ) {
@@ -58,8 +62,10 @@ internal data class Reach(
         val all = listOf(
             Reach(
                 "claude", "Claude Duet and scheduled tasks", "claude",
-                listOf("In Claude, open Connectors.", "Choose Add, then Add custom connector.", "Paste the address. Choose No sign-in."),
+                listOf("Tap Connect. Claude opens in your browser, filled in.", "Choose No sign-in, then Add."),
                 "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
+                // https://claude.com/docs/connectors/building/directory-vs-custom
+                link = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=OpenComs&connectorUrl=$ADDRESS",
             ),
             Reach(
                 "grok-bot", "Grok Bot", "grok",
@@ -92,9 +98,10 @@ internal data class Reach(
 
 /** [address] asks the relay: false shows the address, true replaces it. */
 @Composable
-internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>, onBack: () -> Unit) {
+internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>, onBack: () -> Unit, open: (Context, String) -> Unit = ::openInBrowser) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val onOpen = { url: String -> open(context, url) }
     // Not saved anywhere: it is asked for each time.
     var shown by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -102,7 +109,7 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
     var replacing by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
 
-    fun ask(renew: Boolean) {
+    fun ask(renew: Boolean, inBrowser: Boolean = false) {
         if (busy) return
         busy = true
         problem = null
@@ -111,7 +118,8 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
         scope.launch {
             val got = address(renew)
             // After a failed replacement the old one may be gone already, so it isn't shown any more.
-            shown = got.getOrNull()
+            if (!inBrowser) shown = got.getOrNull()
+            else if (r.link != null) got.getOrNull()?.let { onOpen(r.link.replace(Reach.ADDRESS, Uri.encode(it))) }
             problem = got.exceptionOrNull()?.let { it.message ?: "That didn't work. Try again." }
             busy = false
         }
@@ -136,7 +144,11 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
         CardGroup {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val url = shown
-                if (url == null) {
+                if (r.link != null && url == null) {
+                    BigButton(if (busy) "One moment…" else "Connect", enabled = !busy) { ask(false, inBrowser = true) }
+                    Spacer(Modifier.height(4.dp))
+                    QuietButton("Show address") { ask(false) }
+                } else if (url == null) {
                     BigButton(if (busy) "One moment…" else if (r.command != null) "Show command" else "Show address", enabled = !busy) { ask(false) }
                 } else {
                     val text = r.command?.replace(Reach.ADDRESS, url) ?: url
@@ -166,7 +178,7 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
         Spacer(Modifier.height(12.dp))
         Text("Keep it private. Anyone who has it can message you.", color = Muted, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            QuietButton("Help from ${android.net.Uri.parse(r.source).host}", Brand) { openUrl(context, r.source) }
+            QuietButton("Help from ${Uri.parse(r.source).host}", Brand) { openUrl(context, r.source) }
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -192,3 +204,9 @@ private fun copyPrivately(context: Context, text: String) {
 
 /** ClipDescription.EXTRA_IS_SENSITIVE, which has a name only since Android 13. */
 private const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
+
+/** The vendor's app would take its own links, and only its website has the form. */
+private fun openInBrowser(context: Context, url: String) {
+    val browser = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).setData(Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(browser) }.onFailure { openUrl(context, url) }
+}

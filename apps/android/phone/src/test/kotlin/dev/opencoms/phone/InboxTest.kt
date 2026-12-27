@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -141,6 +142,45 @@ class InboxTest {
         assertEquals(setOf("2"), a.unread.value)
         assertEquals(setOf("pc:claude"), a.readOnWatch(listOf("2")))
         assertEquals("the other watch hears it too", listOf("1", "2"), a.lastRead)
+    }
+
+    /** Duet and the Claude on the computer are one chat. A reply goes to the one that wrote. */
+    @Test fun `one chat for an AI that writes from two places`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<OpenComsApp>()
+        val hub = app.hub
+        val server = okhttp3.mockwebserver.MockWebServer().apply { start() }
+        val prefs = app.getSharedPreferences("opencoms_relay", android.content.Context.MODE_PRIVATE)
+        try {
+            prefs.edit().putString("url", server.url("/").toString().trimEnd('/')).putString("pair", "p_1").putString("token", "d_p_1.x").commit()
+            suspend fun sent(): Envelope {
+                val r = kotlinx.coroutines.withContext(Dispatchers.IO) { server.takeRequest(10, java.util.concurrent.TimeUnit.SECONDS) }!!
+                return Envelope.decode(r.body.readByteArray())
+            }
+            fun agent(id: String, vendor: String) = dev.opencoms.protocol.AgentInfo(id, id, vendor, id, true, vendor = vendor)
+            hub.onRelayEnvelope(Envelope.make(Types.AGENTS_LIST_RESULT, dev.opencoms.protocol.AgentsListResultBody(listOf(agent("claude-code", "claude"), agent("openclaw", "openclaw"))), from = "bridge"))
+            fun wrote(from: String, text: String, via: String? = null): ChatItem {
+                hub.onRelayEnvelope(Envelope.make(Types.MSG_AGENT, dev.opencoms.protocol.Emotions.reply(text).copy(via = via), from = "mcp", agent = from))
+                return hub.items.value.last { it.text == text }
+            }
+            val duet = wrote("mcp:claude", "Two meetings clash.", "Duet")
+            assertEquals(Triple("pc:claude-code", "mcp:claude", "Duet"), Triple(duet.agent, duet.askedBy, duet.via))
+            assertEquals("the live relay doesn't pass the name yet", Hub.ELSEWHERE, wrote("mcp:claude", "And one more.").via)
+            assertNull("the OpenClaw that writes is the one on the computer", wrote("mcp:openclaw", "Disk is full.").via)
+            assertEquals("nobody else has this one", "pc:mcp:grok", wrote("mcp:grok", "Hi.").agent)
+
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("{}"))
+            hub.sendFromPhone("pc:claude-code", "Move the first", replyTo = duet.id)
+            val out = sent()
+            assertEquals(Types.MSG_USER to "mcp:claude", out.type to out.agent)
+            val mine = withTimeout(20_000) { hub.items.first { l -> l.any { it.text == "Move the first" } } }.last { it.fromUser }
+            assertEquals("Duet", mine.via)
+            val chat = hub.items.value.filter { it.agent == "pc:claude-code" }
+            assertEquals("the conversation goes on there", "And one more.", Hub.fromElsewhere(chat)?.text)
+            assertNull("until the computer's Claude writes", Hub.fromElsewhere(chat + ChatItem("x", "pc:claude-code", false, "Done.", "computer")))
+        } finally {
+            prefs.edit().clear().commit()
+            server.shutdown()
+        }
     }
 
     /** What ask_me waits for. Said in the chat, on the phone or the watch, or tapped. */

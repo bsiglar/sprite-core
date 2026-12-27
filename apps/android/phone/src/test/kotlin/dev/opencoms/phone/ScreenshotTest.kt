@@ -104,6 +104,7 @@ class ScreenshotTest {
         Watch(name, name, link, WatchVersion.Is(AboutBody(version, build)))
 
     private fun paired() {
+        hub.urgent.questionSeen()
         force(hub.relay, "_state", RelayState.ONLINE)
         force(hub, "_onboarded", true)
         watches(watch())
@@ -1140,8 +1141,39 @@ class ScreenshotTest {
 
     @Test fun urgentCalls() {
         paired()
-        show(); press("Settings"); tap("Urgent calls"); tap("Claude"); shot("50-urgent-settings")
+        show(); press("Settings"); tap("Calls and messages")
+        rule.onNodeWithText("Claude Duet and scheduled tasks").assertDoesNotExist()
+        tap("Claude"); shot("50-calls")
         assertTrue(hub.urgent.allowed.value == setOf("pc:claude"))
+    }
+
+    /** One Claude: what it wrote somewhere else says so, and is answered there unless the person says otherwise. */
+    @Test fun oneChatPerAgent() {
+        paired()
+        force(hub.urgent, "_asked", false)
+        fun wrote(id: String, text: String, via: String?) =
+            hub.inbox.add(ChatItem(id, "pc:claude", false, text, "computer", reply = Emotions.reply(text), kind = InboxKind.NOTE, askedBy = via?.let { "mcp:claude" }, via = via), unread = via != null)
+        wrote("a", "The report is ready.", null)
+        wrote("b", "Two of your meetings on Friday clash. Shall I move one?", "Duet")
+        show(); rule.onNodeWithText("May your agents ring you?").assertExists()
+        rule.onNodeWithText("To Duet").assertExists(); shot("36-from-duet")
+        press("Don't answer Duet"); rule.onNodeWithText("To Duet").assertDoesNotExist()
+        press("Inbox"); rule.onNodeWithText("Claude · Duet").assertExists(); shot("37-inbox-duet")
+        tap("Two of your meetings on Friday clash. Shall I move one?"); tap("Reply")
+        rule.onNodeWithText("To Duet").assertExists()
+        press("Dismiss"); rule.onNodeWithText("May your agents ring you?").assertDoesNotExist()
+        assertTrue(hub.urgent.asked.value)
+    }
+
+    /** Claude's own link opens its form filled in, without showing the address here. */
+    @Test fun connectClaude() {
+        val opened = mutableListOf<String>()
+        rule.setContent { OpenComsTheme { ReachScreen(Reach.byId("claude"), { Result.success("https://relay.example/mcp/p_1/secret") }, {}) { _, url -> opened += url } } }
+        settle(); shot("64-reach-claude")
+        tap("Connect")
+        assertTrue(opened == listOf("https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=OpenComs&connectorUrl=https%3A%2F%2Frelay.example%2Fmcp%2Fp_1%2Fsecret"))
+        rule.onNodeWithText("relay.example", substring = true).assertDoesNotExist()
+        tap("Show address"); rule.onNodeWithText("https://relay.example/mcp/p_1/secret").assertExists()
     }
 
     @Test fun urgentCall() {

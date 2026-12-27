@@ -52,9 +52,9 @@ import java.time.ZoneId
 internal fun mailByDay(items: List<InboxItem>, zone: ZoneId = ZoneId.systemDefault()): List<Pair<LocalDate, List<InboxItem>>> =
     items.filter { it.isMail }.sortedByDescending { it.ts }.groupBy { Instant.ofEpochMilli(it.ts).atZone(zone).toLocalDate() }.toList()
 
-/** What the agents left for the person. A tap opens the whole message; [onOpen] goes to that agent's chat. */
+/** What the agents left for the person. A tap opens the whole message; [onOpen] goes to that agent's chat, to answer it. */
 @Composable
-internal fun InboxScreen(hub: Hub, onBack: () -> Unit, onView: (Attachment) -> Unit, onOpen: (String) -> Unit) {
+internal fun InboxScreen(hub: Hub, onBack: () -> Unit, onView: (Attachment) -> Unit, onOpen: (contactId: String, replyTo: String) -> Unit) {
     val items by hub.inbox.items.collectAsStateWithLifecycle()
     val chats by hub.inbox.chats.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
@@ -70,7 +70,7 @@ internal fun InboxScreen(hub: Hub, onBack: () -> Unit, onView: (Attachment) -> U
         LaunchedEffect(item.id) { hub.onRead(item) }
         return MessagePage(
             hub, item, message, contact, onBack = { reading = null }, onView = onView,
-            onReply = contact?.let { { onOpen(it.id) } },
+            onReply = contact?.let { { onOpen(it.id, item.id) } },
             onDelete = {
                 reading = null
                 hub.inbox.delete(item.id)
@@ -97,7 +97,7 @@ internal fun InboxScreen(hub: Hub, onBack: () -> Unit, onView: (Attachment) -> U
                     if (n > 0) RowDivider()
                     val contact = contacts.firstOrNull { it.id == m.contactId }
                     val open = m.kind == InboxKind.QUESTION && chats.firstOrNull { it.id == m.id }?.isOpenQuestion() == true
-                    MailRow(m, nameOf(m, contact), contact?.kind, open) { reading = m.id }
+                    MailRow(m, Hub.named(nameOf(m, contact), m.via), contact?.kind, open) { reading = m.id }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -177,7 +177,7 @@ private fun MessagePage(
             AiBadge(brand, "idle", Modifier.size(56.dp))
             Spacer(Modifier.width(14.dp))
             Column {
-                Text(name, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(Hub.named(name, item.via), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 val at = Instant.ofEpochMilli(item.ts).atZone(ZoneId.systemDefault()).toLocalDate()
                 Text("${dayName(at)}, ${timeOf(item.ts)}", color = Muted, fontSize = 14.sp)
             }

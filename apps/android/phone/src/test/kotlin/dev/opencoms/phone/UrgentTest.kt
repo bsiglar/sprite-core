@@ -69,6 +69,17 @@ class UrgentTest {
         assertEquals("the watch said so itself", 1, toldWatch)
     }
 
+    @Test fun `a test call rings without counting, and its message waits in the chat`() {
+        val hub = app.hub
+        hub.tryCall(claw)
+        val until = System.currentTimeMillis() + 20_000
+        while (shade.getNotification(Urgent.TAG, 0) == null && System.currentTimeMillis() < until) Thread.sleep(50)
+        assertEquals("Scout", shade.getNotification(Urgent.TAG, 0).extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("This is a test call.", hub.items.value.single().text)
+        hub.urgent.allow(claw.id, true)
+        assertTrue(hub.urgent.mayRing(claw.id))
+    }
+
     @Test fun `an agent that wrote by itself can be opened`() {
         val hub = app.hub
         hub.inbox.add(ChatItem("1", "pc:mcp:openclaw", false, "Disk is full.", "computer"), unread = true)

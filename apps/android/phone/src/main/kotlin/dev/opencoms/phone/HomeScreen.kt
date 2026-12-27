@@ -89,7 +89,7 @@ private fun watchColor(all: List<Watch>?) = when (all?.firstOrNull()?.link) {
 }
 
 @Composable
-internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, onInbox: () -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onWatch: () -> Unit, onVoice: () -> Unit, onView: (Attachment) -> Unit, onAgent: (String) -> Unit = {}, openAsk: String? = null, onAskOpened: () -> Unit = {}, onRecorder: () -> Unit = {}) {
+internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, onInbox: () -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onWatch: () -> Unit, onVoice: () -> Unit, onView: (Attachment) -> Unit, onAgent: (String) -> Unit = {}, openAsk: String? = null, onAskOpened: () -> Unit = {}, onRecorder: () -> Unit = {}, onCalls: () -> Unit = {}, replyTo: String? = null, onReplying: () -> Unit = {}) {
     val items by hub.items.collectAsStateWithLifecycle()
     val messages by hub.inbox.items.collectAsStateWithLifecycle()
     val busy by hub.busy.collectAsStateWithLifecycle()
@@ -114,6 +114,16 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
         }
     }
     val contact = contacts.firstOrNull { it.id == selected } ?: contacts.first()
+    /** the message chosen in the inbox to answer */
+    var answering by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(replyTo) {
+        if (replyTo != null) {
+            answering = replyTo
+            onReplying()
+        }
+    }
+    /** the message from elsewhere that the person doesn't want to answer now */
+    var notTo by rememberSaveable { mutableStateOf<String?>(null) }
     LifecycleResumeEffect(contact.id) {
         hub.onShown(contact.id)
         onPauseOrDispose { hub.onHidden(contact.id) }
@@ -172,12 +182,17 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
 
         ApprovalBanner(elsewhere.filter { it.isOpen }) { reading = it.id }
         AgentNewsBanner(hub, onAgent, onAdd)
+        CallsQuestion(hub, onCalls)
 
+        val thread = items.filter { it.agent == contact.id }
+        val last = Hub.fromElsewhere(thread)
+        // The same AI, but not the one on the computer: a reply goes to where the message came from.
+        val to = (thread.firstOrNull { it.id == answering && it.via != null } ?: last?.takeIf { it.id != notTo })?.takeUnless { Hub.isConnector(contact.id.removePrefix(Hub.PC)) }
         val say = { text: String, files: List<Attachment> ->
-            hub.sendFromPhone(contact.id, text, files)
+            hub.sendFromPhone(contact.id, text, files, replyTo = to?.id)
+            answering = null
             if (Build.VERSION.SDK_INT >= 33 && !hub.notifier.allowed) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val thread = items.filter { it.agent == contact.id }
         // the reply shows itself growing, so dots only until its first words arrive
         val doing by hub.doing.collectAsStateWithLifecycle()
         val waiting = contact.id in busy && (thread.lastOrNull()?.fromUser != false || contact.id in doing)
@@ -219,7 +234,7 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
                 contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
             ) {
                 items(thread, key = { it.id }) { item ->
-                    CompositionLocalProvider(LocalReply provides { hub.sendFromPhone(contact.id, it) }) {
+                    CompositionLocalProvider(LocalReply provides { hub.sendFromPhone(contact.id, it, replyTo = item.id.takeIf { item.via != null }) }) {
                         Bubble(item, accent, hub.files, onView, onReport = { reporting = item }.takeIf { contact.id != Hub.DEMO }) { item.reply?.let { hub.tts.speak(it, character, agent = item.agent) } }
                     }
                     if (item.ask != null) Choices(hub, item, Modifier.padding(top = 8.dp))
@@ -232,9 +247,17 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
         val context = LocalContext.current
         val talk = {
             hub.tts.stop()
-            context.startActivity(Intent(context, TalkActivity::class.java).putExtra(TalkActivity.EXTRA_CONTACT, contact.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(context, TalkActivity::class.java).putExtra(TalkActivity.EXTRA_CONTACT, contact.id).putExtra(TalkActivity.EXTRA_REPLY_TO, to?.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        Composer(contact, accent, hub.files, onTalk = talk.takeIf { contact.id != Hub.DEMO }, onSend = say)
+        // Only words get there.
+        Composer(
+            if (to != null) contact.copy(takes = emptyList()) else contact, accent, hub.files, to = to?.via,
+            onNotTo = if (to?.isOpenQuestion() == true) null else ({
+                notTo = last?.id
+                answering = null
+            }),
+            onTalk = talk.takeIf { contact.id != Hub.DEMO }, onSend = say,
+        )
     }
     reporting?.let { ReportPage(it, contact.kind, contact.name, onBack = { reporting = null }) }
 }
@@ -269,7 +292,7 @@ private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix
 }
 
 @Composable
-private fun Composer(contact: Hub.Contact, accent: Color, files: ChatFiles, onTalk: (() -> Unit)?, onSend: (String, List<Attachment>) -> Unit) {
+private fun Composer(contact: Hub.Contact, accent: Color, files: ChatFiles, to: String?, onNotTo: (() -> Unit)?, onTalk: (() -> Unit)?, onSend: (String, List<Attachment>) -> Unit) {
     val name = contact.name
     var draft by rememberSaveable { mutableStateOf("") }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -284,6 +307,17 @@ private fun Composer(contact: Hub.Contact, accent: Color, files: ChatFiles, onTa
         }
     }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp).clip(RoundedCornerShape(28.dp)).background(Card)) {
+        if (to != null) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 20.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("To $to", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (onNotTo != null) {
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Don't answer it", onClick = onNotTo).semantics { contentDescription = "Don't answer $to" },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Glyph.CLOSE, Muted, 14.dp) }
+                }
+            }
+        }
         if (picked.isNotEmpty()) {
             LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 10.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(picked, key = { it.key }) { d -> DraftTile(files, d) { files.remove(contact.id, d.key) } }
@@ -402,6 +436,8 @@ private fun Bubble(item: ChatItem, accent: Color, files: ChatFiles, onView: (Att
                 Text("From watch", color = Muted, fontSize = 12.sp)
             }
         }
+        // Nobody is told when it's read there, and that can take hours.
+        item.via?.let { Text(if (mine) "To $it, for when it looks" else "From $it", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
 }
 
@@ -451,7 +487,7 @@ internal fun TypingDots(accent: Color, name: String, doing: Hub.Doing? = null) {
 // ---------------------------------------------------------------- settings
 
 @Composable
-internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> Unit, onAdd: () -> Unit, onDetails: () -> Unit, onWatch: () -> Unit, onVoice: () -> Unit, onUpdates: () -> Unit, onUrgent: () -> Unit, onPrivacy: () -> Unit, onRecorder: () -> Unit, onRestart: () -> Unit) {
+internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> Unit, onAdd: () -> Unit, onDetails: () -> Unit, onWatch: () -> Unit, onVoice: () -> Unit, onUpdates: () -> Unit, onCalls: () -> Unit, onPrivacy: () -> Unit, onRecorder: () -> Unit, onRestart: () -> Unit) {
     val conns by hub.connections.collectAsStateWithLifecycle()
     val relayState by hub.relay.state.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
@@ -515,7 +551,7 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
             }
             Spacer(Modifier.height(16.dp))
             CardGroup {
-                ListRow("Urgent calls", "Who may ring you", onUrgent, leading = { Tile(Glyph.PHONE) }) { RowStatus(false) }
+                ListRow("Calls and messages", "Who may ring you", onCalls, leading = { Tile(Glyph.PHONE) }) { RowStatus(false) }
                 RowDivider()
                 ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Tile(Glyph.BARS) }) { RowStatus(false) }
                 RowDivider()
