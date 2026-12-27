@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.compose.material.MaterialTheme
@@ -34,6 +37,8 @@ import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.FilePartBody
 import dev.opencoms.protocol.MsgAgentBody
 import dev.opencoms.protocol.OpenRequest
+import dev.opencoms.protocol.Recording
+import dev.opencoms.protocol.RecordingNow
 import dev.opencoms.protocol.Segment
 import dev.opencoms.protocol.Senders
 import dev.opencoms.protocol.Types
@@ -72,6 +77,9 @@ class WatchScreenshotTest {
         force("_contacts", listOf(Contact("pc:claude", "Claude", "claude"), Contact("pc:chatgpt", "ChatGPT", "chatgpt")))
         force("_link", PhoneLink.CONNECTED, hub.finder)
         hintSeen(true)
+        hub.open = true
+        hub.foreground = true
+        hub.say = { _, _, _, _ -> }
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0)
     }
 
@@ -118,6 +126,152 @@ class WatchScreenshotTest {
         assertFalse(hub.outOfReach("demo")) // answers on the watch itself
     }
 
+    /** An answer from an agent you turned away from waits, and never pulls you back. */
+    @Test fun replyFromAnotherAgent() {
+        show()
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:chatgpt")); settle()
+        sees("ChatGPT replied"); sees("Hold to talk to Claude"); shot("23-reply-waiting")
+        rule.onNodeWithText("ChatGPT replied").performClick(); settle()
+        rule.onNodeWithText("ChatGPT replied").assertDoesNotExist()
+        assertEquals("pc:chatgpt", hub.shown)
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun replyFromAnotherAgentOnSmallWatch() {
+        show(); claude(AgentState(last = r)); sees(r.text)
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:chatgpt")); settle()
+        rule.onNodeWithContentDescription("1 message").assertIsDisplayed(); shot("small-23-reply-waiting")
+        rule.onNodeWithContentDescription("1 message").performClick(); settle()
+        assertEquals("pc:chatgpt", hub.shown)
+    }
+
+    private fun says(agent: String, text: String = r.text) {
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply(text), from = Senders.PHONE, agent = agent)); settle()
+    }
+    private fun logo(name: String) = rule.onNodeWithContentDescription("Message from $name")
+    private fun manyAgents() = force("_contacts", listOf("Claude", "ChatGPT", "Grok", "Gemini", "OpenClaw", "Copilot", "Hermes").map { Contact("pc:${it.lowercase()}", it, it.lowercase()) })
+
+    /** The first page is there only while something waits. Opening one leaves the others. */
+    @Test fun messagesComeFirst() {
+        hub.shown = null
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:claude"))
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply("Your table is booked."), from = Senders.PHONE, agent = "pc:chatgpt"))
+        show()
+        logo("Claude").assertIsDisplayed(); logo("ChatGPT").assertIsDisplayed(); shot("25-messages-2")
+        rule.onNodeWithContentDescription("2 messages").assertDoesNotExist()
+        logo("ChatGPT").performClick(); settle()
+        assertEquals("pc:chatgpt", hub.shown); sees("Your table is booked."); shot("25-messages-opened")
+        assertEquals(listOf("pc:claude"), hub.messages.value.map { it.agent })
+        rule.onNodeWithContentDescription("1 message").performClick(); settle()
+        assertEquals("pc:claude", hub.shown); sees(r.text)
+        // nothing left: Claude is the first page again
+        settle()
+        rule.onRoot().performTouchInput { swipeRight(durationMillis = 100) }; settle()
+        assertEquals("pc:claude", hub.shown)
+        assertTrue(hub.messages.value.isEmpty())
+    }
+
+    /** The page you're on stays put when the messages page appears in front of it. */
+    @Test fun messagePageNeverMovesYou() {
+        manyAgents()
+        show(); next(); assertEquals("pc:chatgpt", hub.shown)
+        says("pc:grok"); assertEquals("pc:chatgpt", hub.shown); sees("Grok replied")
+        says("pc:claude"); sees("Claude replied")
+        rule.mainClock.advanceTimeBy(8_000); settle()
+        rule.onNodeWithText("Claude replied").assertDoesNotExist(); shot("26-count")
+        rule.onNodeWithContentDescription("2 messages").performClick(); rule.mainClock.advanceTimeBy(1_000); settle()
+        logo("Grok").assertIsDisplayed(); logo("Claude").assertIsDisplayed()
+        assertEquals(null, hub.shown)
+    }
+
+    private fun everyone(n: Int, name: String) {
+        manyAgents(); hub.shown = null
+        hub.contacts.value.take(n).forEach { hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = it.id)) }
+        show(); logo("Claude").assertIsDisplayed(); shot(name)
+    }
+    @Test fun messagesFromOne() = everyone(1, "25-messages-1")
+    @Test fun messagesFromThree() = everyone(3, "25-messages-3")
+    @Test fun messagesFromSeven() = everyone(7, "25-messages-7")
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun messagesFromFourOnSmallWatch() = everyone(4, "small-25-messages-4")
+
+    /** The wrist is turned away: the app is still there, and nearly black. */
+    @Test fun resting() {
+        var resting by mutableStateOf(false)
+        rule.setContent { MaterialTheme { WatchScreen(hub, null, false, null, 0f, onPageAgent = {}, onPressStart = { events += "start" }, onPressEnd = {}, resting = resting) } }
+        settle(); next()
+        resting = true; settle(); shot("24-resting")
+        hub.onEnvelope(Envelope.make(Types.MSG_AGENT, r, from = Senders.PHONE, agent = "pc:claude")); settle(); shot("24-resting-reply")
+        rule.onNodeWithText("Claude replied", useUnmergedTree = true).assertExists()
+        // back on the same agent as before
+        resting = false; settle(); sees("Hold to talk to ChatGPT")
+    }
+
+    /** Off, there is no recorder. On, it's the last page before settings. */
+    @Test fun recorderPage() {
+        show(); next(); next()
+        sees("Settings")
+        force("_on", true, hub.recorder); settle()
+        // It comes in before this page, and the page on screen stays.
+        sees("Settings")
+        rule.onRoot().performTouchInput { swipeRight(durationMillis = 100) }; settle()
+        sees("Record"); shot("recorder")
+        next(); sees("Settings")
+    }
+
+    @Test fun recorderAsksForThePlace() {
+        val said = mutableListOf<Boolean>()
+        rule.setContent { MaterialTheme { PlacesNotice { said += it } } }
+        settle(); shot("recorder-location")
+        rule.onNodeWithText("Not now").performClick(); rule.onNodeWithText("Continue").performClick(); settle()
+        assertEquals(listOf(false, true), said)
+    }
+
+    private fun recordingScreens(prefix: String) {
+        var marks = 0
+        var stops = 0
+        val pauses = mutableListOf<Boolean>()
+        var now by mutableStateOf(RecordingNow(Recording("a", 0), 754_000, 0))
+        var ambient by mutableStateOf(false)
+        var problem by mutableStateOf<String?>(null)
+        val dims = mutableListOf<Boolean>()
+        rule.setContent {
+            MaterialTheme { RecordingScreen(now, { 754_000 }, problem, ambient, 0, onMark = { marks++ }, onPause = { pauses += it; now = now.copy(paused = it) }, onStop = { stops++ }, onDim = { dims += it }) }
+        }
+        fun touch(y: Float) { rule.onRoot().performTouchInput { click(Offset(centerX, height * y)) }; settle() }
+        fun tap(text: String) { rule.onNodeWithText(text).performClick(); settle() }
+        settle(); sees("12:34"); shot("${prefix}recording")
+        touch(0.25f); assertEquals("only the button marks", 0, marks)
+        tap("Highlight"); assertEquals(1, marks)
+        now = now.copy(recording = Recording("a", 0, marks = listOf(1_000, 2_000))); settle(); sees("Highlight · 2")
+        tap("Pause"); sees("Paused"); shot("${prefix}recording-paused")
+        tap("Resume"); assertEquals(listOf(true, false), pauses)
+        tap("Stop"); sees("Stop recording?"); shot("${prefix}recording-stop"); assertEquals(0, stops)
+        tap("Cancel"); sees("Highlight · 2")
+        problem = "Can't hear. Is the microphone off?"; settle(); shot("${prefix}recording-deaf"); problem = null
+
+        rule.mainClock.advanceTimeBy(9_000); settle()
+        assertEquals(true, dims.last()); sees("Tap for buttons"); shot("${prefix}recording-dim")
+        touch(0.6f) // right where the button was
+        assertEquals("the first touch only wakes", 1, marks); assertEquals(false, dims.last())
+        tap("Highlight · 2"); assertEquals(2, marks)
+
+        ambient = true; settle(); sees("12 min"); shot("${prefix}recording-always-on")
+        touch(0.6f); assertEquals(2, marks)
+        ambient = false; rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
+        rule.onRoot().performTouchInput { click(Offset(centerX, height * 0.6f)) }
+        assertEquals("the touch that woke it may come late", 2, marks)
+        rule.mainClock.advanceTimeBy(1_000); settle()
+        tap("Stop"); tap("Stop"); assertEquals(1, stops)
+    }
+
+    @Test fun recording() = recordingScreens("")
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun recordingOnSmallWatch() = recordingScreens("small-")
+
     /** Logo, then your words, then the answer, then the logo again. */
     private fun conversation(prefix: String) {
         show(); sees("Hold to talk to Claude"); shot("${prefix}1-logo")
@@ -154,14 +308,14 @@ class WatchScreenshotTest {
 
     /** Who it goes to and the whole text come before the buttons. */
     @Test fun approve() {
-        val a = Approval("1", "h", "openclaw:ronnie", "Ronnie", "Send an email", "Email about Saturday's drive", listOf("sam@example.com"), 1,
+        val a = Approval("1", "h", "openclaw:mail", "Mail", "Send an email", "Email about Saturday's drive", listOf("sam@example.com"), 1,
             "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map.", System.currentTimeMillis() + 290_000, true, "open")
         show()
         force("_approvals", ApprovalsStateBody("a_1", "on", items = listOf(a))); settle()
-        sees("Ronnie needs your OK"); sees("Send an email"); shot("approval1-top")
+        sees("Mail needs your OK"); sees("Send an email"); shot("approval1-top")
         rule.onNodeWithContentDescription("Open on phone").performClick(); settle()
         assertEquals("1", hub.opener.state.value?.request?.ask)
-        hub.opener.close(); settle(); sees("Ronnie needs your OK")
+        hub.opener.close(); settle(); sees("Mail needs your OK")
         repeat(3) { rule.onRoot().performTouchInput { swipeUp() }; settle() }
         sees("Deny"); sees("Allow"); shot("approval2-end")
         rule.onNodeWithText("Later").performClick(); settle()
@@ -535,7 +689,7 @@ class WatchScreenshotTest {
     /** Light and dark logos, one without a logo, and a long name. */
     @Test fun faces() {
         val all = listOf("claude" to "Claude", "chatgpt" to "ChatGPT", "codex" to "Codex", "gemini" to "Gemini", "grok" to "Grok", "hermes" to "Hermes",
-            "openclaw" to "Ronnie", "openrouter" to "OpenRouter", "copilot" to "Copilot", "computer" to "My computer")
+            "openclaw" to "OpenClaw", "openrouter" to "OpenRouter", "copilot" to "Copilot", "computer" to "My computer")
         force("_contacts", all.map { (kind, name) -> Contact("pc:$kind", name, kind) })
         show()
         for ((kind, name) in all) { sees("Hold to talk to $name"); shot("face-$kind"); next() }

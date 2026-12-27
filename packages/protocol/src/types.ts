@@ -215,11 +215,14 @@ export interface PairAcceptBody {
   proof: string;
 }
 
-/** AI accounts the phone can link on the computer. */
-export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot"] as const;
+/** Agents that run on the computer by themselves: found there, never installed or signed in by OpenComs. */
+export const LOCAL_VENDORS = ["openclaw", "hermes", "ollama", "lmstudio"] as const;
+
+/** What the phone can link on the computer: the person's AI accounts, then agents that run there. */
+export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", ...LOCAL_VENDORS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
-export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update"] as const;
+export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup"] as const;
 export type SetupAction = (typeof SETUP_ACTIONS)[number];
 
 /** Everything the phone may ask of the computer. There is deliberately no field for a command, path or argument. */
@@ -233,9 +236,11 @@ export interface SetupDoBody {
   install?: boolean;
   /** link: sign in again, with another account. Only where the vendor says `canSwitch`. */
   switch?: true;
+  /** startup, required there and only there: start OpenComs when the person signs in to the computer, or stop doing that */
+  on?: boolean;
 }
 
-/** linked: in use. off: installed or possible, not linked. unknown: installed, but only a test message can tell. */
+/** linked: in use. off: installed or possible, not linked. not_installed: for LOCAL_VENDORS, not running there. unknown: installed, but only a test message can tell. */
 export const SETUP_VENDOR_STATES = ["linked", "off", "not_installed", "unknown"] as const;
 export type SetupVendorState = (typeof SETUP_VENDOR_STATES)[number];
 
@@ -324,6 +329,11 @@ export interface SetupStateBody {
   job?: SetupJob;
   /** absent when this bridge can't update itself, so the phone offers no update */
   update?: SetupUpdate;
+  /**
+   * does OpenComs start when the person signs in to the computer? Absent when this one can't, so the phone offers no switch.
+   * `note`: why the last change didn't work, in plain words
+   */
+  startup?: { on: boolean; note?: string };
 }
 
 /**
@@ -333,19 +343,19 @@ export interface SetupStateBody {
 export const AGENT_MODES = ["ask", "auto", "full"] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
 
-/** Turn deciding from the phone on or off, answer one request, choose an agent's mode, or look up and switch its connected tools. */
+/** Turn deciding from the phone on or off, answer one request, choose an agent's mode, look up and switch its connected tools, or say whether it may act. */
 export interface ApprovalsDoBody {
   /** `session` from the latest approvals.state; the bridge refuses any other */
   session: string;
-  action: "on" | "off" | "allow" | "deny" | "mode" | "tools" | "tool";
+  action: "on" | "off" | "allow" | "deny" | "mode" | "tools" | "tool" | "acts";
   /** allow and deny: which request, and its `seen` exactly as shown */
   id?: string;
   seen?: string;
-  /** mode, tools and tool: which agent */
+  /** mode, tools, tool and acts: which agent */
   agent?: string;
   /** mode: what it may do from now on */
   mode?: AgentMode;
-  /** tool: a `name` from that agent's `tools`, and whether the agent may use it */
+  /** tool: a `name` from that agent's `tools`, and whether the agent may use it. acts: only `to` */
   tool?: string;
   to?: "on" | "off";
 }
@@ -359,6 +369,8 @@ export interface AgentTools {
   tools: { name: string; on: boolean }[];
   /** none can be used now, whatever is on. version: this version of the agent wasn't checked yet. many: too many are on */
   blocked?: "version" | "many";
+  /** whether it may run commands and change files on the computer, without asking. Absent: the computer has no switch for that */
+  acts?: boolean;
 }
 
 /** Something an agent wants to do that needs the person's OK. */
@@ -408,13 +420,15 @@ export interface AgentModel {
   about?: string;
   /** how long it can be told to think, least first. Absent: it can't be told */
   efforts?: string[];
+  /** how long it thinks while nothing is chosen, if its tool says so. `none`: it doesn't */
+  thinks?: string;
   /** used while no model is chosen: what the person's own settings on the computer say */
   isDefault?: true;
   /** a good balance of speed and quality for short questions */
   recommended?: true;
 }
 
-/** An agent whose model or thinking can be chosen. Agents that can't be told are left out. */
+/** An agent's models. With one model and no `efforts` there is nothing to choose, only to show. Agents that don't say are left out. */
 export interface AgentModels {
   agent: string;
   /** what is chosen. Absent: the computer's own settings count */

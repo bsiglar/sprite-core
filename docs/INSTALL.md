@@ -36,10 +36,21 @@ Manual steps:
 
 ## 3. Use it
 - Watch: **press and hold anywhere, talk, let go**.
+- Watch: OpenComs stays open when your wrist turns away, until you leave it (home button or swipe it away). An answer is read out
+  only while you're still on that agent. Otherwise it waits as a message. While messages wait, the
+  first page shows the logo of everyone who left one: tap a logo to open and hear it.
 - Watch: the side buttons can do things in OpenComs. Choose them in the phone app: tap the watch, then **Buttons**. Samsung keeps the
   round middle button (Watch 8 Classic, Ultra) locked until you run this once per watch, with the watch connected as in step 2:
   `adb shell pm grant dev.opencoms android.permission.WRITE_SECURE_SETTINGS`. OpenComs only uses it to borrow that button while it's on screen.
 - Watch: drag up or down along the left edge for volume, along the right edge for the next AI (or turn the dial, or swipe).
+- Recorder (experimental): switch it on in the phone app under **Settings > Recorder**. Phone and watch each record by themselves, also
+  with the screen off or another app open. On the watch it's the last page before settings: it has buttons for
+  highlight, pause and stop. The screen dims after a moment, and the first touch brings them back. ElevenLabs (your key, billed to your account) turns recordings into text. Android keeps a phone from hearing its own calls:
+  put the call on speaker and record it with the watch.
+  Tap a speaker to say who it is, and choose **Two people?** there when one voice was really two. **Rename** gives the recording a name. In the text,
+  tap a name to move only that line, or hold a line to fix its words or highlight it. **Location** notes where you record, if you switch it on: the exact place or only the general area. **Share** gives the text, the sound, or a data
+  file with who said what, when and where, for a CRM or an AI. Recordings stay on this phone: uninstalling the app deletes them,
+  so use **Save all to a file** first, and **Load** to bring them back.
 - Tap a character's face for quick prompts (handy in noisy rooms).
 - Phone: **Agents & keys** lets you add an OpenRouter key (real answers today) or pair your computer.
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencoms.protocol.AgentModeInfo
 import dev.opencoms.protocol.AgentModes
+import dev.opencoms.protocol.AgentTools
 import dev.opencoms.protocol.Approval
 import dev.opencoms.protocol.ApprovalActions
 import kotlinx.coroutines.delay
@@ -121,7 +123,7 @@ internal fun ApprovalPage(a: Approval, sending: String?, onBack: () -> Unit, onA
     }
     if (laidOut && scroll.value >= scroll.maxValue - 8) LaunchedEffect(a.seen) { read = true }
     Column(Modifier.fillMaxSize()) {
-        TopBar("${a.agentName} needs your OK", left = { IconButton(Glyph.BACK, "Back", onBack) })
+        TopBar("${a.agentName} needs your OK", left = { BackButton(onBack) })
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 16.dp)) {
             Text(a.title, color = Ink, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
             recipients(a)?.let { To(it) }
@@ -174,7 +176,33 @@ private fun PlainButton(text: String, ink: Color, fill: Color, modifier: Modifie
     ) { Text(text, color = if (enabled) ink else Muted, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
 }
 
-/** On an agent's page: how much it may do on the computer by itself. Hidden when the computer doesn't offer it. */
+/** The same place and title on every agent's page, whatever that agent can do. */
+@Composable
+private fun BeforeCard(name: String, content: @Composable ColumnScope.() -> Unit) {
+    Spacer(Modifier.height(24.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
+        Text("Before $name acts", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        content()
+    }
+}
+
+/** For an agent without a choice: why there is none. */
+@Composable
+internal fun NoModeCard(name: String, line: String, warn: Boolean = false) = BeforeCard(name) {
+    Text(line, color = if (warn) Warn else Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
+}
+
+/** An agent that only answers never does anything that needs an OK. */
+internal const val ONLY_CHATS = "It only chats, so there's nothing to approve"
+
+/** Why this agent on the computer has no modes: it can't stop to ask, it only chats, or OpenComs there is too old. */
+internal fun noModeLine(agent: String, cantAsk: Boolean) = when {
+    cantAsk -> "It can't ask you first"
+    agent == "chatgpt" -> ONLY_CHATS
+    else -> "Update OpenComs on your computer to choose"
+}
+
+/** On an agent's page: how much it may do on the computer by itself. */
 @Composable
 internal fun ModeCard(hub: Hub, agent: String, name: String) {
     val state by hub.approvals.state.collectAsStateWithLifecycle()
@@ -183,9 +211,7 @@ internal fun ModeCard(hub: Hub, agent: String, name: String) {
     val info = state?.modes?.firstOrNull { it.agent == agent } ?: return
     val mode = choosing[agent] ?: info.mode
     var confirm by rememberSaveable(agent) { mutableStateOf(false) }
-    Spacer(Modifier.height(24.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
-        Text("Before $name acts", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    BeforeCard(name) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().clip(CircleShape).background(Hairline).padding(4.dp).selectableGroup()) {
             for ((id, label) in MODES) {
@@ -221,6 +247,46 @@ internal fun ModeCard(hub: Hub, agent: String, name: String) {
     }
 }
 
+/** For an agent that can't ask first: may it run commands and change files at all? */
+@Composable
+internal fun ActsCard(hub: Hub, info: AgentTools, name: String) {
+    val acting by hub.approvals.acting.collectAsStateWithLifecycle()
+    val on = acting[info.agent] ?: (info.acts == true)
+    var confirm by rememberSaveable(info.agent) { mutableStateOf(false) }
+    BeforeCard(name) {
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(ACTS, color = Ink, fontSize = 15.sp)
+                Text(if (on) "It does this without asking you" else "Off: no commands, no file changes", color = if (on) Warn else Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                on, {
+                    confirm = it
+                    if (!it) hub.approvals.letAct(info.agent, false)
+                },
+                modifier = Modifier.semantics { contentDescription = ACTS },
+                colors = SwitchDefaults.colors(checkedThumbColor = Bg, checkedTrackColor = Brand, uncheckedThumbColor = Muted, uncheckedTrackColor = Card, uncheckedBorderColor = Muted),
+            )
+        }
+        if (confirm && !on) {
+            Spacer(Modifier.height(12.dp))
+            Text("$name can't ask you first. A bad email or web page could make it delete or send your files.", color = Warn, fontSize = 14.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PlainButton("Cancel", Ink, Hairline, Modifier.weight(1f)) { confirm = false }
+                PlainButton("Turn on", Bg, Warn, Modifier.weight(1f)) {
+                    confirm = false
+                    hub.approvals.letAct(info.agent, true)
+                }
+            }
+        }
+    }
+}
+
+private const val ACTS = "Change things on my computer"
+
 /** Who decides. Codex's own check has the last word; Claude's leaves what it stops to the person. */
 internal fun modeLine(agent: String, name: String, mode: String) = when (mode) {
     AgentModes.AUTO -> if (agent == "codex") "Its safety check decides risky steps" else "You decide only what its safety check stops"
@@ -232,7 +298,7 @@ internal fun modeLine(agent: String, name: String, mode: String) = when (mode) {
 @Composable
 internal fun ModeStep(hub: Hub, v: Vendor, info: AgentModeInfo, name: String, onBack: () -> Unit, onDone: () -> Unit) {
     BackHandler(onBack = onBack)
-    val offers = listOf(AgentModes.AUTO to "Auto", AgentModes.ASK to "Ask every time", AgentModes.FULL to "Full auto").filter { it.first in info.offers }
+    val offers = listOf(AgentModes.AUTO, AgentModes.ASK, AgentModes.FULL).map { it to MODES.toMap().getValue(it) }.filter { it.first in info.offers }
     var pick by rememberSaveable(info.agent) { mutableStateOf(if (info.mode == AgentModes.ASK) offers.first().first else info.mode) }
     Page(onBack, bottom = {
         BigButton("Use ${offers.first { it.first == pick }.second}") {
@@ -267,7 +333,10 @@ internal fun ModeStep(hub: Hub, v: Vendor, info: AgentModeInfo, name: String, on
 
 private val MODES = listOf(AgentModes.ASK to "Ask", AgentModes.AUTO to "Auto", AgentModes.FULL to "Full auto")
 
-/** On OpenClaw's page. Nothing to show when the computer has no OpenClaw, or is too old for this. */
+/**
+ * On OpenClaw's page. When it asks is set in OpenClaw; this only brings its
+ * requests here. Nothing to show when the computer has no OpenClaw, or is too old for this.
+ */
 @Composable
 internal fun ApprovalSwitch(hub: Hub) {
     val state by hub.approvals.state.collectAsStateWithLifecycle()
@@ -275,24 +344,24 @@ internal fun ApprovalSwitch(hub: Hub) {
     val s = state ?: return
     if (s.access == "unavailable") return
     val on = s.access != "off"
-    Spacer(Modifier.height(24.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).padding(16.dp)) {
+    BeforeCard("OpenClaw") {
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Approve from this phone", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text("Ask me on this phone", color = Ink, fontSize = 15.sp)
                 // What it covers stays in view: it's more than one agent's messages.
                 Text(
                     when (s.access) {
                         "waiting" -> "Run this where OpenClaw runs"
                         "connecting" -> "Connecting…"
-                        else -> "Every OpenClaw approval"
+                        else -> "Every request from every OpenClaw agent"
                     },
                     color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
                 )
             }
             Spacer(Modifier.width(12.dp))
             Switch(
-                on, { hub.approvals.turn(it) }, modifier = Modifier.semantics { contentDescription = "Approve from this phone" },
+                on, { hub.approvals.turn(it) }, modifier = Modifier.semantics { contentDescription = "Ask me on this phone" },
                 colors = SwitchDefaults.colors(checkedThumbColor = Bg, checkedTrackColor = Brand, uncheckedThumbColor = Muted, uncheckedTrackColor = Card, uncheckedBorderColor = Muted),
             )
         }
@@ -300,5 +369,7 @@ internal fun ApprovalSwitch(hub: Hub) {
             Spacer(Modifier.height(12.dp))
             CommandBox("openclaw devices approve ${s.request.orEmpty()}".trim())
         }
+        Spacer(Modifier.height(12.dp))
+        Text("OpenClaw's own settings decide when it asks", color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
     }
 }

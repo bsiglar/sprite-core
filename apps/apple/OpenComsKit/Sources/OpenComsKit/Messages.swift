@@ -232,7 +232,7 @@ public struct PairAcceptBody: Codable, Equatable, Sendable {
 
 /// Everything the phone may ask of the computer: no command, path or argument, on purpose.
 public struct SetupDoBody: Codable, Equatable, Sendable {
-    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update }
+    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup }
 
     public var session: String
     public var action: Action
@@ -240,13 +240,16 @@ public struct SetupDoBody: Codable, Equatable, Sendable {
     public var install: Bool?
     /// link: sign in again with another account
     public var `switch`: Bool?
+    /// startup: start OpenComs when the person signs in to the computer, or stop doing that
+    public var on: Bool?
 
-    public init(session: String, action: Action, vendor: String? = nil, install: Bool? = nil, switch: Bool? = nil) {
+    public init(session: String, action: Action, vendor: String? = nil, install: Bool? = nil, switch: Bool? = nil, on: Bool? = nil) {
         self.session = session
         self.action = action
         self.vendor = vendor
         self.install = install
         self.switch = `switch`
+        self.on = on
     }
 }
 
@@ -306,14 +309,23 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
     public var job: SetupJob?
     /// nil when the computer can't update itself
     public var update: SetupUpdate?
+    /// nil when the computer can't start OpenComs by itself
+    public var startup: SetupStartup?
+}
+
+/// Does OpenComs start when the person signs in to the computer?
+public struct SetupStartup: Codable, Equatable, Sendable {
+    public var on: Bool
+    /// why the last change didn't work
+    public var note: String?
 }
 
 // MARK: Approvals
 
-/// Turn deciding from the phone on or off, answer one request, choose an agent's mode, or look up and switch
-/// its connected tools. `seen` stands for exactly what was shown.
+/// Turn deciding from the phone on or off, answer one request, choose an agent's mode, look up and switch
+/// its connected tools, or say whether it may act. `seen` stands for exactly what was shown.
 public struct ApprovalsDoBody: Codable, Equatable, Sendable {
-    public enum Action: String, Codable, Sendable { case on, off, allow, deny, mode, tools, tool }
+    public enum Action: String, Codable, Sendable { case on, off, allow, deny, mode, tools, tool, acts }
     /// How much an agent may do on the computer by itself.
     public enum Mode: String, Codable, Sendable { case ask, auto, full }
 
@@ -385,6 +397,8 @@ public struct AgentTools: Codable, Equatable, Sendable {
     @EmptyIfMissing public var tools: [AgentTool]
     /// none can be used now: version (this version wasn't checked yet) or many (too many are on)
     public var blocked: String?
+    /// whether it may run commands and change files on the computer without asking; nil when there is no switch for that
+    public var acts: Bool?
 }
 
 public struct ApprovalsStateBody: Codable, Equatable, Sendable {
@@ -408,12 +422,15 @@ public struct AgentModel: Codable, Equatable, Sendable {
     public var about: String?
     /// how long it can be told to think, least first; empty means it can't be told
     @EmptyIfMissing public var efforts: [String]
+    /// how long it thinks while nothing is chosen, if its tool says so; "none" means it doesn't
+    public var thinks: String?
     /// used while no model is chosen
     public var isDefault: Bool?
     public var recommended: Bool?
 }
 
-/// An agent whose model or thinking can be chosen. Without `model` or `effort` the computer's own settings count.
+/// An agent's models. Without `model` or `effort` the computer's own settings count. With one model and no efforts
+/// there is nothing to choose, only to show.
 public struct AgentModels: Codable, Equatable, Sendable {
     public var agent: String
     public var model: String?

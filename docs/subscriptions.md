@@ -27,6 +27,7 @@ We only use a subscription the way its vendor allows:
 | **Gemini** (Google) | AI Pro, Ultra | **No** | Google's Gemini CLI terms name third-party use of its sign-in as a violation that can get the account suspended, and Google has banned accounts for it. Use a free Google AI Studio API key instead. | No (phone calls the API) |
 | **Microsoft Copilot** | M365, Copilot Pro | **No** | No public API or sign-in for other apps. GitHub Copilot is the supported Copilot. | |
 | **OpenClaw / Hermes** | n/a | Uses whatever accounts the person configured in OpenClaw/Hermes | Local gateway on the computer. | Yes |
+| **Ollama / LM Studio** | free | n/a (models on the person's own computer) | Their local servers. | Yes |
 | **OpenRouter** | credits | n/a (not a subscription) | API key, or OpenRouter's own OAuth PKCE sign-in from the phone. | No |
 
 What each vendor rules out:
@@ -90,6 +91,10 @@ Checked December 23, 2026.
   combining accounts. Combining is permanent, so never tell anyone to do it just
   to use OpenComs.
 - Grok Bot is a separate app. OpenComs doesn't use it.
+- Commands and file changes: `grok -p` runs them without asking, so OpenComs
+  refuses them (`--deny`) and offers it only tools that look things up
+  (`--tools`) until the person allows more on Grok's page in the phone app. Why
+  both: `NO_ACTING` in `packages/bridge/src/adapters/grok-tools.ts`.
 - Connected (MCP) tools: `grok -p` uses them without asking (seen with one that
   reads, so assume it of all). It loads servers from the Claude and Cursor
   settings and from the account. So OpenComs refuses all of them except the ones
@@ -98,7 +103,9 @@ Checked December 23, 2026.
   `grok mcp list-tools` name; servers from the account are in neither.
   `--permission-mode dontAsk` doesn't hold them back, and a refusal beats every
   `--allow` (tried with grok 2.0.25, December 24, 2026). From grok 2.1 on, nothing
-  is opened until its patterns were checked. The person's own Grok sessions are
+  is opened until its patterns were checked. The refusals cover tools, not
+  reading a server's resources: once one tool is allowed the servers run, and
+  Grok can read what they offer that way. The person's own Grok sessions are
   untouched. Code: `packages/bridge/src/adapters/grok-tools.ts`.
 
 ## Usage, only where the vendor reports it

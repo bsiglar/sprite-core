@@ -20,13 +20,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -138,8 +143,6 @@ private fun VendorItem(v: Vendor, onClick: () -> Unit, highlight: Color? = null,
 /** How this AI can be connected, before tapping it. */
 @Composable
 internal fun WayTags(v: Vendor) {
-    // Its name already says so.
-    if (v.id == Vendors.computer.id) return
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         v.ways.forEach { Pill(it.label, if (it == Way.PLAN) Brand else Muted) }
     }
@@ -177,7 +180,8 @@ private const val USUAL = "Same as on your computer"
 
 @Composable
 internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> Unit) {
-    if (v.style == ApiStyle.COMPUTER) return ComputerSetup(hub, v, onBack, onDone)
+    if (v.id == Vendors.computer.id) return ComputerSetup(hub, v, onBack, onDone)
+    if (v.style == ApiStyle.COMPUTER) return LocalAgentScreen(hub, v, onBack, onDone)
     if (v.style == ApiStyle.SOON) return NotAvailable(v, onBack)
     // Subscription first (recommended), API key as the fallback.
     var mode by rememberSaveable(v.id) { mutableStateOf(if (v.plans != null) "choose" else "key") }
@@ -228,6 +232,8 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> 
                         if (info != null) ModelCard(name, info, USUAL) { tuning = id to it } else ModelNote("$name uses the model set on your computer")
                     }
                     modes.forEach { (info, name) -> ModeCard(hub, info.agent, name) }
+                    if (tools?.acts != null) ActsCard(hub, tools, v.name)
+                    else if (one && modes.isEmpty() && approvals != null) NoModeCard(v.name, noModeLine(sub.id, cantAsk = tools != null), warn = tools != null)
                 }
                 if (tools != null) ToolsCard(tools, v.name) { mode = "tools" }
                 if (one && hub.computer.canSwitch(v.id)) QuietButton("Use another account") { mode = "ask-switch" }
@@ -246,7 +252,10 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> 
                 hub.tune(v.id, model ?: keyConn.model, effort)
                 tuning = null
             }
-            Connected(v, "API key", "Disconnect", onBack, onDone, extra = { ModelCard(v.name, info, "Standard") { tuning = v.id to it } }) { hub.disconnect(v.id) }
+            Connected(v, "API key", "Disconnect", onBack, onDone, extra = {
+                ModelCard(v.name, info, "Standard") { tuning = v.id to it }
+                NoModeCard(v.name, ONLY_CHATS)
+            }) { hub.disconnect(v.id) }
         }
         mode == "choose" -> Page(onBack, bottom = { QuietButton("Skip for now", onClick = onDone) }) {
             VendorHeader(v, 112.dp)
@@ -297,7 +306,7 @@ internal fun Step(
 }
 
 @Composable
-private fun Connected(v: Vendor, how: String, unlink: String, onBack: () -> Unit, onDone: () -> Unit, next: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, onDisconnect: () -> Unit) {
+internal fun Connected(v: Vendor, how: String, unlink: String, onBack: () -> Unit, onDone: () -> Unit, next: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, onDisconnect: () -> Unit) {
     Page(onBack, bottom = {
         BigButton(if (next != null) "Next" else "Done", onClick = next ?: onDone)
         Spacer(Modifier.height(4.dp))
@@ -498,28 +507,55 @@ private fun KeySetup(hub: Hub, v: Vendor, onBack: () -> Unit) {
 @Composable
 private fun ComputerSetup(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> Unit) {
     val state by hub.relay.state.collectAsStateWithLifecycle()
-    val relayError by hub.relay.error.collectAsStateWithLifecycle()
     val reach by hub.computer.reach.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
     var step by rememberSaveable(v.id) { mutableIntStateOf(0) }
     KeepAsking(hub, state)
     when {
         state == RelayState.ONLINE && computerHealth(state, reach).first != Health.BAD ->
-            Connected(v, if (agents.isEmpty()) "Looking for agents…" else agents.joinToString(" · ") { it.name }, "Unlink my computer", onBack, onDone, extra = {
-                if (v.id == Vendors.openclaw.id) {
-                    ApprovalSwitch(hub)
-                    ModelNote("Its agents use the models set in OpenClaw")
-                }
-            }) { hub.unpair() }
-        state != RelayState.UNPAIRED -> Step(
-            v, Scene.TERMINAL, 1, 2, if (state == RelayState.CONNECTING) "Connecting…" else "Computer offline", relayError ?: "Keep the command running",
-            onBack = onBack, bottom = { QuietButton("Unlink and start over") { hub.unpair() } },
-        ) { Spinner(v) }
+            Connected(v, if (agents.isEmpty()) "Looking for agents…" else agents.filter { it.kind != "mock" }.joinToString(" · ") { it.name }, "Unlink my computer", onBack, onDone, extra = { StartupCard(hub) }) { hub.unpair() }
+        state != RelayState.UNPAIRED -> ComputerAway(hub, v, onBack)
         step == 0 -> Step(v, Scene.TERMINAL, 0, 2, "Run this on your computer", onBack = onBack, bottom = { BigButton("Done") { step = 1 } }) {
             BridgeCommand()
         }
         else -> ScanStep(hub, v, 1, 2) { step = 0 }
     }
+}
+
+/** Nothing when the computer can't start OpenComs by itself, or is too old to say. */
+@Composable
+private fun StartupCard(hub: Hub) {
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val s = setup?.startup ?: return
+    Spacer(Modifier.height(24.dp))
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+            .toggleable(s.on, role = Role.Switch, onValueChange = { hub.computer.startWithComputer(it) }).padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Start with the computer", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(s.note ?: "OpenComs runs once you sign in there", color = if (s.note != null) Warn else Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            s.on, null,
+            colors = SwitchDefaults.colors(checkedThumbColor = Bg, checkedTrackColor = Brand, uncheckedThumbColor = Muted, uncheckedTrackColor = Card, uncheckedBorderColor = Muted),
+        )
+    }
+}
+
+/** Paired, but nothing answers there. It comes back by itself. */
+@Composable
+internal fun ComputerAway(hub: Hub, v: Vendor, onBack: () -> Unit) {
+    val state by hub.relay.state.collectAsStateWithLifecycle()
+    val problem by hub.relay.error.collectAsStateWithLifecycle()
+    val trouble by hub.relay.trouble.collectAsStateWithLifecycle()
+    Step(
+        v, Scene.TERMINAL, 1, 2, if (state == RelayState.CONNECTING) "Connecting…" else trouble?.title?.removeSuffix(".") ?: "Computer offline",
+        trouble?.steps?.joinToString(" ") ?: problem ?: "Keep the command running",
+        onBack = onBack, bottom = { QuietButton("Unlink and start over") { hub.unpair() } },
+    ) { Spinner(v) }
 }
 
 // ---------------------------------------------------------------- watch
@@ -540,16 +576,18 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
         WatchButtonsScreen(hub.watchButtons, w, onForget = { hub.watches.forget(w.id); buttonsOf = null }) { buttonsOf = null }
         return
     }
+    LaunchedEffect(sent) {
+        if (sent) {
+            delay(5000)
+            sent = false
+        }
+    }
     val kinds = remember(conns, agents) { hub.contacts().map { it.kind }.filter { it != "mock" }.ifEmpty { allLogos } }
     Page(onBack, bottom = {
         val finish = if (onboarding) "Finish" else "Done"
         when (best) {
             WatchLink.NEARBY, WatchLink.ONLINE -> {
                 BigButton(finish, onClick = onFinish)
-                QuietButton(if (sent) "Sent! Check your watch" else "Send a test hello", if (sent) Good else Muted) {
-                    hub.contacts().firstOrNull()?.let { hub.pingWatchAsAgent(it.id, it.name) }
-                    sent = true
-                }
             }
             WatchLink.NO_APP -> {
                 BigButton(if (BuildConfig.PLAY) "Open Google Play" else "How to install it") { openUrl(context, watchAppPage()) }
@@ -571,6 +609,15 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
             WatchLink.LOST -> Heading("$name lost its connection", "Reconnect it in your watch's app.\nThe rest happens by itself.")
             WatchLink.NO_APP -> Heading("$name found", "Now install OpenComs on it.")
             null -> Heading("Connect your watch", if (seen == null) "Looking for it…" else "Pair it with this phone first.")
+        }
+        if (best?.connected == true) {
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TestHello(sent) {
+                    hub.contacts().firstOrNull()?.let { hub.pingWatchAsAgent(it.id, it.name) }
+                    sent = true
+                }
+            }
         }
         val only = watches.singleOrNull()?.takeIf { it.link != WatchLink.NO_APP }
         if (only != null) {
@@ -609,6 +656,21 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
                 }
             }
         }
+    }
+}
+
+/** Right under the watch it goes to. */
+@Composable
+private fun TestHello(sent: Boolean, onSend: () -> Unit) {
+    val color = if (sent) Good else Brand
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(color.copy(alpha = 0.14f)).clickable(enabled = !sent, onClick = onSend)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (sent) Glyph.CHECK else Glyph.SEND, color, 16.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(if (sent) "Sent! Check your watch" else "Send a test hello", color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 

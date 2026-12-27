@@ -28,6 +28,8 @@ export interface PairRecord {
 interface Snapshot { pairs: PairRecord[]; mail: Record<string, { bridge: Envelope[]; device: Envelope[] }> }
 
 export const MAILBOX_LIMIT = 500;
+/** What may wait for one side of a pairing at the hosted relay. The oldest goes first. */
+export const MAILBOX_BYTES = 20 * 1024 * 1024;
 export const MAIL_TTL_MS = 24 * 60 * 60 * 1000;
 export const CODE_TTL_MS = 10 * 60 * 1000;
 /** A pairing no computer ever connected to. */
@@ -112,6 +114,11 @@ export function removeDevice(p: PairRecord, device: DeviceRecord, pushToken?: st
   const last = !p.devices.length;
   p.pushTokens = last ? [] : p.pushTokens.filter((t) => t !== pushToken);
   return last;
+}
+
+/** A new address for agents. The one before it stops working at once. */
+export function renewMcpSecret(p: PairRecord) {
+  p.mcpSecret = randomToken(18);
 }
 
 /** Which side of the pair a token belongs to, if any. */

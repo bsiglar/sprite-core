@@ -26,7 +26,7 @@ project's hosted relay, and `--local` starts one inside the bridge on your LAN.
 
 | option | cost | good for |
 |---|---|---|
-| **Cloudflare Workers** (`worker/`, the project's hosted relay) | $0 on the free plan at hobby scale; idle sockets hibernate and cost nothing | The default for everyone: phone and bridge both dial out, so no firewall, VPN or Wi-Fi setup. One Durable Object (SQLite) per pairing. Deploy with `pnpm --filter @opencoms/relay worker:deploy`; see [docs/HOSTED_RELAY.md](../../docs/HOSTED_RELAY.md). |
+| **Cloudflare Workers** (`worker/`, the project's hosted relay) | $0 for a few hundred people a day; see the numbers in [docs/HOSTED_RELAY.md](../../docs/HOSTED_RELAY.md#cost) | The default for everyone: phone and bridge both dial out, so no firewall, VPN or Wi-Fi setup. One Durable Object (SQLite) per pairing. Deploy with `pnpm --filter @opencoms/relay worker:deploy`; see [docs/HOSTED_RELAY.md](../../docs/HOSTED_RELAY.md). |
 | `npx opencoms --tunnel` | free, no account | Relay runs on your computer, published over HTTPS by a Cloudflare quick tunnel (`cloudflared` must be installed). Phone works off Wi-Fi, and the MCP URL works in the Claude/ChatGPT apps. URL changes every run, so you re-scan the QR after a restart. |
 | Fly.io (`fly.toml` here) | about $2-3/month for one always-on small machine | A permanent `https://<app>.fly.dev` relay with a volume for `DATA_FILE`. Set `PUBLIC_URL` and the FCM secret with `fly secrets set`. |
 | Any VPS / home server with Docker | your box | `docker run -p 8787:8787 -e PUBLIC_URL=https://... -v relay:/data -e DATA_FILE=/data/relay.json opencoms-relay` behind any HTTPS reverse proxy. |
@@ -84,17 +84,24 @@ Every later call sends `Authorization: Bearer <token>`. The token decides the si
 | `GET /v0/ws?token=…` | both | WebSocket: every frame you receive is an envelope; send envelopes as frames; send `{"ctl":"ack","ids":[…]}` after handling. Replies: `{"ctl":"accepted","id"}` / `{"ctl":"nack","id","error"}`. `{"ctl":"ping"}` → `{"ctl":"pong","otherOnline"}` |
 | `POST /v0/pairs/:pair/push-token` `{token}` | device | register an FCM token (last 5 kept) |
 | `GET /v0/pairs/:pair` | both | status, devices, online flags (bridge also gets `mcpUrl`) |
+| `GET /v0/pairs/:pair/mcp-url` | both | the address for agents → `{mcpUrl}` |
+| `POST /v0/pairs/:pair/mcp-url` | both | replace that address → `{mcpUrl}`; the old one stops working at once |
 | `POST /v0/pairs/:pair/leave` `{pushToken?}` | device | this phone unlinked itself: its name, key, token and waiting messages go. The pairing stays, so the bridge can show a new code |
 | `DELETE /v0/pairs/:pair` | both | unlink: revokes every token and drops the mailbox |
 
-Unacked envelopes stay queued (24 h TTL, 500 per side) and are re-sent when a
-socket connects. `bridgeOnline: false` on a send means the device should show
+Unacked envelopes stay queued (24 h TTL, 500 per side, on the hosted relay also 20 MB) and are re-sent when a
+socket connects. Progress and lists (`PASSING` in `src/hub.ts`) are queued only when the other side
+isn't connected or doesn't ack within 4 seconds. More than 3,000 envelopes a minute from one side, or
+300 that must be queued, get a `nack` ("too many messages"). `bridgeOnline: false` on a send means the device should show
 "agent offline"; the message stays queued and is delivered when the bridge returns.
+
+**Full.** When the hosted relay's Cloudflare account has used up its allowance, every call gets a `503`
+with `{error, reason: "full", until?}` (`until` in ms, when known). Wait minutes, not seconds, before
+trying again. Other failures are `500` with `reason: "down"`.
 
 **Push.** When a `msg.agent` or `ask` arrives for a device with no open socket,
 the relay sends an FCM high-priority *data* message
-`{pair, id, type, agent, summary?}`. It only means "fetch your mailbox now".
-`summary` is included only on plaintext (dev) pairings.
+`{pair, id}`. It only means "fetch your mailbox now".
 
 ### Encryption (suite `x1`)
 

@@ -73,6 +73,49 @@ final class X1Tests: XCTestCase {
         XCTAssertThrowsError(try X1.open(sealed, key: nil, myPriv: nil))
     }
 
+    /// packages/protocol/fixtures/valid/encrypted-proof.json, made by packages/relay/src/crypto.ts.
+    func testAChangedAgentConversationOrTimeIsNoticed() throws {
+        let env = try Envelope.decode(Data(#"{"v":0,"ts":1734650000000,"pair":"pr_test","id":"01JFAAAAAAAAAAAAAAAAAAAAAH","from":"phone","type":"msg.user","agent":"openclaw:ginger","thread":"t_café","body":{"$enc":"x1","n":"FntS93Wb237Be59E1leSOZyJN736D-yL","c":"AlB8vWVjxPQ792eNq5dJ9KHpJK5SD2owmbM9VL4","h":"dCCVvQmDqkXqpuRBIdHd2vEPqC2TrDJ2GZ5SNFbEtiQ"}}"#.utf8))
+        let key = SymmetricKey(data: try X1.unb64(shared))
+        XCTAssertEqual(try X1.open(env, key: key, myPriv: nil).body["text"], .string("hi"))
+        var plain = env
+        plain.body = ["text": .string("hello")]
+        for sealed in [env, try X1.seal(plain, key: key)] {
+            XCTAssertNoThrow(try X1.open(sealed, key: key, myPriv: nil))
+            var agent = sealed, thread = sealed, ts = sealed, proof = sealed
+            agent.agent = "claude"
+            thread.thread = nil
+            ts.ts += 1
+            proof.body["h"] = .bool(true)
+            for changed in [agent, thread, ts] {
+                XCTAssertThrowsError(try X1.open(changed, key: key, myPriv: nil)) {
+                    XCTAssertEqual($0 as? X1Error, .changedHeader)
+                }
+            }
+            XCTAssertThrowsError(try X1.open(proof, key: key, myPriv: nil))
+        }
+    }
+
+    func testAMessageWithoutProofCountsOnlyUntilTheComputerProvesOne() throws {
+        let key = SymmetricKey(data: try X1.unb64(shared))
+        let new = try X1.seal(envelope(type: MessageType.msgAgent, ["text": "hello"]), key: key)
+        var old = new
+        old.body["h"] = nil
+        XCTAssertEqual(try X1.open(old, key: key, myPriv: nil).body["text"], .string("hello"))
+        XCTAssertEqual([new, old].map(X1.proves), [true, false])
+        XCTAssertFalse(X1.lacksProof(old, proven: false))
+        XCTAssertTrue(X1.lacksProof(old, proven: true))
+        XCTAssertFalse(X1.lacksProof(new, proven: true))
+        var setup = old
+        setup.type = MessageType.setupState
+        XCTAssertFalse(X1.lacksProof(setup, proven: true))
+        // Made by the relay itself, for an agent that writes through its address: no computer to prove anything.
+        var mcp = old
+        mcp.from = Sender.mcp
+        mcp.body["$enc"] = .string("x1s")
+        XCTAssertFalse(X1.lacksProof(mcp, proven: true))
+    }
+
     func testBrokenBodiesThrowInsteadOfCrashing() {
         let key = SymmetricKey(size: .bits256)
         let nonce = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX"

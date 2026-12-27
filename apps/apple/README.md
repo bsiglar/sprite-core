@@ -25,6 +25,7 @@ docker run --rm -v "$PWD":/w -w /w/apps/apple/OpenComsKit swift:6.2-noble swift 
 - **Anyone can build them for their own devices.** The Apple team and the app ID are set in one file and nowhere else, so a stranger changes two lines.
 - **They run without push.** A free Apple account can't sign an app that asks for remote notifications, so that part is optional and off unless the builder turns it on. Everything else has to work.
 - **They take only encrypted pairings** (`PairingLink.isEncrypted`).
+- **They remember proof.** After the first message where `X1.proves` is true and `X1.open` succeeds, save that for the pairing, and from then on refuse what `X1.lacksProof` names. A new pairing starts over.
 - A state or word this version doesn't know must not lose the message: received states are plain strings.
 - On a real Apple Watch, WebSockets work only while audio is streaming or during a call. The simulator lets them through, so don't trust it: use plain HTTPS requests or go through the iPhone ([Apple's TN3135](https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos)).
 

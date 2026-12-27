@@ -25,7 +25,7 @@ class UrgentTest {
     private val shade = shadowOf(app.getSystemService(NotificationManager::class.java))
     private var toldWatch = 0
     private val urgent by lazy { Urgent(app, Notifier(app)) { toldWatch++ } }
-    private val claw = Hub.Contact("pc:openclaw", "Claw", "openclaw", "")
+    private val claw = Hub.Contact("pc:openclaw", "Scout", "openclaw", "")
     private val gap = Protocol.URGENT_GAP_MS
 
     @Before fun allowNotifications() = shadowOf(app as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -55,7 +55,7 @@ class UrgentTest {
     @Test fun `rings like a call and stops everywhere`() {
         urgent.ring(claw, "The server is down")
         val n = shade.getNotification(Urgent.TAG, 0)
-        assertEquals("Claw", n.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Scout", n.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("The server is down", n.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(Notification.CATEGORY_CALL, n.category)
         assertNotNull(n.fullScreenIntent)
@@ -73,6 +73,8 @@ class UrgentTest {
         val hub = app.hub
         hub.inbox.add(ChatItem("1", "pc:mcp:openclaw", false, "Disk is full.", "computer"), unread = true)
         assertTrue(hub.contacts().any { it.id == "pc:mcp:openclaw" && it.kind == "openclaw" })
+        assertTrue("the relay could read what it gets", hub.askable().none { it.id == "pc:mcp:openclaw" })
+        assertTrue(Hub.mayGetRecordings("pc:claude")); assertFalse(Hub.mayGetRecordings("pc:mcp")); assertFalse(Hub.mayGetRecordings(Hub.DEMO))
         assertTrue(Hub.isConnector("mcp"))
         assertFalse(Hub.isConnector("mcphee"))
     }

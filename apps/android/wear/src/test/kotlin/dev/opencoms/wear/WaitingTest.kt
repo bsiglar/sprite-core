@@ -75,7 +75,11 @@ class WaitingTest {
     }
 
     private val spoken = mutableListOf<String>()
-    private val hub = WatchHub(ApplicationProvider.getApplicationContext<Application>()).also { h -> h.say = { body, _, _, _ -> spoken += body.spoken } }
+    private val hub = WatchHub(ApplicationProvider.getApplicationContext<Application>()).also { h ->
+        h.say = { body, _, _, _ -> spoken += body.spoken }
+        h.open = true
+        h.shown = "pc:chatgpt"
+    }
     private fun answer(replyTo: String?) =
         hub.onEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply("It rains.", replyTo = replyTo), from = Senders.PHONE, agent = "pc:chatgpt"))
 

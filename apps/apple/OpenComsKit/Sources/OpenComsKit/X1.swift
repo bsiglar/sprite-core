@@ -10,11 +10,13 @@ public enum X1Error: Error, Equatable {
     case missing(String)
     case noKey
     case unknownEncryption
+    /// the agent, conversation or time was changed on the way
+    case changedHeader
 }
 
 /// End-to-end body encryption, suite "x1" (packages/relay/src/crypto.ts):
 ///   key  = HKDF-SHA256(X25519(myPriv, peerPub), salt = pairId, info = "opencoms/x1"), 32 bytes
-///   body = {"$enc":"x1","n":nonce24,"c":XChaCha20-Poly1305(key, nonce, JSON(body), aad = "v|id|pair|from|type")}
+///   body = {"$enc":"x1","n":nonce24,"c":XChaCha20-Poly1305(key, nonce, JSON(body), aad = "v|id|pair|from|type"),"h":[headerProof]}
 /// Sealed "x1s": ephemeral sender key in "e". Binary values are base64url without padding.
 public enum X1 {
     public struct KeyPair: Equatable, Sendable {
@@ -59,13 +61,38 @@ public enum X1 {
         }
     }
 
+    /// Locks the header fields that `aad` leaves out to this very body, so that whoever carries the message can't
+    /// hand it to another agent (headerProof in packages/relay/src/crypto.ts). Older versions pass over it.
+    private static func proofKeyAndText(_ key: SymmetricKey, _ e: Envelope, n: String, c: String) -> (SymmetricKey, Data) {
+        let k = HKDF<SHA256>.deriveKey(inputKeyMaterial: key, info: Data("opencoms/x1h".utf8), outputByteCount: 32)
+        let fields = [e.agent, e.thread, String(e.ts), n, c].map { f in f.map { "\($0.utf8.count):\($0)" } ?? "-" }
+        return (k, Data(fields.joined().utf8))
+    }
+
+    static func headerProof(_ key: SymmetricKey, _ e: Envelope, n: String, c: String) -> String {
+        let (k, text) = proofKeyAndText(key, e, n: n, c: c)
+        return b64(Data(HMAC<SHA256>.authenticationCode(for: text, using: k)))
+    }
+
+    /// Did the computer prove this message's agent, thread and time? Whether it's right, `open` checks. After the
+    /// first one that opened, the app remembers it for this pairing and passes it to `lacksProof`.
+    public static func proves(_ raw: Envelope) -> Bool { raw.body["$enc"]?.string == "x1" && raw.body["h"] != nil }
+
+    /// Once the computer has `proven` a header, one of its messages without that proof was changed on the way: refuse
+    /// it. `setup.*` is about the computer itself, not an agent: with it, one that went back to an older version can
+    /// be updated.
+    public static func lacksProof(_ raw: Envelope, proven: Bool) -> Bool {
+        proven && raw.body["$enc"]?.string == "x1" && !proves(raw) && !raw.type.hasPrefix("setup.")
+    }
+
     /// The envelope with its body encrypted.
     public static func seal(_ e: Envelope, key: SymmetricKey) throws -> Envelope {
         var rnd = SystemRandomNumberGenerator()
         let nonce = Data((0..<24).map { _ in UInt8.random(in: .min ... .max, using: &rnd) })
-        let c = try encrypt(try OpenComsProtocol.encode(e.body), key: key, nonce: nonce, aad: aad(e))
+        let c = b64(try encrypt(try OpenComsProtocol.encode(e.body), key: key, nonce: nonce, aad: aad(e)))
+        let n = b64(nonce)
         var out = e
-        out.body = ["$enc": .string("x1"), "n": .string(b64(nonce)), "c": .string(b64(c))]
+        out.body = ["$enc": .string("x1"), "n": .string(n), "c": .string(c), "h": .string(headerProof(key, e, n: n, c: c))]
         return out
     }
 
@@ -87,6 +114,11 @@ public enum X1 {
             k = try deriveKey(myPriv: myPriv, peerPub: field("e"), pair: e.pair)
         default:
             throw X1Error.unknownEncryption
+        }
+        if proves(e) {
+            let (hk, text) = proofKeyAndText(k, e, n: try field("n"), c: try field("c"))
+            guard HMAC<SHA256>.isValidAuthenticationCode(try unb64(field("h")), authenticating: text, using: hk)
+            else { throw X1Error.changedHeader }
         }
         let plain = try decrypt(unb64(field("c")), key: k, nonce: unb64(field("n")), aad: aad(e))
         var out = e

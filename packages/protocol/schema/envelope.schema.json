@@ -1004,7 +1004,8 @@
             "link",
             "unlink",
             "cancel",
-            "update"
+            "update",
+            "startup"
           ]
         },
         "vendor": {
@@ -1012,7 +1013,11 @@
             "claude",
             "chatgpt",
             "grok",
-            "copilot"
+            "copilot",
+            "openclaw",
+            "hermes",
+            "ollama",
+            "lmstudio"
           ]
         },
         "install": {
@@ -1020,6 +1025,9 @@
         },
         "switch": {
           "const": true
+        },
+        "on": {
+          "type": "boolean"
         }
       },
       "allOf": [
@@ -1038,6 +1046,29 @@
             "required": [
               "vendor"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "startup"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "on"
+            ],
+            "properties": {
+              "vendor": false,
+              "install": false
+            }
+          },
+          "else": {
+            "properties": {
+              "on": false
+            }
           }
         },
         {
@@ -1111,7 +1142,11 @@
                   "claude",
                   "chatgpt",
                   "grok",
-                  "copilot"
+                  "copilot",
+                  "openclaw",
+                  "hermes",
+                  "ollama",
+                  "lmstudio"
                 ]
               },
               "state": {
@@ -1206,7 +1241,11 @@
                 "claude",
                 "chatgpt",
                 "grok",
-                "copilot"
+                "copilot",
+                "openclaw",
+                "hermes",
+                "ollama",
+                "lmstudio"
               ]
             },
             "step": {
@@ -1256,6 +1295,21 @@
             "version": {
               "type": "string",
               "maxLength": 32
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        },
+        "startup": {
+          "type": "object",
+          "required": [
+            "on"
+          ],
+          "properties": {
+            "on": {
+              "type": "boolean"
             },
             "note": {
               "type": "string",
@@ -1467,7 +1521,8 @@
             "deny",
             "mode",
             "tools",
-            "tool"
+            "tool",
+            "acts"
           ]
         },
         "id": {
@@ -1536,7 +1591,8 @@
                 "enum": [
                   "mode",
                   "tools",
-                  "tool"
+                  "tool",
+                  "acts"
                 ]
               }
             }
@@ -1581,13 +1637,33 @@
           },
           "then": {
             "required": [
-              "tool",
+              "tool"
+            ]
+          },
+          "else": {
+            "properties": {
+              "tool": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "tool",
+                  "acts"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
               "to"
             ]
           },
           "else": {
             "properties": {
-              "tool": false,
               "to": false
             }
           }
@@ -1782,6 +1858,9 @@
                   "version",
                   "many"
                 ]
+              },
+              "acts": {
+                "type": "boolean"
               }
             }
           }
@@ -1886,6 +1965,11 @@
                         "minLength": 1,
                         "maxLength": 32
                       }
+                    },
+                    "thinks": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
                     },
                     "isDefault": {
                       "const": true

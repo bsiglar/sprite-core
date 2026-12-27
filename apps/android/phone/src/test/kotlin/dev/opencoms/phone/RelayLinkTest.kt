@@ -48,7 +48,10 @@ class RelayLinkTest {
     private val addresses = CopyOnWriteArrayList<String>()
     private val goodbyes = CopyOnWriteArrayList<String>()
     private var leaveCode = 200
+    private val addressAsks = CopyOnWriteArrayList<String>()
+    private var addressCode = 200
     private var acceptSockets = true
+    private var refusal = ""
     private var answerPings = true
 
     @Before fun start() {
@@ -56,7 +59,11 @@ class RelayLinkTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
                 return when {
-                    path.startsWith("/v0/ws") -> if (acceptSockets) MockResponse().withWebSocketUpgrade(relay) else MockResponse().setResponseCode(503)
+                    path.startsWith("/v0/ws") -> if (acceptSockets) MockResponse().withWebSocketUpgrade(relay) else MockResponse().setResponseCode(503).setBody(refusal)
+                    path.endsWith("/mcp-url") -> {
+                        addressAsks += "${request.method} $path ${request.getHeader("Authorization")}"
+                        MockResponse().setResponseCode(addressCode).setBody("{\"mcpUrl\":\"https://relay.example/mcp/p_1/${addressAsks.size}\"}")
+                    }
                     request.method == "GET" -> {
                         polls += path
                         if (path.endsWith("wait=0")) MockResponse().setBody("""{"envelopes":[]}""") else MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
@@ -103,6 +110,15 @@ class RelayLinkTest {
 
     private suspend fun RelayLink.awaitOnline() = withTimeout(10_000) { state.first { it == RelayState.ONLINE } }
     private suspend fun until(what: () -> Boolean) = withTimeout(10_000) { while (!what()) delay(20) }
+
+    @Test fun theAddressForAgentsCanBeShownAndReplaced() = runBlocking {
+        val link = link()
+        assertEquals("https://relay.example/mcp/p_1/1", link.agentAddress().getOrThrow())
+        assertEquals("https://relay.example/mcp/p_1/2", link.agentAddress(renew = true).getOrThrow())
+        assertEquals(listOf("GET", "POST").map { "$it /v0/pairs/p_1/mcp-url Bearer d_p_1.x" }, addressAsks.toList())
+        addressCode = 404 // a relay from before this
+        assertTrue(link.agentAddress().isFailure)
+    }
 
     @Test fun aLateFailedSendDoesNotHideAWorkingConnection() = runBlocking {
         val link = link()
@@ -173,6 +189,35 @@ class RelayLinkTest {
         val link = link()
         link.awaitOnline()
         assertEquals("/v0/pairs/p_1/envelopes?wait=0", polls.first())
+    }
+
+    @Test fun aFullRelayIsNamedAndLeftAlone() = runBlocking {
+        acceptSockets = false
+        refusal = """{"error":"the relay is full","reason":"full"}"""
+        val link = link()
+        withTimeout(10_000) { link.trouble.first { it != null } }
+        assertEquals("OpenComs is full right now.", link.trouble.value!!.title)
+        assertEquals(RelayState.OFFLINE, withTimeout(5_000) { link.state.first { it == RelayState.OFFLINE } })
+        delay(1_500)
+        assertEquals(1, server.requestCount) // no quick retries, and no polling instead
+        acceptSockets = true
+        link.nudge()
+        link.awaitOnline()
+        assertNull(link.trouble.value)
+        assertNull(link.error.value)
+    }
+
+    @Test fun onlyTheRelaysOwnTroubleIsBlamedOnIt() {
+        val noon = 1_798_286_400_000L // Dec 26 2026, 12:00 UTC
+        val midnight = noon + 12 * 3_600_000L
+        assertEquals(RelayTrouble(true, midnight), RelayTrouble.of(503, """{"reason":"full","until":$midnight}""", noon))
+        assertEquals(RelayTrouble(true), RelayTrouble.of(503, """{"reason":"full"}""", noon))
+        assertEquals(RelayTrouble(true, midnight), RelayTrouble.of(429, "<html>Error 1027</html>", noon))
+        assertEquals(RelayTrouble(false), RelayTrouble.of(502, "", noon))
+        assertNull(RelayTrouble.of(429, """{"error":"too many new pairings"}""", noon))
+        assertNull(RelayTrouble.of(401, """{"error":"bad token"}""", noon))
+        assertEquals("OpenComs is full right now", computerHealth(RelayState.OFFLINE, ComputerReach.WAITING, dev.opencoms.protocol.Problems.relayFull()).second)
+        assertEquals("Can't reach the computer", computerHealth(RelayState.OFFLINE, ComputerReach.WAITING).second)
     }
 
     @Test fun aPushWaitsForItsMessage() = runBlocking {

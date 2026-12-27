@@ -13,18 +13,40 @@ phone ──HTTPS──▶  OpenComs relay  ◀──WSS── npx opencoms (you
 
 The project hosts that relay once, on Cloudflare Workers with Durable Objects
 (code in `packages/relay/worker`). Each pairing is its own small object with
-SQLite storage. Idle WebSockets hibernate, so quiet users cost nothing.
+SQLite storage. Idle WebSockets hibernate, so quiet users cost almost nothing.
 
 Same-Wi-Fi mode (`npx opencoms --local`) and self-hosting (`--relay <url>`,
 see `packages/relay/README.md`) stay available for people who want them.
 
 ## Cost
 
-The Cloudflare Workers **free plan** covers it at hobby scale: 100,000
-requests a day, 13,000 GB-seconds of Durable Object time a day, 5 GB of
-SQLite storage. WebSocket messages count 20 to 1 against requests, and
-hibernated sockets don't count as time. If usage ever passes that, the paid
-plan starts at $5 a month.
+On the Cloudflare Workers **free plan** the first limit to run out is storage
+writes: 100,000 rows a day for the whole account. A stored message costs 4
+(counted in the local Workers runtime). So the relay stores only what must not
+get lost, such as questions and answers. Progress, the first sentences of a
+reply and the lists a phone asks for when it connects go straight through, and
+are stored only if the other side doesn't confirm them within 4 seconds.
+
+Estimates, for a person who asks 20 questions a day (a guess, not measured use):
+
+| | people a day |
+|---|---|
+| free plan | about 600 |
+| paid plan, $5 a month | several thousand; around 10,000 it is about $70 a month |
+
+Check the real numbers in the Cloudflare dashboard under Durable Objects. The
+other free limits are further away: 100,000 requests a day (WebSocket messages
+count 20 to 1), 13,000 GB-seconds of running time a day (hibernated sockets
+don't count) and 5 GB of storage.
+
+When a limit is reached, the relay stops for everyone until midnight UTC. It
+says so (`503`, `{"reason":"full","until":...}`), the phone shows it in plain
+words, and phones and computers wait minutes before asking again. On the paid
+plan, set a spending limit in the dashboard. It isn't reset at midnight, so the
+relay then gives no time.
+
+One pairing can send 3,000 messages a minute, of which 300 stored, and 20 MB
+can wait for each side. Asking for a pairing that doesn't exist writes nothing.
 
 One thing does cost Durable Object time: an open HTTP long-poll keeps its
 object awake. Phones should long-poll only while the app is on screen, and
@@ -42,8 +64,7 @@ otherwise rely on WebSocket or the FCM push.
    ```
 3. Check it: open `https://opencoms-relay.<you>.workers.dev/healthz`. It
    should say `"service":"opencoms-relay"`.
-4. Put that URL in `HOSTED_RELAY_URL` in `packages/bridge/src/relay-choice.ts`
-   (live since Dec 20, 2026: `https://opencoms-relay.tylerw9954.workers.dev`)
+4. Put that URL in `HOSTED_RELAY_URL` in `packages/bridge/src/relay-choice.ts`, which holds the live one now,
    and release the bridge (docs/RELEASING.md). From then on, `npx opencoms`
    uses it by default.
 
@@ -75,7 +96,8 @@ To wake the phone when Android has put the app to sleep:
    `npx wrangler secret put FCM_SERVICE_ACCOUNT --config worker/wrangler.toml`
    and paste the JSON, then redeploy the relay.
 
-A push says which message to fetch, never what is in it. Without these steps
+A push holds the pairing and the id of the message to fetch: not its words, its
+type or the agent. Without these steps
 messages arrive while the app is connected, and otherwise when it is opened.
 
 ## Local testing

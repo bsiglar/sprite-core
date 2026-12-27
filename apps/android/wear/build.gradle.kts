@@ -76,6 +76,15 @@ android {
         all {
             // the build log is the only report anyone sees
             it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+            // Gradle leaves out what an exception carries along. For one that a coroutine threw between two tests, that is the only clue.
+            it.addTestListener(object : TestListener {
+                override fun beforeSuite(suite: TestDescriptor) {}
+                override fun afterSuite(suite: TestDescriptor, result: TestResult) {}
+                override fun beforeTest(test: TestDescriptor) {}
+                override fun afterTest(test: TestDescriptor, result: TestResult) {
+                    result.exceptions.flatMap { e -> e.suppressed.toList() }.forEach { e -> println("${test.name}, carried along: ${e.stackTraceToString().take(4_000)}") }
+                }
+            })
             it.systemProperty("roborazzi.test.record", "true")
             // Robolectric downloads Android itself, outside Gradle. Same copy as in settings.gradle.kts.
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
@@ -91,6 +100,9 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.wear.compose:compose-material:1.4.0")
     implementation("androidx.wear:wear-input:1.1.0")
+    // The recorder: its always-on screen, and the chip on the watch face.
+    implementation("androidx.wear:wear:1.3.0")
+    implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("androidx.wear.compose:compose-foundation:1.4.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.activity:activity-compose:1.9.3")

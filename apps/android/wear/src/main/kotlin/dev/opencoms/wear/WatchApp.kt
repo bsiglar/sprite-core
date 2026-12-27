@@ -39,6 +39,7 @@ import dev.opencoms.protocol.MsgAgentBody
 import dev.opencoms.protocol.MsgUserBody
 import dev.opencoms.protocol.OpenWire
 import dev.opencoms.protocol.Protocol
+import dev.opencoms.protocol.RecorderWire
 import dev.opencoms.protocol.Senders
 import dev.opencoms.protocol.StatusBody
 import dev.opencoms.protocol.StatusStates
@@ -51,11 +52,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,6 +69,8 @@ data class AgentState(
     val mood: String? = null,
     /** when the open question was asked, by SystemClock.elapsedRealtime */
     val asked: Long? = null,
+    /** when a message that waited was opened, by the same clock */
+    val opened: Long? = null,
 )
 
 /** Someone you can talk to, as the phone reported it (e.g. "Claude" wearing the sage face). */
@@ -90,6 +90,8 @@ class WatchApp : Application() {
         hub = WatchHub(this)
         buttons = SideButtons(this)
         buttons.recover()
+        // Left over if Android ended the app while it was open.
+        StayOpen.stop(this)
     }
 
     companion object {
@@ -117,17 +119,49 @@ class WatchHub(private val context: Context) {
     )
     val phone: StateFlow<PhoneLink> = finder.link
 
-    /** Emits an agent id whenever a fresh reply should be shown and played. */
-    private val _replies = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val replies: SharedFlow<String> = _replies.asSharedFlow()
-
     /** Small copies of pictures in recent answers, by attachment id. The phone sends them after the message. */
     private val _pictures = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     val pictures: StateFlow<Map<String, ImageBitmap>> = _pictures.asStateFlow()
 
+    /** The app is in front and the screen is on. */
     @Volatile var foreground = false
 
+    /** The person hasn't left the app. Stays true while the wrist is turned away and the screen rests. */
+    @Volatile var open = false
+        set(now) {
+            field = now
+            if (!now) speaker.stop()
+        }
+
+    /** The agent whose page is on screen, null on the other pages. Turning away from one that is talking stops it. */
+    @Volatile var shown: String? = null
+        set(now) {
+            val before = field
+            field = now
+            if (before != null && before != now && speaker.playing.value?.agent == before) speaker.stop()
+        }
+
+    /** Answers (by question) of which a part came while the person was elsewhere, so the rest isn't spoken either. */
+    private val missed = ConcurrentHashMap.newKeySet<String>()
+
+    /** Only then is an answer spoken by itself: the person is still with this agent, and looking or waiting for it. */
+    private fun isHere(agent: String, replyTo: String?) = open && shown == agent && (foreground || waiting.isFor(replyTo))
+
     private val prefs = context.getSharedPreferences("opencoms_watch", Context.MODE_PRIVATE)
+
+    /** What came while the person was elsewhere, newest last. Android may end the app before they look, so it's saved. */
+    private val _messages = MutableStateFlow(
+        prefs.getString("messages", null)?.let { runCatching { Protocol.json.decodeFromString(MESSAGES, it) }.getOrNull() }.orEmpty(),
+    )
+    val messages: StateFlow<List<WaitingMessage>> = _messages.asStateFlow()
+
+    @Synchronized
+    private fun changeMessages(f: (List<WaitingMessage>) -> List<WaitingMessage>) {
+        val now = f(_messages.value).takeLast(MOST_MESSAGES)
+        if (now == _messages.value) return
+        _messages.value = now
+        prefs.edit().putString("messages", Protocol.json.encodeToString(MESSAGES, now)).apply()
+    }
 
     /** Connected AIs, from the phone's agents.list.result; cached so the watch opens instantly. */
     private val _contacts = MutableStateFlow(loadContacts())
@@ -170,7 +204,8 @@ class WatchHub(private val context: Context) {
         phoneNode()?.let { send(Envelope.make(Types.PING, EmptyBody(), from = Senders.WATCH), it) }
     }
 
-    val updates = WatchUpdates(context, scope)
+    val recorder = Recorder(context, scope, ::phoneNode)
+    val updates = WatchUpdates(context, scope, recording = { recorder.now.value != null })
 
     /** What agents want to do that needs an OK, oldest deadline first. The phone keeps this up to date. */
     private val _approvals = MutableStateFlow(ApprovalsStateBody("none", "unavailable"))
@@ -301,12 +336,16 @@ class WatchHub(private val context: Context) {
     /** [node]: the phone it came from. */
     fun onEnvelope(env: Envelope, node: String? = null) {
         node?.let(finder::onHeard)
+        recorder.phoneSeen()
         val agent = env.agent ?: "demo"
         when (env.type) {
             Types.STATUS -> {
                 val s = env.bodyAs<StatusBody>()
                 s.about?.let { timeouts.remove(it)?.cancel() }
-                if (s.state == StatusStates.ERROR) waiting.over(s.about)
+                if (s.state == StatusStates.ERROR) {
+                    waiting.over(s.about)
+                    s.about?.let { missed -= it }
+                }
                 if (s.state == StatusStates.WORKING) s.about?.let { parts.onPause(it) }
                 val label = when (s.state) {
                     StatusStates.RECEIVED -> "Got it"
@@ -332,8 +371,8 @@ class WatchHub(private val context: Context) {
                 val upd = parts.onPart(part) ?: return
                 setState(agent) { it.copy(last = Emotions.reply(upd.shown).bySentence(), status = null, thinking = false, mood = part.emotion) }
                 if (part.seq == 0) buzz()
-                if (foreground || waiting.isFor(part.replyTo)) {
-                    if (part.seq == 0) _replies.tryEmit(agent)
+                if (!isHere(agent, part.replyTo)) missed += part.replyTo
+                if (part.replyTo !in missed) {
                     var first = upd.before
                     upd.speak.forEach { sp ->
                         val piece = Emotions.reply(sp.text, defaultEmotion = sp.emotion ?: "talking").bySentence()
@@ -344,7 +383,10 @@ class WatchHub(private val context: Context) {
             }
             Types.MSG_AGENT -> {
                 // Whatever the agent wrote, only a few sentences are spoken here. The text stays whole for "More".
-                val body = env.bodyAs<MsgAgentBody>().short()
+                val body = env.bodyAs<MsgAgentBody>().short().let { b ->
+                    // Never shown here (pictures come by themselves), and too big to keep.
+                    b.copy(attachments = b.attachments?.map { it.copy(thumb = null) })
+                }
                 body.replyTo?.let { timeouts.remove(it)?.cancel() }
                 deliver(agent, body, null, parts.onFinal(body.replyTo, body.spoken))
                 waiting.over(body.replyTo)
@@ -384,26 +426,45 @@ class WatchHub(private val context: Context) {
         val streamed = tail != null && tail != body.spoken
         setState(agent) { it.copy(last = body, status = note, thinking = false, mood = null) }
         if (!streamed) buzz()
-        val waited = waiting.isFor(body.replyTo)
-        Log.i(TAG, "answer from $agent, screen ${if (foreground) "on" else "off"}, ${if (waited) "waited for" else "not waited for"}")
-        if (foreground || waited) {
-            if (!streamed) _replies.tryEmit(agent)
+        val here = isHere(agent, body.replyTo)
+        val cut = body.replyTo?.let { missed.remove(it) } == true
+        Log.i(TAG, "answer from $agent, screen ${if (foreground) "on" else "off"}, ${if (here) "spoken" else "kept as a message"}")
+        if (here) {
             when {
                 body.spoken.isBlank() -> {}
-                !streamed -> aloud(body, agent, false, 0)
+                // Back in time for the end: from the start, or it makes no sense.
+                !streamed || cut -> aloud(body, agent, false, 0)
                 tail!!.isNotEmpty() -> {
                     val rest = Emotions.reply(tail).bySentence()
                     aloud(rest, agent, true, (body.segments.size - rest.segments.size).coerceAtLeast(0))
                 }
             }
+        } else {
+            changeMessages { it + WaitingMessage(agent, body) }
         }
-        if (!foreground) notify(agent, body)
+        if (!foreground) notify(agent, body, silent = here)
     }
 
     private val parts = dev.opencoms.protocol.PartTracker(short = true)
 
+    /** Shows and says the newest message that waits from [agent]. Older ones, and those of others, go on waiting. */
+    fun openMessage(agent: String) = showMessage(agent, _messages.value.lastOrNull { it.agent == agent }?.body)
+
+    /** From a notification, which brings its message along: Android may have ended the app since it came. */
+    fun openMessage(agent: String, encoded: String?) =
+        encoded?.let { runCatching { Protocol.json.decodeFromString(MsgAgentBody.serializer(), it) }.getOrNull() }?.let { showMessage(agent, it) } ?: openMessage(agent)
+
+    private fun showMessage(agent: String, body: MsgAgentBody?) {
+        if (body != null) setState(agent) { it.copy(last = body, status = null, mood = null, opened = SystemClock.elapsedRealtime()) }
+        play(agent)
+    }
+
+    /** The answer on this agent's page, once more. */
     fun play(agent: String) {
-        val body = _states.value[agent]?.last?.takeIf { it.spoken.isNotBlank() } ?: return
+        val last = _states.value[agent]?.last ?: return
+        changeMessages { all -> all.filterNot { it.agent == agent && it.body == last } }
+        NotificationManagerCompat.from(context).cancel(agent.hashCode())
+        val body = last.takeIf { it.spoken.isNotBlank() } ?: return
         speaker.speak(body, Cast.byId(agent), agent = agent)
     }
 
@@ -416,10 +477,11 @@ class WatchHub(private val context: Context) {
         }
     }
 
-    private fun notify(agent: String, body: MsgAgentBody) {
+    private fun notify(agent: String, body: MsgAgentBody, silent: Boolean) {
         val contact = _contacts.value.firstOrNull { it.id == agent }
         val open = Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_PLAY, true)
-        post(agent.hashCode(), contact?.name ?: "OpenComs", body.summary, body.spoken.ifBlank { body.summary }, contact?.kind, open, Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_CHAT_ON_PHONE, agent))
+            .putExtra(WatchActivity.EXTRA_MESSAGE, Protocol.json.encodeToString(MsgAgentBody.serializer(), body))
+        post(agent.hashCode(), contact?.name ?: "OpenComs", body.summary, body.spoken.ifBlank { body.summary }, contact?.kind, open, Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_CHAT_ON_PHONE, agent), silent = silent)
     }
 
     /** Vibrates like a call for up to a minute. Wear OS has no full-screen notifications, so this is a normal one that insists. */
@@ -526,6 +588,8 @@ class WatchHub(private val context: Context) {
         const val ACK_TIMEOUT_MS = 10_000L
         /** each takes under 1 MB once unpacked */
         private const val PICTURES = 12
+        private const val MOST_MESSAGES = 50
+        private val MESSAGES = kotlinx.serialization.builtins.ListSerializer(WaitingMessage.serializer())
     }
 }
 
@@ -542,6 +606,7 @@ class WatchListenerService : WearableListenerService() {
             when (event.path) {
                 Protocol.WEAR_PATH -> hub.onEnvelope(Envelope.decode(event.data), event.sourceNodeId)
                 OpenWire.ANSWER_PATH -> hub.opener.onAnswer(event.data)
+                RecorderWire.PATH_DO -> hub.recorder.onDo(event.data.decodeToString())
             }
         } catch (e: Exception) {
             Log.w(WatchHub.TAG, "bad envelope", e)

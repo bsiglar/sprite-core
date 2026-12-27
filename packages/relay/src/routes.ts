@@ -5,7 +5,7 @@
  */
 import { makeEnvelope, validateEnvelope, type Envelope } from "./envelope.js";
 import type { Hub } from "./hub.js";
-import { authInPair, claimCode, refreshCode, removeDevice, type PairRecord, type Side } from "./store.js";
+import { authInPair, claimCode, refreshCode, removeDevice, renewMcpSecret, type PairRecord, type Side } from "./store.js";
 
 export interface PairHost {
   hub: Hub;
@@ -86,11 +86,11 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
   // GET envelopes?wait=25 (long poll)
   if (method === "GET" && action === "envelopes") {
     const deadline = Date.now() + Math.min(Number(req.wait ?? 0) || 0, 55) * 1000;
-    let pending = hub.store.pending(pair.id, side);
+    let pending = hub.waiting(pair.id, side);
     while (!pending.length && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 100));
       if (h.gone?.()) break;
-      pending = hub.store.pending(pair.id, side);
+      pending = hub.waiting(pair.id, side);
     }
     return answer(200, { envelopes: pending, ...online() });
   }
@@ -113,7 +113,7 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
   if (method === "POST" && action === "leave" && auth.device) {
     const b = (await req.json()) as { pushToken?: string } | undefined;
     if (removeDevice(pair, auth.device, b?.pushToken)) {
-      hub.store.clear(pair.id, "device");
+      hub.clear(pair.id, "device");
       hub.drainMcpInbox(pair.id);
     }
     h.save();
@@ -127,6 +127,16 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
     return answer(200, { code: pair.code, codeExpiresAt: pair.codeExpiresAt });
   }
 
+  // The address agents use (/mcp/<pair>/<secret>). GET shows it, POST makes a new one, for when it leaked.
+  if (action === "mcp-url" && (method === "GET" || method === "POST")) {
+    if (method === "POST") {
+      renewMcpSecret(pair);
+      h.save();
+      h.log?.(`pair ${pair.id} has a new address for agents`);
+    }
+    return answer(200, { mcpUrl: h.mcpUrl(pair) });
+  }
+
   if (method === "GET" && !action) {
     return answer(200, {
       pair: pair.id, secure: pair.secure, devices: pair.devices.map((d) => ({ name: d.name, hasKey: !!d.devicePub })),
@@ -137,6 +147,7 @@ export async function routePair(h: PairHost, pair: PairRecord, req: PairRequest)
 
   // DELETE: unlink (either side) revokes everything
   if (method === "DELETE" && !action) {
+    for (const s of ["bridge", "device"] as const) hub.clear(pair.id, s);
     await h.forget();
     h.log?.(`pair ${pair.id} unlinked`);
     return answer(200, { ok: true });

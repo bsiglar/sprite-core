@@ -129,7 +129,7 @@ describe("routing", () => {
     await b.next((m) => m.ctl === "accepted");
     expect(pusher.sent).toHaveLength(1);
     expect(pusher.sent[0]!.tokens).toEqual(["fcm-123"]);
-    expect(pusher.sent[0]!.payload).toMatchObject({ id: reply.id, type: "msg.agent", summary: "Hi." });
+    expect(pusher.sent[0]!.payload).toEqual({ pair: p.pair, id: reply.id });
 
     const polled = await api(`/v0/pairs/${p.pair}/envelopes?wait=1`, { token: p.deviceToken });
     expect(polled.json.envelopes.map((e: Envelope) => e.id)).toEqual([reply.id]);
@@ -198,6 +198,24 @@ describe("remote MCP", () => {
   }
   const parse = (r: any) => JSON.parse(r.content[0].text);
 
+  it("either side can see the address for agents and replace it", async () => {
+    const p = await pairUp();
+    const other = await pairUp();
+    const path = `/v0/pairs/${p.pair}/mcp-url`;
+    for (const token of [p.deviceToken, p.bridgeToken]) expect((await api(path, { token })).json).toEqual({ mcpUrl: p.mcpUrl });
+    expect((await api(path)).status).toBe(401);
+    expect((await api(path, { method: "POST", token: other.deviceToken })).status).toBe(401);
+
+    const made = await api(path, { method: "POST", token: p.deviceToken });
+    expect(made.status).toBe(200);
+    expect(made.json.mcpUrl).not.toBe(p.mcpUrl);
+    expect((await api(path, { token: p.bridgeToken })).json).toEqual(made.json);
+    expect((await fetch(p.mcpUrl, { method: "POST", body: "{}" })).status).toBe(401);
+    const c = await mcpClient(made.json.mcpUrl);
+    expect((await c.listTools()).tools.length).toBe(6);
+    await c.close();
+  });
+
   it("lists the six tools and rejects a wrong secret", async () => {
     const p = await pairUp();
     const c = await mcpClient(p.mcpUrl);
@@ -228,6 +246,7 @@ describe("remote MCP", () => {
     const d = openWs(p.deviceToken);
     await d.ready;
     const c = await mcpClient(p.mcpUrl);
+    expect(c.getInstructions()).toContain("notify_me");
     const ring = async () => ((await c.callTool({ name: "notify_me", arguments: { text: "Disk is full.", urgent: "The server is down" } })).content as { text: string }[])[0]!.text;
     expect(JSON.parse(await ring()).urgent).toContain("ring");
     expect((await d.next((m) => m.type === "msg.agent")).body.urgent).toBe("The server is down");

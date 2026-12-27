@@ -1,28 +1,31 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline";
+import { createInterface as createPrompt } from "node:readline/promises";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { showPairing } from "./qr.js";
 import { generateKeyPair, startRelay, type AgentMsgBody, type AskBody, type Envelope, type StatusBody } from "@opencoms/relay";
 import { isToolName } from "./adapters/grok-tools.js";
-import { allAdapters, detectAdapters, linkedAdapters, openClawGateway } from "./adapters/index.js";
+import { allAdapters, detectAdapters, linkedAdapters, lookAgain, openClawGateway } from "./adapters/index.js";
 import { ModelDesk } from "./models.js";
 import { ApprovalDesk } from "./approvals.js";
 import { OpenClawApprovals } from "./openclaw-approvals.js";
 import { Bridge, type BridgeOptions } from "./bridge.js";
 import { addInstallDirs, SetupHost } from "./setup.js";
-import { takeOver } from "./single.js";
+import { isRunning, takeOver } from "./single.js";
+import { findStartup } from "./startup.js";
 import { assignCharacters, defaultCharactersDir, loadCharacters } from "./characters.js";
-import { configDir, filesDir, loadConfig, saveConfig, updateConfig, workDir, type BridgeConfig, type PairState } from "./config.js";
+import { configDir, filesDir, loadConfig, saveConfig, updateConfig, keepActing, workDir, type BridgeConfig, type PairState } from "./config.js";
 import { DeviceClient } from "./device.js";
 import { BodyCrypto } from "./link.js";
-import { createPair, lanAddress, lanAddresses, newCode, PairingGone, type PairCode } from "./pairing.js";
+import { agentAddress, createPair, lanAddress, lanAddresses, newCode, PairingGone, type PairCode } from "./pairing.js";
 import { startQuickTunnel } from "./tunnel.js";
 import { chooseRelay, keepRelay, relayReachable } from "./relay-choice.js";
 import { linkAccount, showAccounts, testAgent } from "./accounts/link-flow.js";
 import { accountById } from "./accounts/index.js";
+import { isLocalAgent, localAddress } from "./accounts/local.js";
 import { canUpdate, connectLauncher, type LauncherLink } from "./update/worker.js";
 import { launch, LAUNCHED } from "./update/launcher.js";
 import { Updater } from "./update/updater.js";
@@ -35,18 +38,22 @@ Usage
                                 Keep it running while you use the AIs on this computer.
 
 Without the phone
-  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot
+  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot,
+                                or an agent here: openclaw | hermes | ollama | lmstudio
   npx opencoms accounts         Which subscriptions are linked on this computer
   npx opencoms unlink <account> Stop using that subscription
   npx opencoms setup            Show a new pairing code, then run
   npx opencoms agents           Show which agents were found on this machine
   npx opencoms tools allow <server__tool>   Let Grok use a connected (MCP) tool; it can't ask first.
-                                \`tools\` alone lists them, \`tools refuse\` takes one back
-  npx opencoms say "text"       Send a message to your wrist
+                                \`tools\` alone lists them, \`tools refuse\` takes one back.
+                                \`tools allow commands\` lets it run commands and change files
+  npx opencoms say "text"       Send a message to your phone and watch, from any script or agent.
+                                --agent <id> says who it's from. --urgent "why" can ring the phone
+                                like a call, if you allowed that agent to in Settings > Urgent calls
   npx opencoms ask "question" [--options "Yes,No"]
   npx opencoms simulate <opencoms://pair?...>   Terminal stand-in for the phone app
   npx opencoms relay            Run a standalone relay (self-hosting)
-  npx opencoms mcp-url          Print your personal MCP connector URL
+  npx opencoms mcp-url          Print your personal MCP connector URL (--new replaces it)
   npx opencoms reset            Forget the pairing
 
 Options
@@ -60,10 +67,13 @@ Options
   --agent <id>      Default agent (openrouter, openclaw, claude-code, codex, grok, echo)
   --characters <dir>  Folder of characters/<id>/character.json
   --new             Make a new pairing even if one exists
+  --version         Show which version runs here
   --no-update       Stay on this version (or set OPENCOMS_NO_UPDATE=1). Normally OpenComs updates
                     itself between messages, and goes back if a new version doesn't work.
   --yes             link/setup: don't ask before installing or signing in
   --no-browser      don't open the pairing QR page in your browser
+  --url <address>   link openclaw, hermes, ollama or lmstudio when it runs on another computer;
+                    asks for its token or key
   --codex           link chatgpt: use the Codex CLI instead of Sign in with ChatGPT
 
 Your subscriptions (no API keys, uses the plan you already pay for):
@@ -73,13 +83,18 @@ Your subscriptions (no API keys, uses the plan you already pay for):
   Copilot      GitHub Copilot  Copilot CLI (\`copilot login\`)
   Gemini       not possible: Google forbids other apps using its subscription sign-in; use an AI Studio key
 
+Agents that run on this computer (link them in the phone app or with \`link\`):
+  Hermes       its API server on 127.0.0.1:8642 (API_SERVER_ENABLED and API_SERVER_KEY in Hermes' .env)
+  Ollama       127.0.0.1:11434 or OLLAMA_HOST
+  LM Studio    its server on 127.0.0.1:1234 (\`lms server start\`)
+
 Also found automatically:
   OpenClaw     gateway on 127.0.0.1:18789 with chatCompletions enabled (OPENCLAW_GATEWAY_URL/TOKEN)
   OpenRouter   OPENROUTER_API_KEY            (model: OPENROUTER_MODEL, default openrouter/auto)
   Grok API     XAI_API_KEY                   (model: XAI_MODEL, default grok-4.7)
   Echo         always on, for testing pairing`;
 
-const { values: flags, positionals } = parseArgs({
+const readArgs = () => parseArgs({
   allowPositionals: true,
   options: {
     relay: { type: "string" },
@@ -92,15 +107,29 @@ const { values: flags, positionals } = parseArgs({
     agent: { type: "string" },
     characters: { type: "string" },
     options: { type: "string" },
+    urgent: { type: "string" },
     new: { type: "boolean" },
     name: { type: "string" },
     yes: { type: "boolean", short: "y" },
     "no-browser": { type: "boolean" },
     codex: { type: "boolean" },
+    url: { type: "string" },
     "no-update": { type: "boolean" },
+    background: { type: "boolean" }, // started by the computer (startup.ts)
     help: { type: "boolean", short: "h" },
+    version: { type: "boolean", short: "v" },
   },
 });
+
+function argsOrExit() {
+  try {
+    return readArgs();
+  } catch (e) {
+    console.error(`${(e as Error).message.split(". ")[0]}.\nSee npx opencoms --help`);
+    process.exit(2);
+  }
+}
+const { values: flags, positionals } = argsOrExit();
 
 const cmd = positionals[0] ?? "start";
 const BRIDGE_VERSION = (createRequire(import.meta.url)("../package.json") as { version: string }).version;
@@ -119,14 +148,16 @@ process.stdout.on("error", (e: NodeJS.ErrnoException) => {
 async function main() {
   const updates = canUpdate(import.meta.url) && !flags["no-update"] && !process.env.OPENCOMS_NO_UPDATE;
   if (updates && !process.env[LAUNCHED]) {
-    const longRunning = !flags.help && (cmd === "start" || cmd === "setup");
-    const code = await launch({ own: { version: BRIDGE_VERSION, cli: fileURLToPath(import.meta.url) }, args: process.argv.slice(2), longRunning, log });
+    const longRunning = !flags.help && !flags.version && (cmd === "start" || cmd === "setup");
+    const code = await launch({ own: { version: BRIDGE_VERSION, cli: fileURLToPath(import.meta.url) }, args: process.argv.slice(2), longRunning, background: flags.background, log });
     if (code !== null) process.exit(code);
   }
   if (flags.help || cmd === "help") return console.log(HELP);
+  if (flags.version) return console.log(BRIDGE_VERSION);
   const cfg = loadConfig();
   if (!cfg.keys) {
     cfg.keys = generateKeyPair();
+    cfg.acts = [];
     cfg.quick = true; // only on a computer that is new to OpenComs: nobody's AI changes with an update
     saveConfig(cfg);
   }
@@ -141,9 +172,13 @@ async function main() {
     case "setup": {
       const ids = positionals.slice(1).flatMap((x) => x.split(",")).filter(Boolean);
       if (!ids.length && cmd === "link") return showAccounts();
+      if (flags.url && !(ids.length === 1 && (await saveAddress(ids[0]!, flags.url)))) {
+        process.exitCode = 1;
+        return console.log("Usage: npx opencoms link <openclaw|hermes|ollama|lmstudio> --url <its address>");
+      }
       let linked = 0;
       for (const id of ids) {
-        if (!(await linkAccount(id, { yes: flags.yes, codex: flags.codex, cfg: cfg.agents ?? {}, workDir: workDir() }))) continue;
+        if (!(await linkAccount(id, { yes: flags.yes, codex: flags.codex, cfg: loadConfig().agents ?? {}, workDir: workDir() }))) continue;
         linked++;
         updateConfig((c) => (c.accounts = { ...c.accounts, [accountById(id)!.id]: "on" }));
       }
@@ -157,13 +192,14 @@ async function main() {
     }
     case "unlink": {
       const a = accountById(positionals[1] ?? "");
-      if (a?.planLink) updateConfig((c) => (c.accounts = { ...c.accounts, [a.id]: "off" }));
+      if (a?.planLink || a?.local) updateConfig((c) => (c.accounts = { ...c.accounts, [a.id]: "off" }));
       if (a?.id === "chatgpt") {
         unlinkChatGpt();
         return console.log("ChatGPT sign-in removed from this computer. To fully revoke it: ChatGPT > Settings > Security and login > Login connections > OpenComs > Disconnect.");
       }
       if (a?.login) return console.log(`OpenComs won't use ${a.name} any more. You're still signed in to ${a.name}'s own app on this computer.`);
-      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot>");
+      if (a?.local) return console.log(`OpenComs won't use ${a.name} any more. ${a.name} itself is unchanged.`);
+      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|openclaw|hermes|ollama|lmstudio>");
     }
     case "agents": {
       const found = await detectAdapters(allAdapters(cfg.agents, workDir()));
@@ -175,15 +211,19 @@ async function main() {
     case "tools": {
       const [, act, ...names] = positionals;
       if (act === "allow" || act === "refuse") {
-        const bad = names.filter((n) => !isToolName(n));
+        const commands = names.includes("commands");
+        const bad = names.filter((n) => n !== "commands" && !isToolName(n));
         if (!names.length || bad.length) return console.log(`Name each tool exactly, as server__tool${bad.length ? `. Not a tool name: ${bad.join(", ")}` : ""}`);
         updateConfig((c) => {
           const now = new Set(c.tools?.["grok-build"] ?? []);
-          for (const n of names) if (act === "allow") now.add(n); else now.delete(n);
+          for (const n of names) if (n !== "commands") act === "allow" ? now.add(n) : now.delete(n);
+          if (commands) c.acts = act === "allow" ? ["grok-build"] : [];
           c.tools = { ...c.tools, "grok-build": [...now].sort() };
         });
       }
-      const open = loadConfig().tools?.["grok-build"] ?? [];
+      const { tools, acts, pairing } = loadConfig();
+      const open = tools?.["grok-build"] ?? [];
+      console.log((acts ? acts.includes("grok-build") : !!pairing?.deviceName) ? "Grok may run commands and change files through OpenComs, without asking." : "Grok may not run commands or change files through OpenComs.");
       return console.log(open.length ? `Connected tools Grok may use through OpenComs, without asking:\n  ${open.join("\n  ")}` : "Grok may not use any connected tool through OpenComs.");
     }
     case "say":
@@ -197,10 +237,31 @@ async function main() {
       return log(`relay listening on :${r.port}`);
     }
     case "mcp-url":
-      if (!cfg.pairing?.mcpUrl) return console.log("Not paired yet. Run `npx opencoms` first.");
-      console.log(cfg.pairing.mcpUrl);
-      if (cfg.pairing.mcpUrl.startsWith("http://")) console.log("(This is a LAN URL; Claude/ChatGPT connectors need a hosted https relay.)");
+      if (!cfg.pairing) return console.log("Not paired yet. Run `npx opencoms` first.");
+      let url = cfg.pairing.mcpUrl;
+      try {
+        const now = await agentAddress(cfg.pairing, flags.new);
+        if (now !== url) updateConfig((c) => void (c.pairing && (c.pairing.mcpUrl = now)));
+        url = now;
+      } catch (e) {
+        if (flags.new || !url) {
+          console.error(`Couldn't get ${flags.new ? "a new" : "the"} address: ${(e as Error).message}`);
+          process.exit(1);
+        }
+        console.error("(Couldn't ask the relay, so this may be an old address.)");
+      }
+      console.log(url);
+      if (url.startsWith("http://")) console.log("(This is a LAN URL; Claude/ChatGPT connectors need a hosted https relay.)");
       return;
+    case "startup": {
+      const act = positionals[1];
+      const s = findStartup(PACKAGE);
+      if (!s) return console.log("This copy can't start with the computer. It works for `npx opencoms` on Windows, Mac and Linux with systemd.");
+      if (act === "on" && !cfg.pairing?.deviceName) return console.log("Pair your phone first: run `npx opencoms`.");
+      if (act === "on") await s.turnOn(startArgs());
+      if (act === "off") await s.turnOff(await isRunning());
+      return console.log((await s.isOn()) ? "OpenComs starts when you sign in to this computer." : "OpenComs doesn't start by itself.");
+    }
     case "reset":
       delete cfg.pairing;
       saveConfig(cfg);
@@ -209,6 +270,37 @@ async function main() {
       console.log(HELP);
       process.exitCode = 1;
   }
+}
+
+/** The folder of the package this runs from. */
+const PACKAGE = resolve(fileURLToPath(new URL("..", import.meta.url)));
+
+/** What this run was told that isn't saved anywhere else, for starting with the computer. */
+function startArgs(): string[] {
+  const relay = flags.relay ?? process.env.OPENCOMS_RELAY;
+  return [
+    ...(relay ? ["--relay", relay] : []),
+    ...(flags.agent ? ["--agent", flags.agent] : []),
+    ...(flags.characters ? ["--characters", resolve(flags.characters)] : []),
+    ...(flags["no-update"] || process.env.OPENCOMS_NO_UPDATE ? ["--no-update"] : []),
+  ];
+}
+
+/** For a local agent that isn't at its usual place. The key is typed in, so it doesn't stay in the terminal's history. */
+async function saveAddress(vendor: string, url: string): Promise<boolean> {
+  const id = accountById(vendor)?.id;
+  if (!id || !isLocalAgent(id) || !/^https?:\/\/./i.test(url)) return false;
+  let key = "";
+  if (id !== "ollama") {
+    const rl = createPrompt({ input: process.stdin, output: process.stdout });
+    key = (await rl.question(`${accountById(id)!.name}'s ${id === "openclaw" ? "token" : "key"} (Enter for none): `)).trim();
+    rl.close();
+  }
+  updateConfig((c) => {
+    const old = c.agents?.[id];
+    c.agents = { ...c.agents, [id]: { ...old, url, ...(key ? { [id === "openclaw" ? "token" : "apiKey"]: key } : {}) } };
+  });
+  return true;
 }
 
 /** Windows: is our inbound firewall rule already there? (netsh exits 1 when it isn't) */
@@ -246,17 +338,22 @@ async function startLocalRelay(host: string) {
 
 async function start(cfg: BridgeConfig) {
   log(`OpenComs ${BRIDGE_VERSION}`);
+  const background = !!flags.background;
+  // Nobody is there to scan a code.
+  if (background && !cfg.pairing?.deviceName) process.exit(0);
   const launcher = await connectLauncher();
   const relaunched = !!launcher?.init.relaunched;
   let running: Bridge | undefined;
-  const { replaced } = await takeOver({
+  const lock = await takeOver({
+    polite: background,
     onTakeover: () => {
       log("OpenComs was started again in another window, so this one stopped.");
       running?.stop();
       process.exit(0);
     },
   });
-  if (replaced) {
+  if (!lock) process.exit(0); // already running
+  if (lock.replaced) {
     log("OpenComs was already running in another window. That one has stopped; this one takes over.");
     cfg = loadConfig(); // it may have saved something since we started
   }
@@ -308,9 +405,10 @@ async function start(cfg: BridgeConfig) {
     link = p.link;
   };
   if (!cfg.pairing || flags.new || cfg.pairing.relayUrl !== relayUrl || cfg.pairing.secure !== secure) {
+    if (background) process.exit(0);
     await pairAnew();
-  } else if (relaunched && cfg.pairing.deviceName) {
-    // Just updated: the phone is paired, and nobody is here to scan anything.
+  } else if ((relaunched || background) && cfg.pairing.deviceName) {
+    // Just updated, or started by the computer: the phone is paired, and nobody is here to scan anything.
   } else if (!cfg.pairing.deviceName || (secure && !cfg.pairing.verified) || cmd === "setup") {
     // setup always shows a code: the phone may have been reset or reinstalled
     if (cfg.pairing.deviceName && !cfg.pairing.verified) log("Scan this code once with the phone app, so the phone can set up AIs on this computer. Chatting works either way.");
@@ -331,9 +429,11 @@ async function start(cfg: BridgeConfig) {
 
   const every = allAdapters(cfg.agents, workDir(), filesDir());
   const allowedTools = (id: string) => (loadConfig().tools?.[id] ?? []).filter(isToolName);
-  for (const a of every) if (a.listTools) a.allowedTools = () => allowedTools(a.id);
+  const mayAct = (id: string) => !!loadConfig().acts?.includes(id);
+  for (const a of every) if (a.listTools) (a.allowedTools = () => allowedTools(a.id)), (a.mayAct = () => mayAct(a.id));
   const chars = loadCharacters(flags.characters ?? defaultCharactersDir());
   const findAgents = async () => {
+    lookAgain(every, loadConfig().agents);
     const adapters = await linkedAdapters(every, loadConfig().accounts);
     assignCharacters(adapters, chars);
     log(`agents: ${adapters.map((a) => a.name + (a.auth === "subscription" ? " (your plan)" : "")).join(", ")}`);
@@ -341,21 +441,28 @@ async function start(cfg: BridgeConfig) {
     return adapters;
   };
   const adapters = await findAgents();
+  keepActing(cfg.pairing?.deviceName ? adapters.filter((a) => a.listTools).map((a) => a.id) : []);
 
   const crypto = new BodyCrypto(secure, pairing.pair, cfg.keys!.priv, pairing.devicePub);
   const updater = launcher && !(choice.mode === "local" && choice.tunnel) ? makeUpdater(launcher, () => bridge) : undefined;
+  // The relay in this window has an address that can change, which would unpair the phone.
+  const starter = local ? undefined : findStartup(PACKAGE);
   const setup = new SetupHost({
     updater,
+    startup: starter && { isOn: () => starter.isOn(), set: (on) => (on ? starter.turnOn(startArgs()) : starter.turnOff(background)) },
     allowed: () => secure && !!loadConfig().pairing?.verified,
     choices: () => loadConfig().accounts ?? {},
     choose: (id, v) => void updateConfig((c) => (c.accounts = { ...c.accounts, [id]: v })),
     refresh: async () => bridge.setAdapters(await findAgents()),
-    test: (id, signal) => testAgent(accountById(id)!.agents[0]!, cfg.agents ?? {}, workDir(), signal),
+    test: (id, signal) => testAgent(accountById(id)!.agents[0]!, loadConfig().agents ?? {}, workDir(), signal),
     usage: async (id) => bridge.usage(id),
     version: BRIDGE_VERSION,
     log,
   });
-  const claw = openClawGateway(cfg.agents?.openclaw);
+  const gateway = localAddress("openclaw", cfg.agents);
+  // One at the usual address without a token needs no settings: it was just found.
+  const known = openClawGateway(cfg.agents?.openclaw) || gateway.optIn || adapters.some((x) => x.kind === "openclaw");
+  const claw = known ? { url: gateway.url, token: gateway.key } : undefined;
   const mayDecide = () => secure && !!loadConfig().pairing?.verified;
   const openclaw = claw && secure ? new OpenClawApprovals({
     ...claw,
@@ -371,6 +478,7 @@ async function start(cfg: BridgeConfig) {
     openclaw,
     modes: { get: (id) => loadConfig().modes?.[id], set: (id, mode) => void updateConfig((c) => (c.modes = { ...c.modes, [id]: mode })) },
     tools: { get: allowedTools, set: (id, tools) => void updateConfig((c) => (c.tools = { ...c.tools, [id]: tools })) },
+    acts: { get: mayAct, set: (id, on) => void updateConfig((c) => (c.acts = [...(c.acts ?? []).filter((x) => x !== id), ...(on ? [id] : [])])) },
     log,
   });
   const models = new ModelDesk({
@@ -392,6 +500,7 @@ async function start(cfg: BridgeConfig) {
     approvals,
     models,
     filesDir: filesDir(),
+    outboxFile: join(configDir(), "outbox.json"),
     memory: launcher?.init.memory as BridgeOptions["memory"],
     ...pairingHooks(cfg, pairing, (name) => log(`✓ Paired with ${name}. Do the rest in the phone app, and leave this running.`)),
   });
@@ -405,7 +514,7 @@ async function start(cfg: BridgeConfig) {
   }
   if (relaunched) log(`OpenComs ${BRIDGE_VERSION} is running.`);
   void setup.state().catch(() => {}); // ready to answer the phone
-  log(`MCP connector URL: ${pairing.mcpUrl}`);
+  log("For agents that run elsewhere: npx opencoms mcp-url");
   if (link) showQr(link);
   console.log('Type "qr" + Enter to show a new pairing QR, "say <text>" to ping your wrist, Ctrl+C to quit.');
 
@@ -458,7 +567,7 @@ function pairingHooks(cfg: BridgeConfig, p: PairState, onPaired: (name: string) 
         c.pairing.deviceName = deviceName;
         c.pairing.verified = verified;
         // What one phone allowed doesn't carry over to another.
-        if (devicePub !== c.pairing.devicePub) (delete c.modes, delete c.tools);
+        if (devicePub !== c.pairing.devicePub) (delete c.modes, delete c.tools, c.acts = []);
         if (devicePub) c.pairing.devicePub = devicePub;
         delete c.pairing.claim;
       });
@@ -474,7 +583,7 @@ async function sayOrAsk(cfg: BridgeConfig, kind: "say" | "ask", text: string) {
   const bridge = new Bridge({ relayUrl: p.relayUrl, pair: p.pair, token: p.bridgeToken, crypto: new BodyCrypto(p.secure, p.pair, cfg.keys!.priv, p.devicePub), adapters: [], answersOnly: true });
   // The running bridge owns the phone's messages. `say` only sends; `ask` listens for its own answer.
   if (kind === "say") {
-    await bridge.say(text, flags.agent ?? "echo");
+    await bridge.say(text, flags.agent ?? "echo", { urgent: flags.urgent });
     console.log("sent");
   } else {
     await bridge.start();
