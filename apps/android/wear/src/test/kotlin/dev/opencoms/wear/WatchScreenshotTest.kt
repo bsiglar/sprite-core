@@ -318,22 +318,61 @@ class WatchScreenshotTest {
         claude(AgentState()); listening = true; settle(); sees("Let go to send"); shot("16-logo-listening")
     }
 
-    /** Who it goes to and the whole text come before the buttons. */
-    @Test fun approve() {
-        val a = Approval("1", "h", "openclaw:mail", "Mail", "Send an email", "Email about Saturday's drive", listOf("sam@example.com"), 1,
-            "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map.", System.currentTimeMillis() + 290_000, true, "open")
+    private fun asks(a: Approval) { force("_approvals", ApprovalsStateBody("a_1", "on", items = listOf(a))); settle() }
+
+    private fun email(text: String, vararg to: String = arrayOf("sam@example.com"), count: Int = to.size, canAllow: Boolean = true) =
+        Approval("1", text, "openclaw:mail", "Mail", "Send an email", "Email about Saturday's drive", to.toList(), count, text, System.currentTimeMillis() + 290_000, canAllow, "open")
+
+    private fun command(text: String, about: String) =
+        Approval("2", text, "claude-code", "Claude", "Run a command", about, text = text, expiresAt = System.currentTimeMillis() + 290_000, canAllow = true, state = "open")
+
+    /** Both answers are whole and on the round part of the screen, without a swipe. */
+    private fun answersInReach() {
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val r = root.width / 2
+        for (word in listOf("Deny", "Allow")) {
+            val b = rule.onNodeWithText(word).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            // the corners are round, so the middle of each side counts
+            for ((x, y) in listOf(b.left to b.center.y, b.right to b.center.y, b.center.x to b.top, b.center.x to b.bottom)) {
+                assertTrue("$word reaches past the edge", kotlin.math.hypot(x - root.center.x, y - root.center.y) <= r)
+            }
+        }
+    }
+
+    private fun approvals(size: String) {
         show()
-        force("_approvals", ApprovalsStateBody("a_1", "on", items = listOf(a))); settle()
-        sees("Mail needs your OK"); sees("Send an email"); shot("approval1-top")
+        val long = (1..40).joinToString("\n") { "Line $it of the email Mail wants to send." }
+        asks(command("dir", "List files")); answersInReach(); sees("Run a command"); shot("approval1-command$size")
+        rule.onNodeWithText("Read all", substring = true).assertDoesNotExist()
+        asks(command("Get-ChildItem -Path C:\\Users\\me\\Documents -Recurse -Filter *.pdf | Where-Object { \$_.LastWriteTime -gt (Get-Date).AddDays(-30) } | Copy-Item -Destination D:\\Backup", "Copy last month's PDFs to the backup drive"))
+        answersInReach(); shot("approval2-long-command$size")
+        asks(email("Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map.")); answersInReach(); shot("approval3-email$size")
+        asks(email(long, "a.very.long.name.indeed@example.com", "sam@example.com", count = 12)); answersInReach(); shot("approval4-long-email$size")
+        rule.onNodeWithText("and 11 more", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Read all", substring = true).performClick(); settle()
+        answersInReach(); shot("approval5-read-all$size")
+        repeat(12) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.55f, endY = height * 0.05f) }; settle() }
+        answersInReach(); shot("approval6-read-all-end$size")
+    }
+
+    /** Who, what and both answers are on one screen. All of a long one is a tap away. */
+    @Test fun approve() {
+        approvals("")
+        rule.onNodeWithText("Back").performClick(); settle(); sees("Later")
+        asks(email("Hi Sam"))
+        rule.onNodeWithContentDescription("Mail needs your OK", substring = true).performClick(); settle()
         rule.onNodeWithContentDescription("Open on phone").performClick(); settle()
         assertEquals("1", hub.opener.state.value?.request?.ask)
-        hub.opener.close(); settle(); sees("Mail needs your OK")
-        repeat(3) { rule.onRoot().performTouchInput { swipeUp() }; settle() }
-        sees("Deny"); sees("Allow"); shot("approval2-end")
+        hub.opener.close(); settle()
+        rule.onNodeWithText("Back").performClick(); settle()
+        asks(email("Hi all", canAllow = false)); sees("Deny"); rule.onNodeWithText("Allow").assertDoesNotExist(); shot("approval7-deny-only")
         rule.onNodeWithText("Later").performClick(); settle()
-        rule.onNodeWithText("Allow").assertDoesNotExist(); sees("Hold to talk to Claude")
+        rule.onNodeWithText("Deny").assertDoesNotExist(); sees("Hold to talk to Claude")
         force("_approvals", ApprovalsStateBody("none", "unavailable"))
     }
+
+    @Config(qualifiers = "w192dp-h192dp-small-notlong-round-watch-xhdpi")
+    @Test fun approveOnSmallWatch() = approvals("-small").also { force("_approvals", ApprovalsStateBody("none", "unavailable")) }
 
     /** The words stay up for as long as they're being spoken. */
     @Test fun replyStaysWhileSpoken() {
@@ -698,10 +737,10 @@ class WatchScreenshotTest {
     @Config(qualifiers = "w192dp-h192dp-small-notlong-notround-watch-xhdpi")
     @Test fun squareHint() { hintSeen(false); show(); hint().assertIsDisplayed(); shot("14-hint-square") }
 
-    /** Light and dark logos, one without a logo, and a long name. */
+    /** Light and dark logos, three that need a tag, one without a logo, and a long name. */
     @Test fun faces() {
         val all = listOf("claude" to "Claude", "chatgpt" to "ChatGPT", "codex" to "Codex", "gemini" to "Gemini", "grok" to "Grok", "hermes" to "Hermes",
-            "openclaw" to "OpenClaw", "openrouter" to "OpenRouter", "copilot" to "Copilot", "computer" to "My computer")
+            "openclaw" to "OpenClaw", "openrouter" to "OpenRouter", "copilot" to "Copilot", "microsoft365" to "Microsoft 365", "computer" to "My computer")
         force("_contacts", all.map { (kind, name) -> Contact("pc:$kind", name, kind) })
         show()
         for ((kind, name) in all) { sees("Hold to talk to $name"); shot("face-$kind"); next() }

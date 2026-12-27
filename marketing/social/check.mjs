@@ -42,9 +42,9 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
     if (FINE.some((ok) => ok.test(post))) continue;
     for (const [bad, why] of NEVER) if (bad.test(post)) problems.push(`${where}: ${why}`);
   }
-  // A post with a finished video has to credit its music, somewhere before the next heading.
+  // A post with a finished video has to credit its music, somewhere before the next heading. A clip marked "effects only" has no music in it.
   for (const part of text.split(/^#{2,3} /m))
-    if (/^(\d+ · )?.*(video|clip): `/m.test(part) && !part.startsWith("Pictures and videos") && !part.includes(CREDIT))
+    if (/^(\d+ · )?.*(video|clip): `/m.test(part) && !part.startsWith("Pictures and videos") && !/(video|clip): `[^`]+`, effects only/.test(part) && !part.includes(CREDIT))
       problems.push(`${file}: "${part.split("\n")[0]}" has a finished video but no music credit`);
   for (const [line] of text.matchAll(/^.*\bcards?: `.*$/gm))
     for (const [, name] of line.matchAll(/`([\w-]+)`/g))

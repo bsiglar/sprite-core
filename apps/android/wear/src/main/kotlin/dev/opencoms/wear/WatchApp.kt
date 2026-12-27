@@ -513,7 +513,7 @@ class WatchHub(private val context: Context) {
         readHere(opened.mapNotNull { it.id })
         NotificationManagerCompat.from(context).cancel(agent.hashCode())
         val body = last.takeIf { it.spoken.isNotBlank() } ?: return
-        speaker.speak(body, Cast.byId(agent), agent = agent)
+        say(body, agent, false, 0)
     }
 
     /** The screen is on again and this agent's page still there: its answer from meanwhile is on it. */

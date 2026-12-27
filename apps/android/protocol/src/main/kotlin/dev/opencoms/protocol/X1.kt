@@ -100,10 +100,16 @@ object X1 {
     fun lacksProof(raw: Envelope, proven: Boolean): Boolean =
         proven && (raw.body["\$enc"] as? JsonPrimitive)?.content == "x1" && !proves(raw) && !raw.type.startsWith("setup.")
 
+    /**
+     * The last character inside the ciphertext of a body that was sent with `h`. Only who has the key can take it off,
+     * so it gives away a missing `h`. JSON allows it there: versions that don't know it read the body as before.
+     */
+    private const val HAS_PROOF = "\n"
+
     /** Envelope with its body replaced by an x1 body. */
     fun seal(key: ByteArray, e: Envelope): Envelope {
         val n = ByteArray(24).also { rnd.nextBytes(it) }
-        val c = xchacha(true, key, n, aad(e), Protocol.json.encodeToString(JsonObject.serializer(), e.body).toByteArray(Charsets.UTF_8))
+        val c = xchacha(true, key, n, aad(e), (Protocol.json.encodeToString(JsonObject.serializer(), e.body) + HAS_PROOF).toByteArray(Charsets.UTF_8))
         val h = headerProof(key, e, b64(n), b64(c))
         return e.copy(body = JsonObject(mapOf("\$enc" to JsonPrimitive("x1"), "n" to JsonPrimitive(b64(n)), "c" to JsonPrimitive(b64(c)), "h" to JsonPrimitive(h))))
     }
@@ -119,8 +125,9 @@ object X1 {
             else -> error("unknown encryption ${b["\$enc"]}")
         }
         if (proves(e)) check(MessageDigest.isEqual(s("h").toByteArray(), headerProof(k, e, s("n"), s("c")).toByteArray())) { "the agent, conversation or time was changed on the way" }
-        val pt = xchacha(false, k, unb64(s("n")), aad(e), unb64(s("c")))
-        return e.copy(body = Protocol.json.decodeFromString(JsonObject.serializer(), pt.toString(Charsets.UTF_8)))
+        val text = xchacha(false, k, unb64(s("n")), aad(e), unb64(s("c"))).toString(Charsets.UTF_8)
+        check(proves(e) || !text.endsWith(HAS_PROOF)) { "the proof of its agent was taken off on the way" }
+        return e.copy(body = Protocol.json.decodeFromString(JsonObject.serializer(), text))
     }
 
     fun xchacha(encrypt: Boolean, key: ByteArray, nonce24: ByteArray, aad: ByteArray, input: ByteArray): ByteArray {

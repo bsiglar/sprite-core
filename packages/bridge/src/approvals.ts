@@ -190,7 +190,7 @@ export class ApprovalDesk {
 
   private close(id: string, state: Exclude<ActionAnswer, "nobody">) {
     const i = this.items.get(id);
-    if (!i || i.state !== "open") return;
+    if (i?.state !== "open") return;
     Object.assign(i, { state, closedAt: Date.now() });
     this.log(`${i.agentName}: ${i.title}: ${state}`);
     i.done(state);

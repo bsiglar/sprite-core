@@ -1,5 +1,5 @@
 // The watch app, drawn live. Each part follows its Kotlin file in apps/android/wear, named above it.
-import { agentOf, alpha, badge, clamp, clipped, clock, disc, easeOut, heightOf, icon, inkOf, label, layer, lerp, logoFace, ring, round, text, widthOf } from './lib.js';
+import { agentOf, alpha, badge, clamp, clipped, clock, disc, easeOut, heightOf, icon, inkOf, label, layer, lerp, lineOf, logoFace, ring, round, text, widthOf, wrap } from './lib.js';
 
 const D = 225; // dp, a 44 mm watch
 const C = D / 2;
@@ -36,6 +36,7 @@ export function drawWatch(ctx, state, { logos = 'cleared', size = ctx.canvas.wid
     if (s.volume != null) volume(env, s.volume);
     if (s.count) { count(ctx, s.count, C, 15, 22); env.hits.count = [C, 15]; }
     if (s.replied) replied(env, s.replied);
+    env.near = near?.agent;
     if (s.ask) layer(ctx, s.ask.shown ?? 1, 1, C, C, () => approval(env, s.ask));
   }
   ctx.restore();
@@ -128,36 +129,62 @@ function actions(env, a, p) {
   if (phone) { button(env, 'phone', l + 24 - h / 2, y - h / 2, h, h, Pill); icon(x, 'phoneSmall', l + 24, y, h * 0.55, '#fff'); }
 }
 
-/** ApprovalPage.kt. `scroll` goes from 0, the top, to 1, the end. */
+/** ApprovalPage.kt. Only a request that doesn't fit can be scrolled: `reading` opens it, or `scroll` from 0, the top, to 1, the end. */
 function approval(env, q) {
-  const { x } = env;
+  const { x } = env, w = D * 0.82, l = (D - w) / 2, who = agentOf(q.agent ?? env.near ?? 'claude');
   x.fillStyle = '#000';
   x.fillRect(0, 0, D, D);
-  const l = 26, w = D - 52;
-  const run = (draw) => {
-    let y = 30;
-    const put = (s, o, gap = 0) => { y += (draw ? text(x, s, l, y, w, o) : heightOf(x, s, o, w)) + gap; };
-    put(`${q.from} needs your OK`, wear(13, { color: Amber, align: 'center' }), 4);
-    put(q.title, wear(18, { weight: 600, align: 'center', line: 22 }), q.to ? 6 : 0);
-    if (q.to) put(`To: ${q.to}`, wear(14, { align: 'center' }));
-    if (draw) { button(env, 'phone', C - 18, y + 6, 36, 36, Surface); icon(x, 'phoneSmall', C, y + 24, 20, '#fff'); }
-    y += 48;
-    if (q.about) put(q.about, wear(13, { color: Muted, align: 'center', line: 17 }), 8);
-    put(q.text, wear(14, { color: '#D5DAE2', line: 19 }), 14);
-    if (q.note) put(q.note, wear(13, { color: Muted, align: 'center' }), 8);
-    for (const [name, s, ink, fill, gap] of [['deny', 'Deny', '#fff', Pill, 8], ['allow', 'Allow', '#0E1116', '#68D391', 4]]) {
-      if (draw) { x.save(); if (q.note) x.globalAlpha *= 0.4; button(env, name, l, y, w, 48, fill); x.restore(); label(x, s, C, y + 24, wear(16, { weight: 600, color: ink })); }
-      y += 48 + gap;
-    }
-    if (draw) label(x, 'Later', C, y + 22, wear(14, { color: Muted }));
-    return y + 44 + 44;
-  };
-  const far = Math.max(0, run(false) - D);
-  const dy = -far * clamp(q.scroll ?? 0);
-  x.save();
-  x.translate(0, dy);
-  scrolled(env, dy, () => run(true));
-  x.restore();
+  const small = (o) => wear(13, { line: 16, align: 'center', lines: 1, ...o }), body = wear(14, { color: '#D5DAE2', line: 18 });
+  const above = 22 + (q.to ? 16 : 0) + (q.about && !q.to ? 16 : 0), lines = wrap(x, q.text, body, w).length;
+  const cut = !!(q.about && q.to) || above + lines * 18 > 110.5; // then the last line above the buttons says "Read all"
+  if (cut && (q.reading || q.scroll > 0)) {
+    // all of it, behind the buttons
+    const lr = D * 0.11, wr = D - 2 * lr;
+    const run = (draw) => {
+      let y = D * 0.09;
+      const put = (s, o, gap = 0) => { y += gap; y += draw ? text(x, s, lr, y, wr, o) : heightOf(x, s, o, wr); };
+      put(q.title, wear(16, { weight: 600, align: 'center', line: 20 }));
+      if (q.to) put(`To: ${q.to}`, wear(13, { align: 'center', line: 17 }), 4);
+      if (q.about) put(q.about, wear(13, { color: Muted, align: 'center', line: 17 }), 4);
+      if (draw) { button(env, 'phone', C - 18, y + 6, 36, 36, Surface); icon(x, 'phoneSmall', C, y + 24, 20, '#fff'); }
+      y += 48;
+      put(q.text, wear(14, { color: '#D5DAE2', line: 19 }));
+      return y + 48 + 30 + 34;
+    };
+    const dy = -Math.max(0, run(false) - D) * clamp(q.scroll ?? 0);
+    x.save();
+    x.translate(0, dy);
+    scrolled(env, dy, () => run(true));
+    x.restore();
+    const fade = x.createLinearGradient(0, 129, 0, 148);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, '#000');
+    x.fillStyle = fade;
+    x.fillRect(0, 129, D, D - 129);
+  } else {
+    const name = wear(13, { weight: 500, color: Amber }), nw = widthOf(x, q.from, name), from = C - (25 + nw) / 2;
+    badge(x, who, from + 10, 23.5, 20, 'idle', env.t, env.logos);
+    text(x, q.from, from + 25, 23.5 - lineOf(name) / 2, nw + 2, name);
+    const line = q.note ?? (cut ? 'Read all' : null), room = line ? 94.5 : 110.5, n = Math.min(lines, Math.max(1, Math.floor((room - above) / 18)));
+    let y = 33.5 + Math.max(0, room - above - n * 18) / 2;
+    y += text(x, q.title, l, y, w, wear(18, { weight: 600, align: 'center', line: 22, lines: 1 }));
+    if (q.to) y += text(x, `To: ${q.to}`, l, y, w, small());
+    else if (q.about) y += text(x, q.about, l, y, w, small({ color: Muted }));
+    text(x, q.text, l, y, w, { ...body, align: cut || q.text.includes('\n') ? 'left' : 'center', lines: n });
+    if (line) text(x, line, l, 128, w, small({ weight: 500, color: q.note ? Muted : '#7DD3FC' }));
+    if (cut) env.hits.read = [C, 100];
+  }
+  const half = (D * 0.77 - 5) / 2, left = C - half - 2.5;
+  for (const [id, s, ink, fill, bl, r] of [['deny', 'Deny', '#fff', Pill, left, [26, 10, 10, 26]], ['allow', 'Allow', '#0E1116', '#68D391', C + 2.5, [10, 26, 26, 10]]]) {
+    x.save();
+    if (q.note) x.globalAlpha *= 0.4;
+    button(env, id, bl, 147, half, 48, fill, r);
+    x.restore();
+    label(x, s, bl + half / 2, 171, wear(16, { weight: 600, color: ink }));
+  }
+  const back = cut && (q.reading || q.scroll > 0);
+  label(x, back ? 'Back' : 'Later', C, 208.5, wear(14, { color: Muted }));
+  env.hits[back ? 'back' : 'later'] = [C, 208.5];
 }
 /** Things to tap inside something scrolled are where they appear, not where they were laid out. */
 function scrolled(env, dy, draw) {
