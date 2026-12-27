@@ -238,7 +238,9 @@ export const LOCAL_VENDORS = ["openclaw", "hermes", "ollama", "lmstudio"] as con
 export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", "microsoft365", "gemini", ...LOCAL_VENDORS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
-export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup", "look"] as const;
+export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup", "look", "reach", "page"] as const;
+/** Whose own page for adding a connector the computer can open. Each takes the address only from the person. */
+export const PAGE_VENDORS = ["claude", "chatgpt", "grok", "gemini"] as const satisfies readonly SetupVendor[];
 export type SetupAction = (typeof SETUP_ACTIONS)[number];
 
 /** Everything the phone may ask of the computer. There is deliberately no field for a command, path or argument. */
@@ -246,13 +248,16 @@ export interface SetupDoBody {
   /** `session` from the latest setup.state; the bridge refuses any other, so old requests can't be replayed */
   session: string;
   action: SetupAction;
-  /** required for link and unlink */
+  /** required for link and unlink, and for page: one of PAGE_VENDORS */
   vendor?: SetupVendor;
   /** link: the person agreed to install the vendor's official CLI */
   install?: boolean;
   /** link: sign in again, with another account. Only where the vendor says `canSwitch`. */
   switch?: true;
-  /** startup, required there and only there: start OpenComs when the person signs in to the computer, or stop doing that */
+  /**
+   * required for startup and reach, and only there. startup: start OpenComs when the person signs in to the computer, or stop doing that.
+   * reach: let the person's other chats with agents on that computer message the phone, or stop that
+   */
   on?: boolean;
 }
 
@@ -355,6 +360,11 @@ export interface SetupStateBody {
    * `note`: why the last change didn't work, in plain words
    */
   startup?: { on: boolean; note?: string };
+  /**
+   * may the person's other chats on that computer message the phone? `agents`: the tools that are connected, by name.
+   * `note`: what didn't work last time, in plain words. Absent when this bridge can't, so the phone offers neither `reach` nor `page`
+   */
+  reach?: { on: boolean; agents?: string[]; note?: string };
   /** still looking for what changed since, after a `look`. Absent when it's done, and from a bridge too old for `look` */
   looking?: true;
 }
