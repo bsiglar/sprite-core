@@ -7,14 +7,14 @@ export default {
   draw(t, S, D) {
     const side = S.name !== 'tall', b = ease(part(t, 2.25, .6)), g = S.g;
     S.fill(SKY); S.glow(S.W / 2, S.H * .6, S.R, '#FFFFFF66');
-    const inn = back(part(t, 0, .6), 1), base = S.name === 'wide' ? { x: 960, y: 640, s: 1060 } : S.name === 'square' ? { x: 540, y: 690, s: 900 } : { x: 540, y: 960, s: 980 };
-    const to = S.name === 'wide' ? { x: 640, y: 660, s: 900 } : S.name === 'square' ? { x: 350, y: 660, s: 660 } : { x: 540, y: 740, s: 780 };
+    const inn = back(part(t, -.25, .6), 1), base = S.name === 'wide' ? { x: 960, y: 670, s: 960 } : S.name === 'square' ? { x: 540, y: 690, s: 900 } : { x: 540, y: 960, s: 980 };
+    const to = S.name === 'wide' ? { x: 640, y: 680, s: 840 } : S.name === 'square' ? { x: 350, y: 660, s: 660 } : { x: 540, y: 740, s: 780 };
     const lx = mix(base.x, to.x, b), ly = mix(base.y, to.y, b), ls = mix(base.s, to.s, b);
-    S.shadow(lx, ly + ls * .33, ls * .62, .25);
+    S.shadow(lx, ly + ls * .33, ls * .62 * inn, .25);
     const l = D.laptop(); l.place(lx, mix(S.H + ls, ly, inn), ls, .26, mix(0, side ? .32 : 0, b) + Math.sin(t * 1.3) * .03, 0);
     const n = Math.floor(clamp((t - .7) / 1) * CMD.length); l.screen(A => A.terminal(CMD.slice(0, n), t < 1.8 && Math.floor(t * 5) % 2 === 0, back(part(t, 1.9, .35))));
     const ph = D.phone(), k = back(part(t, 2.3, .6), 1), spin = ease(part(t, DONE - .2, .55));
-    const px = S.name === 'wide' ? 1360 : S.name === 'square' ? 790 : 540, py = S.name === 'wide' ? 600 : S.name === 'square' ? 660 : 1330, ps = S.name === 'wide' ? 860 : S.name === 'square' ? 740 : 900;
+    const px = S.name === 'wide' ? 1360 : S.name === 'square' ? 790 : 540, py = S.name === 'wide' ? 650 : S.name === 'square' ? 660 : 1330, ps = S.name === 'wide' ? 780 : S.name === 'square' ? 740 : 900;
     if (k > 0) ph.place(side ? mix(S.W + ps, px, k) : px, side ? py : mix(S.H + ps, py, k), ps, .03, (side ? -.3 : -.12) + spin * Math.PI * 2 + Math.sin(t * 1.8) * .05, side ? .03 : 0);
     ph.screen(A => spin < .5 ? A.scan(ease(part(t, 2.7, .5))) : A.connected(part(t, DONE, .8)));
     return () => {

@@ -7,7 +7,7 @@ export default {
   draw(t, S, D) {
     const on = t >= GO; S.flood(INK, '#A9252B', on ? part(t, GO, .5) : 0); if (!on) S.glow(S.cx, S.cy, S.d * 1.1, '#5A1D22FF');
     if (on) for (let i = 0; i < 3; i++) { const q = ((t - GO) * .7 + i / 3) % 1; S.ring(S.cx, S.cy, S.d * (.5 + q * .6), (1 - q) * .4, WHT, 7); }
-    const inn = back(part(t, 0, .55), 1.1), touch = (t > GO - .1 && t < GO + .05) || (t > MARK - .1 && t < MARK + .05);
+    const inn = back(part(t, -.25, .55), 1.1), touch = (t > GO - .1 && t < GO + .05) || (t > MARK - .1 && t < MARK + .05);
     const push = touch ? .97 : t > MARK ? mix(.97, 1, spring(part(t, MARK + .05, .6))) : on ? mix(.97, 1, spring(part(t, GO + .05, .6))) : 1;
     S.shadow(S.cx, S.cy + S.d * .66, S.d * .5 * inn, .4);
     const w = D.watch('record');

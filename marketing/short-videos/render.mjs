@@ -1,7 +1,7 @@
 // Makes the short videos, or single pictures to look at.
 //   node render.mjs still dial tall 1,2.5,4        pictures in out/stills/
 //   node render.mjs video dial,talk wide,tall      videos in out/
-// Add --letters for the version without other companies' logos, --fps 60 and --jobs 4 to change those.
+// Add --letters for the version without other companies' logos, --fps 30 for quick ones, --jobs for how many browsers work at once.
 import { createRequire } from 'node:module';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url), { chromium } = require('playwrig
 
 const here = import.meta.dirname, root = path.join(here, '../..'), dist = path.join(here, 'dist'), outDir = path.join(here, 'out');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = n => { const i = args.indexOf('--' + n); return i >= 0 && !!args.splice(i, 1); };
-const fps = +opt('fps', 30), jobs = +opt('jobs', 4), logos = !flag('letters'), [mode = 'video', films = 'all', formats = 'wide,square,tall', times = '1'] = args;
+const fps = +opt('fps', 60), jobs = +opt('jobs', 4), logos = !flag('letters'), [mode = 'video', films = 'all', formats = 'wide,square,tall', times = '1'] = args;
 
 await build({ entryPoints: [path.join(here, 'src/main.js')], bundle: true, outfile: path.join(dist, 'video.js'), nodePaths: [path.join(here, 'node_modules')], format: 'iife', minify: true, logLevel: 'error' });
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.css': 'text/css', '.woff2': 'font/woff2' };

@@ -15,9 +15,9 @@ export const rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; ret
 // Where the device and the words go. `d` is the watch's width in pixels, `p` the phone's height.
 // Tall keeps clear of the parts that TikTok, Reels and Shorts cover: the top 220 and the bottom 380 pixels.
 export const FORMATS = {
-  wide: { W: 1920, H: 1080, cx: 1330, cy: 545, d: 820, p: 980, tx: 120, ty: 540, tw: 790, size: 148, align: 'left', valign: 'middle', sub: 50 },
-  square: { W: 1080, H: 1080, cx: 540, cy: 690, d: 640, p: 770, tx: 540, ty: 78, tw: 960, size: 122, align: 'center', valign: 'top', sub: 42 },
-  tall: { W: 1080, H: 1920, cx: 540, cy: 1060, d: 860, p: 1180, tx: 540, ty: 250, tw: 960, size: 150, align: 'center', valign: 'top', sub: 52 },
+  wide: { W: 1920, H: 1080, cx: 1370, cy: 550, d: 820, p: 980, tx: 120, ty: 540, tw: 760, size: 144, align: 'left', valign: 'middle', sub: 50 },
+  square: { W: 1080, H: 1080, cx: 540, cy: 735, d: 570, p: 770, tx: 540, ty: 70, tw: 960, size: 122, align: 'center', valign: 'top', sub: 42 },
+  tall: { W: 1080, H: 1920, cx: 540, cy: 1140, d: 830, p: 1180, tx: 540, ty: 215, tw: 960, size: 150, align: 'center', valign: 'top', sub: 52 },
 };
 
 export function makeStage(name, icon) {

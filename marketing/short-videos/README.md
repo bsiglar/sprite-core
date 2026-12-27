@@ -4,7 +4,7 @@ Seven clips of 6 to 9 seconds for social posts. One idea each, in three shapes: 
 
 | Video | Seconds | What happens | Words |
 |---|---|---|---|
-| `dial` | 8 | A finger turns the dial. Each click brings another agent and its colour. | Turn the dial. / Claude, ChatGPT, Grok… / One watch. All your agents. |
+| `dial` | 8 | A finger turns the dial. Each click brings another agent and its colour. | Turn the dial. / Grok, Gemini, OpenClaw… / One watch. All your agents. |
 | `talk` | 9 | Hold, ask about today's calendar, let go, hear the answer. | Hold. Ask. Let go. / No typing. No phone in hand. |
 | `allow` | 8 | The watch buzzes: an agent wants to send an email. One tap on Allow. | Your agent wants to send an email. / It asks first. / You say yes. It gets sent. |
 | `inbox` | 9 | A big job goes in, the sky goes from day to night, the answer arrives. | Give it a big job. / Go live your life. / It messages you when it's done. |
@@ -23,6 +23,8 @@ npm run video -- all wide,square,tall         # every video, in out/
 npm run video -- all wide,square,tall --letters
 ```
 
+They run at 60 frames a second and take about a minute each to make. `--fps 30` is quicker.
+
 `--letters` shows letters instead of the agents' logos. Use it wherever other companies' logos aren't allowed, such as the Twilio and Nebius contests. Ask before posting the version with logos: most of their owners want to be asked first (`characters/logos/logos.json`).
 
 ## Change them
@@ -30,6 +32,7 @@ npm run video -- all wide,square,tall --letters
 - `src/films/`: one file per video. A video is a function of the time, and lists its own sounds.
 - `src/stage.js`: the three shapes, moving words, backgrounds, closing card.
 - `src/devices.js`: puts the watch, phone and finger from `../kit` in the picture.
+- `src/laptop.js`: the laptop of the setup video, which the kit doesn't have.
 - `src/screens.js`: which moments of the app are shown. The app itself is drawn by `../app-screens`.
 - `music.py`: makes the music and sounds from nothing, so there is no license to clear.
 

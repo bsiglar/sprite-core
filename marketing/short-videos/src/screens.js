@@ -2,9 +2,9 @@
 import { loadScreens as load, MONO } from '../../app-screens/lib.js';
 import { drawPhone } from '../../app-screens/phone.js';
 import { drawWatch } from '../../app-screens/watch.js';
-import { INK, WHT, YEL, clamp, out, rnd } from './stage.js';
+import { INK, WHT, YEL, mix, rnd } from './stage.js';
 
-export const AGENTS = ['claude', 'chatgpt', 'grok', 'openclaw', 'gemini', 'copilot'];
+export const AGENTS = ['claude', 'chatgpt', 'grok', 'gemini', 'copilot', 'openclaw'];
 const MAIL = { from: 'Claude', title: 'Send an email', to: 'sam@example.com', about: "Email about Saturday's drive", text: "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map." };
 let show = { logos: true };
 export const loadScreens = o => { show = o; return load({ root: '/' }); };
@@ -25,8 +25,8 @@ export const screens = ctx => {
   const watch = s => drawWatch(ctx, s, show), phone = s => drawPhone(ctx, s, show);
   const one = (a, p, more) => watch({ pages: AGENTS.map(agent => agent === a ? { agent, ...p } : { agent }), page: AGENTS.indexOf(a), ...more });
   return {
-    /** From one agent's page to another's: `k` 0 to 1. */
-    face: (from, to = from, k = 1) => from === to ? one(to) : watch({ pages: [{ agent: from }, { agent: to }], page: k }),
+    /** From one agent's page to the next: `k` 0 to 1. */
+    face: (from, to = from, k = 1) => one(to, {}, { page: mix(AGENTS.indexOf(from), AGENTS.indexOf(to), k) }),
     listening: (a, level) => one(a, { listening: true, level }),
     you: (a, said, saidShown, level, k) => one(a, { listening: true, level, stage: 'you', from: 'logo', k, said, saidShown }),
     thinking: (a, said, t) => one(a, { stage: 'you', said }, { t }),
@@ -38,7 +38,7 @@ export const screens = ctx => {
     job: (sent, answered, t) => phone({ screen: 'home', t, agent: 'claude', typing: sent >= 1 && !answered, chat: [{ me: true, text: 'Check all 14 pages of the report and fix the charts.', shown: sent }] }),
     inbox: (open, first, second, t) => phone({
       screen: 'inbox', t, k: open, from: { screen: 'home', agent: 'claude', typing: true, chat: [{ me: true, text: 'Check all 14 pages of the report and fix the charts.' }] },
-      days: [{ day: 'Today', mail: [{ agent: 'chatgpt', text: 'I found three. The 2019 is the best deal.', time: '9:41 PM', shown: second }, { agent: 'claude', text: 'The report is ready. I checked all 14 pages and fixed the two broken charts.', time: '9:40 PM', shown: first }].filter(m => m.shown > 0) }, { day: 'Yesterday', mail: [{ agent: 'openclaw', text: 'Backups ran fine this week.', time: '6:12 PM', read: true }] }],
+      days: [{ day: 'Today', mail: [{ agent: 'chatgpt', text: 'I found three. The 2019 is the best deal.', time: '9:41 PM', shown: second }, { agent: 'claude', text: 'The report is ready. I fixed the two broken charts.', time: '9:40 PM', shown: first }].filter(m => m.shown > 0) }, { day: 'Yesterday', mail: [{ agent: 'openclaw', text: 'Backups ran fine this week.', time: '6:12 PM', read: true }] }],
     }),
     /** `near` 0 to 1: the camera finds the code. */
     scan: near => phone({ screen: 'scanner', found: near > .95 ? 1 : 0, camera: (x, w, h) => { x.fillStyle = '#1B2532'; x.fillRect(0, 0, w, h); x.translate(w / 2 + (1 - near) * 70, h * .44 + (1 - near) * 60); x.rotate((1 - near) * .22); x.fillStyle = '#0B0F15'; x.fillRect(-w, -190, w * 2, 380); code(x, 0, 0, 120 + 40 * near); } }),

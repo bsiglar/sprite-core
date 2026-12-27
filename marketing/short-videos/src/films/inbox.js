@@ -10,8 +10,8 @@ export default {
     const dark = part(t, 3, .9); if (dark) for (let i = 0; i < 70; i++) S.disc((Math.sin(i * 91.7) * .5 + .5) * W, (Math.sin(i * 47.3) * .5 + .5) * H, 1.5 + i % 3, WHT, dark * (.35 + .4 * Math.sin(t * 2 + i) ** 2));
     // The sun sets behind the phone while the moon comes up.
     const arc = (k, c, r) => { const a = Math.PI * (1 - k), x = W / 2 - Math.cos(Math.PI * k) * W * .52, y = H * .98 - Math.sin(a) * H * .82; S.glow(x, y, r * 3.4, c + '66'); S.disc(x, y, r, c); };
-    if (t < 3.4) arc(mix(.36, 1.12, ease(part(t, 1, 2.3))), '#FFE27A', S.d * .13); if (t > 2.6) arc(mix(-.1, .27, out(part(t, 2.6, 2))), '#EEF2FF', S.d * .085);
-    const inn = back(part(t, 0, .6), 1), buzz = t > HIT && t < HIT + .3 ? 1 : 0, ph = D.phone();
+    if (t < 3.4) arc(mix(.36, 1.12, ease(part(t, 1, 2.3))), '#FFE27A', S.d * .13); if (t > 2.6) arc(mix(-.1, S.name === 'wide' ? .38 : .27, out(part(t, 2.6, 2))), '#EEF2FF', S.d * .085);
+    const inn = back(part(t, -.25, .6), 1), buzz = t > HIT && t < HIT + .3 ? 1 : 0, ph = D.phone();
     // Closer when the message comes, so it can be read.
     const near = ease(part(t, HIT + .05, .8)), size = S.p * mix(1, S.name === 'tall' ? 1.4 : 1.6, near), at = S.cy + near * size * .25;
     ph.place(S.cx + buzz * Math.sin(t * 95) * 8, mix(H + S.p, at, inn) + Math.sin(t * 1.8) * 6, size, .04, -.38 + ease(part(t, .6, 4)) * .56 + Math.sin(t) * .03, buzz * Math.sin(t * 80) * .02);
