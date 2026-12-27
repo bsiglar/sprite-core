@@ -175,7 +175,7 @@ describe("connected tools of an agent that can't ask", () => {
   });
 
   it("turns on only what it listed, and anything off", async () => {
-    const { d, saved, look, turn } = make();
+    const { saved, look, turn } = make();
     await turn("kb__get", "on");
     expect(saved).toEqual({});
     await look();

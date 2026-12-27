@@ -92,7 +92,6 @@ android {
     }
 }
 
-
 dependencies {
     implementation(project(":protocol"))
     implementation(project(":ui"))
