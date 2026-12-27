@@ -145,13 +145,13 @@ export default {
       id: 'ask', chapter: 'Approve', colors: ['#A5E6A0', '#56C271'],
       say: [
         { say: 'Some jobs need your OK first. Say an agent wants to send an email.', show: ['Some jobs need your OK'] },
-        { say: 'Your watch taps your wrist. You see who it is for, and every word of it.', show: ['Read it first', 'Turn the dial to see the rest'], gap: 0.5 },
+        { say: 'Your watch taps your wrist. You see who it is for, and every word of it.', show: ['Read it first', 'Who it’s for, and every word'], gap: 0.5 },
         { say: 'Then you decide. Deny. Or allow.', show: ['You decide.'], gap: 0.4 },
         { say: 'The same request is on your phone, if that is closer.', show: ['On your phone, too'], gap: 1.1 },
         { say: 'Not every agent can ask. For those that can, you choose how much they may do alone.', show: ['You set the limits', 'For each agent that can ask'], gap: 0.4 },
       ],
       play(L, end) {
-        const r = request({ ask: mail, agent: MAIL, come: L[1].at - 0.3, read: L[1].at + 1.6, read2: L[1].end + 0.2, tap: L[2].end - 0.1 });
+        const r = request({ ask: mail, agent: MAIL, come: L[1].at - 0.3, tap: L[2].end - 0.1 });
         const go = L[3].at - 0.35, tap = L[3].end - 0.6, ask = { ...mail }, home = { screen: 'home', agent: 'openclaw', ask };
         const moves = [{ on: 'phone', t: tap, at: onPhone(home, 'allow'), name: 'allow' }];
         const mode = L[4].at - 0.1, pick = L[4].end - 1.4;
@@ -161,9 +161,8 @@ export default {
             const k = track([[go, 0], [go + 0.9, 1]], t);
             if (k < 1) {
               s.place(s.watch, { x: r.shake(t), y: -11 * k, z: -4 * k, rx: -0.06, ry: track([[0, -0.7], [1.8, -0.25], [L[2].at, 0.05]], t) }, t);
-              s.watch.setDial(r.dial(t));
               s.showWatch(r.state(t));
-              s.touch(r.moves, t, s.watch, r.dial(t));
+              s.touch(r.moves, t, s.watch);
             }
             if (k > 0) {
               s.place(s.phone, { x: 9 * (1 - k), rx: -0.04, ry: track([[go, -0.9], [go + 1.3, -0.2], [end, 0.02]], t) }, t);

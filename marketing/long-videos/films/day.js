@@ -51,14 +51,13 @@ export default {
         { say: 'And off it goes. Your phone never left your pocket.', show: ['Off it goes.', 'Your phone stayed in your pocket'], gap: 1.1 },
       ],
       play(L, end) {
-        const r = request({ ask: mail, agent: MAIL, come: L[0].at + 0.8, read: L[1].at + 0.6, read2: L[1].end - 0.4, tap: L[1].end + 0.45 });
+        const r = request({ ask: mail, agent: MAIL, come: L[0].at + 0.8, tap: L[1].end + 0.45 });
         return {
           sounds: [...r.sounds, [L[2].at + 0.1, 'done']],
           frame(s, t) {
             s.place(s.watch, { x: r.shake(t), rx: -0.06, ry: track([[0, -0.7], [1.8, -0.25], [end, 0.15]], t) }, t);
-            s.watch.setDial(r.dial(t));
             s.showWatch(r.state(t));
-            s.touch(r.moves, t, s.watch, r.dial(t));
+            s.touch(r.moves, t, s.watch);
             s.look({ distance: track([[0, 23], [2, 17], [L[1].at + 0.6, 14.6], [end, 15.5]], t) });
           },
         };

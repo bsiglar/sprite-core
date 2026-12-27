@@ -2,7 +2,7 @@
 import { MAIL, appear, clamp, desk, lerp, onPhone, onWatch, part, pressed, request, screens, track } from '../film.js';
 
 const mail = { from: 'Mail', title: 'Send an email', to: 'sam@example.com', text: 'Hi Sam, are we still on for Saturday at 9? I’ll bring the coffee if you bring the map.' };
-const wipe = { from: 'Claude', title: 'Run a command', about: 'Delete old photos to free up space', text: 'rm -r "Pictures/Photos 2019"' };
+const wipe = { from: 'Claude', title: 'Run a command', about: 'Delete old photos', text: 'rm -r "Pictures/Photos 2019"' };
 
 export default {
   title: 'Let AI agents work, but keep the last word',
@@ -26,7 +26,7 @@ export default {
             if (k > 0) {
               s.watch.scale.setScalar(2);
               s.place(s.watch, { x: 1.5, y: lerp(-22, -2.5, k), z: 9, rx: -0.06, ry: 0.1 }, t);
-              s.showWatch({ t, pages: [{ agent: MAIL }], ask: { ...mail, scroll: 0 } });
+              s.showWatch({ t, pages: [{ agent: MAIL }], ask: mail });
             }
             s.look({ distance: track([[0, 62], [end, 56]], t), up: 0.08 });
           },
@@ -37,19 +37,18 @@ export default {
       id: 'yes', chapter: 'Say yes', colors: ['#A5E6A0', '#56C271'],
       say: [
         { say: 'Here, an agent called Mail wants to send an email. Your watch taps your wrist.', show: ['Your watch taps your wrist.'] },
-        { say: 'You see who it goes to. And you can read the whole thing, not a summary.', show: ['Read the whole thing', 'Turn the dial to scroll'], gap: 0.3 },
+        { say: 'You see who it goes to. And you can read the whole thing, not a summary.', show: ['Read the whole thing', 'And who it goes to'], gap: 0.3 },
         { say: 'Looks right? Allow.', show: ['Looks right? Allow.'], gap: 0.4 },
         { say: 'Now it is sent. Not before.', show: ['Sent. Not before.'], gap: 0.9 },
       ],
       play(L, end) {
-        const r = request({ ask: mail, agent: MAIL, come: 1.2, read: L[1].at + 0.8, read2: L[1].end + 0.1, tap: L[2].end - 0.1 });
+        const r = request({ ask: mail, agent: MAIL, come: 1.2, tap: L[2].end - 0.1 });
         return {
           sounds: [...r.sounds, [L[3].at, 'done']],
           frame(s, t) {
             s.place(s.watch, { x: r.shake(t), rx: -0.06, ry: track([[0, -0.7], [1.8, -0.25], [L[2].at, 0.05], [end, 0.2]], t) }, t);
-            s.watch.setDial(r.dial(t));
             s.showWatch(r.state(t, t > L[3].at - 0.1 ? { pages: [{ agent: MAIL, stage: 'reply', from: 'logo', k: part(t, L[3].at - 0.1, 0.35), reply: 'Sent to Sam.' }] } : {}));
-            s.touch(r.moves, t, s.watch, r.dial(t));
+            s.touch(r.moves, t, s.watch);
             s.look({ distance: track([[0, 23], [2, 17], [L[1].at + 0.5, 14.6], [end, 14]], t) });
           },
         };
@@ -64,15 +63,14 @@ export default {
         { say: 'And if you never answer, that counts as a no, too.', show: ['No answer means no.'], gap: 0.4 },
       ],
       play(L, end) {
-        const r = request({ ask: wipe, agent: 'claude', come: 0.9, read: L[0].at + 2.6, read2: L[0].end, tap: L[1].end - 0.1, name: 'deny', note: 'Denied', from: 0 });
+        const r = request({ ask: wipe, agent: 'claude', come: 0.9, tap: L[1].end - 0.1, name: 'deny', note: 'Denied' });
         const reply = L[2].at + 2.2;
         return {
           sounds: [...r.sounds, [reply, 'answer']],
           frame(s, t) {
             s.place(s.watch, { x: r.shake(t), rx: -0.06, ry: track([[0, 0.7], [1.8, 0.2], [L[1].at, -0.05], [end, -0.2]], t) }, t);
-            s.watch.setDial(r.dial(t));
             s.showWatch(r.state(t, t > reply ? { pages: [{ agent: 'claude', stage: 'reply', from: 'logo', k: part(t, reply, 0.35), reply: 'OK, I left your photos alone. Want a list of other big files?' }] } : {}));
-            s.touch(r.moves, t, s.watch, r.dial(t));
+            s.touch(r.moves, t, s.watch);
             s.look({ distance: track([[0, 23], [2, 16], [L[1].at, 14.4], [end, 14]], t) });
           },
         };
