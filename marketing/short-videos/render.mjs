@@ -3,6 +3,7 @@
 //   node render.mjs video dial,talk wide,tall      videos in out/
 //   node render.mjs sound dial,talk wide,tall      only new sound under the finished videos
 // Add --track song.mp3 --from 12.5 for a real track in place of the made one, from its second 12.5.
+// --track none keeps only the sound effects, in a file of its own (-effects-only.mp4).
 // Add --letters for the version without other companies' logos, --fps 30 for quick ones, --jobs for how many browsers work at once.
 import { createRequire } from 'node:module';
 import { execFileSync, spawn } from 'node:child_process';
@@ -42,11 +43,11 @@ for (const film of list) for (const format of formats.split(',')) {
   await Promise.all(pages.map(async p => { await p.reload(); await p.evaluate(o => video.init(o), { id: film.id, format, logos }); }));
   if (mode === 'still') { for (const t of times.split(',')) writeFileSync(path.join(outDir, 'stills', `${name}-${(+t).toFixed(2).padStart(5, '0')}.jpg`), await shot(first, +t)); console.log(name, times.split(',').length, 'pictures', Date.now() - began, 'ms'); continue; }
   const cue = path.join(dist, film.id + '.json'), wav = path.join(dist, film.id + '.wav'), file = path.join(outDir, name + '.mp4');
-  writeFileSync(cue, JSON.stringify(film)); execFileSync('python3', [path.join(here, 'music.py'), cue, wav, ...(track ? [path.resolve(track), from] : [])], { stdio: 'inherit' });
+  writeFileSync(cue, JSON.stringify(film)); execFileSync('python3', [path.join(here, 'music.py'), cue, wav, ...(track ? [track === 'none' ? track : path.resolve(track), from] : [])], { stdio: 'inherit' });
   if (mode === 'sound') { // new sound under a finished video, the pictures stay as they are
     const fresh = path.join(dist, name + '.mp4');
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', film.dur, fresh], { stdio: 'inherit' });
-    renameSync(fresh, file); console.log(name, 'new sound'); continue;
+    renameSync(fresh, track === 'none' ? path.join(outDir, name + '-effects-only.mp4') : file); console.log(name, 'new sound'); continue;
   }
   const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', fps, '-i', '-', '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
     '-vf', 'scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', film.dur, file], { stdio: ['pipe', 'inherit', 'inherit'] });

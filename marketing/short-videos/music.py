@@ -2,6 +2,7 @@
 
 python3 music.py film.json out.wav                 (film.json: {"id", "dur", "end", "loop", "sounds": [[time, name, value]]})
 python3 music.py film.json out.wav track.mp3 12.5  the same sounds over a real track, from its second 12.5
+python3 music.py film.json out.wav none            only the sounds, as loud as they are over a track
 """
 import json, subprocess, sys, wave
 import numpy as np
@@ -91,7 +92,8 @@ band = band[:, :N]; x = effects[:, :N] + (0 if track else band); echo = np.zeros
 for k, (d, a) in enumerate(((.187, .15), (.251, .11), (.375, .08))):
     n = int(d * sr); echo[k % 2] += np.roll(x[1 - k % 2], n) * a * (1 if loop else (np.arange(N) >= n))
 x = x + echo
-if track:  # a little under the band it replaces, as a real track is fuller and would cover the soft sounds
+power = (x ** 2).mean() + (.72 ** 2 * (band ** 2).mean() if track else 0)
+if track and track != 'none':  # a little under the band it replaces, as a real track is fuller and would cover the soft sounds
     seam = int(.25 * sr) if loop and start >= .25 else 0
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start - seam / sr), '-t', str(D + seam / sr), '-i', track, '-ac', '2', '-ar', str(sr), '-f', 'f32le', '-'], check=True, capture_output=True).stdout
     song = np.frombuffer(raw, '<f4').reshape(-1, 2).T.astype(float)
@@ -100,7 +102,7 @@ if track:  # a little under the band it replaces, as a real track is fuller and 
     if seam: k = np.linspace(0, 1, seam); song[:, -seam:] = song[:, -seam:] * np.sqrt(1 - k) + lead * np.sqrt(k)  # the end runs into the start
     if not loop: song[:, :sr // 50] *= np.linspace(0, 1, sr // 50); song[:, int(end * sr):] *= np.linspace(1, 0, N - int(end * sr)) ** .7
     x += .72 * song * np.sqrt((band ** 2).mean() / (song ** 2).mean())
-x /= np.sqrt((x ** 2).mean()) * 6; x = np.tanh(x)
+x /= np.sqrt(power if track == 'none' else (x ** 2).mean()) * 6; x = np.tanh(x)
 if not loop: x[:, -int(.4 * sr):] *= np.linspace(1, 0, int(.4 * sr))
-x *= .82 / np.abs(x).max()
+x *= .82 if track == 'none' else .82 / np.abs(x).max()
 with wave.open(sys.argv[2], 'wb') as o: o.setnchannels(2); o.setsampwidth(2); o.setframerate(sr); o.writeframes((x.T * 32767).astype('<i2').tobytes())
