@@ -146,6 +146,7 @@ data class AudioRef(val mime: String, val b64: String? = null, val ref: String? 
 data class MsgUserBody(
     val text: String? = null,
     val audio: AudioRef? = null,
+    /** the msg.agent this answers. The phone sends it to whoever wrote that one */
     val replyTo: String? = null,
     val attachments: List<Attachment>? = null,
     /** what this device can show in a reply: "markdown" and attachment kinds; null = plain text only */
@@ -199,6 +200,8 @@ data class MsgAgentBody(
     val replyTo: String? = null,
     /** Why this can't wait: the phone may ring like a call and shows this line. */
     val urgent: String? = null,
+    /** Where the agent wrote from, when that isn't the paired computer: "Duet". A label, never proof of who it is. */
+    val via: String? = null,
 ) {
     /** What is said out loud. [text] can hold more: formatting, tables, code. */
     val spoken: String get() = segments.joinToString(" ") { it.text }
@@ -221,6 +224,8 @@ data class AskBody(
     val allowFreeText: Boolean,
     val expiresAt: Long,
     val default: String? = null,
+    /** as in msg.agent */
+    val via: String? = null,
 )
 
 @Serializable
