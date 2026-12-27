@@ -238,7 +238,7 @@ public struct PairAcceptBody: Codable, Equatable, Sendable {
 
 /// Everything the phone may ask of the computer: no command, path or argument, on purpose.
 public struct SetupDoBody: Codable, Equatable, Sendable {
-    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup, look }
+    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup, look, reach, page }
 
     public var session: String
     public var action: Action
@@ -246,7 +246,8 @@ public struct SetupDoBody: Codable, Equatable, Sendable {
     public var install: Bool?
     /// link: sign in again with another account
     public var `switch`: Bool?
-    /// startup: start OpenComs when the person signs in to the computer, or stop doing that
+    /// startup: start OpenComs when the person signs in to the computer, or stop doing that.
+    /// reach: let their other chats on that computer message the phone, or stop that
     public var on: Bool?
 
     public init(session: String, action: Action, vendor: String? = nil, install: Bool? = nil, switch: Bool? = nil, on: Bool? = nil) {
@@ -326,6 +327,8 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
     public var update: SetupUpdate?
     /// nil when the computer can't start OpenComs by itself
     public var startup: SetupStartup?
+    /// nil when the computer can't connect other chats or open a vendor's page
+    public var reach: SetupReach?
     /// true while it does what `look` asked for: find agents that were added or removed since
     public var looking: Bool?
 }
@@ -334,6 +337,15 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
 public struct SetupStartup: Codable, Equatable, Sendable {
     public var on: Bool
     /// why the last change didn't work
+    public var note: String?
+}
+
+/// May the person's other chats on that computer message the phone?
+public struct SetupReach: Codable, Equatable, Sendable {
+    public var on: Bool
+    /// the connected tools, by name
+    public var agents: [String]?
+    /// what didn't work last time
     public var note: String?
 }
 

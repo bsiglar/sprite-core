@@ -449,6 +449,10 @@ object SetupActions {
     const val STARTUP = "startup"
     /** look for agents that were added or removed since */
     const val LOOK = "look"
+    /** let the person's other chats on that computer message the phone, or stop that */
+    const val REACH = "reach"
+    /** copy the address there and open the vendor's own page to paste it */
+    const val PAGE = "page"
 }
 
 /** Everything the phone may ask of the computer: no command, path or argument, on purpose. */
@@ -457,7 +461,7 @@ data class SetupDoBody(
     val session: String, val action: String, val vendor: String? = null, val install: Boolean? = null,
     /** link: sign in again with another account; only where [SetupVendorInfo.canSwitch] */
     val switch: Boolean? = null,
-    /** startup: start OpenComs when the person signs in to the computer, or stop doing that */
+    /** startup: start OpenComs when the person signs in to the computer, or stop doing that. reach: see [SetupActions.REACH] */
     val on: Boolean? = null,
 )
 
@@ -561,6 +565,10 @@ data class UnsupportedBody(val type: String, val ref: String? = null)
 @Serializable
 data class SetupStartup(val on: Boolean, val note: String? = null)
 
+/** May the person's other chats on that computer message the phone? [agents]: the connected tools, by name. [note]: what didn't work last time. */
+@Serializable
+data class SetupReach(val on: Boolean, val agents: List<String> = emptyList(), val note: String? = null)
+
 @Serializable
 data class SetupStateBody(
     val session: String,
@@ -574,6 +582,8 @@ data class SetupStateBody(
     val update: SetupUpdate? = null,
     /** null when the computer can't start OpenComs by itself */
     val startup: SetupStartup? = null,
+    /** null when the computer can't do [SetupActions.REACH] or [SetupActions.PAGE] */
+    val reach: SetupReach? = null,
     /** true while it does what [SetupActions.LOOK] asked for */
     val looking: Boolean? = null,
 )
