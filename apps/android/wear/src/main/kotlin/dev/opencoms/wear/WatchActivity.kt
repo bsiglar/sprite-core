@@ -740,10 +740,14 @@ fun WatchScreen(
                 }
             }
         }
-        if (ask != null) ApprovalPage(ask, answers[ask.id], onAnswer = { hub.answer(ask, it) }, onPhone = { hub.opener.ask(ask.id) }, onLater = {
-            later = later + ask.id
-            hub.later(ask)
-        })
+        if (ask != null) {
+            val asker = contacts.firstOrNull { it.id == "pc:${ask.agent}" }
+            val brand = Brands.of(asker?.kind ?: ask.agent?.substringBefore(':').orEmpty(), ask.agentName)
+            ApprovalPage(ask, brand, answers[ask.id], onAnswer = { hub.answer(ask, it) }, onPhone = { hub.opener.ask(ask.id) }, onLater = {
+                later = later + ask.id
+                hub.later(ask)
+            })
+        }
         onPhone?.let { now ->
             val brand = contacts.firstOrNull { it.id == now.request.chat }?.let { Brands.of(it.kind, it.name) }
             OnPhonePage(now, brand, onApp = { now.request.chat?.let { hub.opener.chat(it, app = true) } }, onClose = hub.opener::close)
