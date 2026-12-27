@@ -5,11 +5,11 @@ Words, pictures and video for OpenComs, to reuse in posts, store listings and co
 | Here | What it is |
 |---|---|
 | This page | The pitch, descriptions, and what we may claim |
-| [posts.md](posts.md) | Drafts of posts |
+| [kit/](kit/README.md) | 3D watches, phones and a hand for pictures and videos |
 | [video.md](video.md) | Script for the filmed demo |
 | [store/](store/README.md) | Makes the store pictures from the app's real screens |
 
-Finished videos are too big for the repo. Link them from here.
+Each other folder here belongs to one kind of content and has its own README. Finished videos are too big for the repo. Link them from here.
 
 ## Pitch
 
@@ -63,6 +63,7 @@ As of December 25, 2026. Say that something works only when it has worked on a r
 - Never "first" or "only": others connect an AI to a watch too. No user numbers.
 - Nothing that sounds as if Anthropic, OpenAI, xAI or others endorse OpenComs.
 - Names and letters, not company logos, unless that company said yes. Contests often forbid them.
+- Drawn watches and phones are our own designs, without a maker's name. To show a named model, film a real one we tested.
 - Not every agent can ask before it acts. Write "they can ask first", not "they always ask".
 - No iPhone or Apple Watch as if they exist.
 - Made-up chats only. No real names, mail, calendars, recordings or setup codes in a picture or video.
