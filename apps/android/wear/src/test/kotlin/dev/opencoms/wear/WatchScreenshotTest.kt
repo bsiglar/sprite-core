@@ -214,6 +214,9 @@ class WatchScreenshotTest {
         show(); next(); next()
         sees("Settings")
         force("_on", true, hub.recorder); settle()
+        // It comes in before this page, and the page on screen stays.
+        sees("Settings")
+        rule.onRoot().performTouchInput { swipeRight(durationMillis = 100) }; settle()
         sees("Record"); shot("recorder")
         next(); sees("Settings")
     }
