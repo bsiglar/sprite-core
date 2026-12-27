@@ -78,6 +78,12 @@ def whoosh(at):
     add(at, noise(0.7, 350, 2600) * np.sin(np.pi * t / 0.7) ** 2, 0.42)
 
 
+def hum(at, notes):
+    for i, n in enumerate(notes):
+        t = time(0.24)
+        add(at + i * 0.21, (np.sin(2 * np.pi * hz(n) * t) + 0.35 * np.sin(4 * np.pi * hz(n) * t)) * np.sin(np.pi * t / 0.24) ** 2, 0.2)
+
+
 SOUNDS = {
     "tick": tick, "tap": tap, "buzz": buzz, "whoosh": whoosh,
     "press": lambda at: (tap(at), bells(at + 0.16, [76], 0, 0.13)),
@@ -86,6 +92,10 @@ SOUNDS = {
     "star": lambda at: (tap(at), bells(at + 0.05, [84, 91], 0.07, 0.1)),
     "done": lambda at: bells(at, [72, 76, 79, 84], 0.075, 0.13),
     "message": lambda at: bells(at, [79, 86], 0.1, 0.13),
+    # someone talks: a few soft notes, high or low, never a real or made-up voice
+    "high": lambda at: hum(at, [79, 81, 78, 83]),
+    "middle": lambda at: hum(at, [69, 72, 67, 71]),
+    "low": lambda at: hum(at, [57, 60, 55, 59]),
     "key": lambda at: add(at, noise(0.04, 1200, 5000) * np.exp(-170 * time(0.04)), 0.32, 0.1),
 }
 

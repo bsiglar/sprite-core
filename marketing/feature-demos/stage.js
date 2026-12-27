@@ -35,35 +35,34 @@ export function screens(list, t) {
 
 /**
  * What a finger does: [{ t, at, until, to }], touching at second [t]. `at` is [u, v]; with `until` it stays down, with `to` it
- * slides there meanwhile; `turn: true` = it's on the dial. In between it comes, goes, or moves straight on to the next one.
+ * slides there meanwhile. `turn` = it pushes the dial round (see strokes() in steps.js). In between it lifts and moves on to the
+ * next one, or leaves past the lower edge.
  */
-const AWAY = 2.6, IN = 0.75, OUT = 0.7;
+const AWAY = 9, IN = 0.7, OUT = 0.65;
+const starts = (m) => (m.turn ? [Math.max(0, -m.by)] : m.at), ends = (m) => (m.turn ? [Math.max(0, m.by)] : m.to ?? m.at);
 function fingerAt(moves, t) {
   const down = (m) => m.until ?? m.t + 0.12;
   const m = moves.find((q) => t >= q.t && t <= down(q));
-  if (m) {
-    const k = m.to ? easeInOut(part(t, m.t, down(m) - m.t)) : 0;
-    return { m, at: m.at && (m.to ? m.at.map((v, i) => lerp(v, m.to[i], k)) : m.at), lift: 0 };
-  }
+  if (m) return { m, down: true, at: m.to ? track([[m.t, m.at], [down(m), m.to]], t) : starts(m), lift: 0 };
   const next = moves.find((q) => q.t > t), last = moves.findLast((q) => down(q) < t);
   const out = last ? t - down(last) : Infinity, left = next ? next.t - t : Infinity;
   if (last && next && next.t - down(last) < IN + OUT + 0.4 && !last.turn === !next.turn && last.on === next.on) {
-    const gap = next.t - down(last), k = out / gap, a = last.to ?? last.at;
-    return { m: next, at: a && a.map((v, i) => lerp(v, next.at[i], easeInOut(clamp((k - 0.1) / 0.75)))), lift: Math.sin(k * Math.PI) * Math.min(1.3, gap) };
+    const gap = next.t - down(last), k = out / gap, way = easeInOut(clamp((k - 0.1) / 0.75)), from = ends(last);
+    return { m: next, at: starts(next).map((v, i) => lerp(from[i], v, way)), lift: Math.sin(k * Math.PI) * Math.min(1.1, gap) };
   }
-  if (left < IN) return { m: next, at: next.at, lift: AWAY * easeInOut(left / IN) ** 1.3, away: left / IN };
-  if (out < OUT) return { m: last, at: last.to ?? last.at, lift: AWAY * easeInOut(out / OUT) ** 1.3, away: out / OUT };
+  if (left < IN) return { m: next, at: starts(next), lift: AWAY * easeInOut(left / IN) };
+  if (out < OUT) return { m: last, at: ends(last), lift: AWAY * easeInOut(out / OUT) };
   return null;
 }
 /** How far a button is pressed by those touches: { allow: 1 } */
 export const pressed = (moves, t) => Object.fromEntries(moves.filter((m) => m.name && t >= m.t - 0.02 && t < m.t + 0.32).map((m) => [m.name, 1 - part(t, m.t + 0.12, 0.2)]));
 
 const scratch = {};
-function spotOn(kind, state, name) {
+function spotOn(kind, state, name, beside) {
   scratch[kind] ??= Object.assign(document.createElement('canvas'), kind === 'watch' ? { width: 225, height: 225 } : { width: 360, height: 780 }).getContext('2d');
   const at = (kind === 'watch' ? drawWatch : drawPhone)(scratch[kind], state, { logos: "letters" })[name];
   if (!at) throw new Error(`Nothing called ${name} on this ${kind} screen`);
-  return at;
+  return [at[0] + beside, at[1]];
 }
 
 export class Stage {
@@ -75,7 +74,7 @@ export class Stage {
     this.gl.setSize(width, height, false);
     this.gl.setClearColor(0, 0);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(26, width / height, 0.5, 300);
+    this.camera = new THREE.PerspectiveCamera(17, width / height, 1, 400);
   }
 
   async open() {
@@ -88,7 +87,7 @@ export class Stage {
     this.watch = makeWatch({ model: 'classic' });
     this.phone = makePhone({ model: 'slab' });
     this.laptop = makeLaptop();
-    this.finger = makeFinger({ size: 0.72 });
+    this.finger = makeFinger();
     this.scene.add(this.watch, this.phone, this.laptop, this.finger);
   }
 
@@ -108,17 +107,15 @@ export class Stage {
     this.finger.visible = !!f;
     if (!f) return;
     const device = f.m.on === 'phone' ? this.phone : f.m.on === 'watch' ? this.watch : on;
-    if (f.m.turn) this.finger.turn(device, dial + (f.m.from ?? 0), f.lift);
+    if (f.m.turn) this.finger.turn(device, f.at[0] + (f.down ? dial - f.m.base : 0), f.lift);
     else this.finger.touch(device, ...f.at, f.lift);
-    // it comes from below the picture and leaves the same way
-    this.finger.position.y -= (device === this.phone ? 17 : 7) * easeInOut(clamp(f.away ?? 0));
-    this.finger.position.x += (device === this.phone ? 5 : 2) * easeInOut(clamp(f.away ?? 0));
   }
 
-  /** Looks at [x, y, z] from [distance]. The device stands beside the words: right of them, or below them in a tall picture. */
-  look({ x = 0, y = 0, z = 0, distance = 20, side = 0, up = 0, shift = 1 }) {
+  /** Looks at [x, y, z] from [distance]. The device stands beside the words: right of them, or below them in a tall picture. low = 1 keeps a whole phone in view, clear of them, there. */
+  look({ x = 0, y = 0, z = 0, distance = 20, side = 0, up = 0, shift = 1, low = 0 }) {
+    if (this.tall && low) { y *= 1 - low; distance = Math.max(distance, 35 * low); }
     const c = this.camera, { width: w, height: h } = this;
-    const d = distance * (this.tall ? 1.38 : 1);
+    const d = distance * 1.545 * (this.tall ? 1.38 : 1); // a long lens, so a hand near it doesn't look huge
     c.position.set(x + d * Math.sin(side) * Math.cos(up), y + d * Math.sin(up), z + d * Math.cos(side) * Math.cos(up));
     c.lookAt(x, y, z);
     c.setViewOffset(w, h, this.tall ? 0 : -w * 0.2 * shift, this.tall ? -h * 0.13 * shift : 0, w, h);
@@ -207,5 +204,6 @@ export class Stage {
   }
 }
 
-export const onWatch = (state, name) => spotOn('watch', state, name);
-export const onPhone = (state, name) => spotOn('phone', state, name);
+/** Where a button is. [beside] = how far right of its middle the finger lands, so its words can still be read. */
+export const onWatch = (state, name, beside = 0.15) => spotOn('watch', state, name, beside);
+export const onPhone = (state, name, beside = 0.15) => spotOn('phone', state, name, beside);

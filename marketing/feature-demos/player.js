@@ -7,8 +7,12 @@ import record from './demos/record.js';
 import update from './demos/update.js';
 import setup from './demos/setup.js';
 import messages from './demos/messages.js';
+import pictures from './demos/pictures.js';
+import modes from './demos/modes.js';
+import voices from './demos/voices.js';
+import models from './demos/models.js';
 
-const demos = { talk, switch: switching, approve, record, update, setup, messages };
+const demos = { talk, switch: switching, approve, record, update, setup, messages, pictures, modes, voices, models };
 
 window.openDemo = async ({ id, ...size }) => {
   const demo = demos[id], stage = new Stage(size);
