@@ -60,6 +60,8 @@ data class Vendor(
     val keyUsageUrl: String? = null,
     /** sites the phone may open to sign the computer in; any other address is ignored */
     val signInHosts: List<String> = emptyList(),
+    /** a computer from before it was added can't link it, and says so by leaving it out */
+    val addedLater: Boolean = false,
 ) {
     /** Follows from what the setup screens offer, so the two can't disagree. */
     val ways: List<Way>
@@ -149,6 +151,9 @@ object Vendors {
         planUsageUrl = COPILOT_SETTINGS,
         signInHosts = listOf("github.com"),
     )
+    /** docs/subscriptions.md says how each of these two may be used. */
+    val opencode = Vendor("opencode", "OpenCode", ApiStyle.SUBSCRIPTION_ONLY, plans = "OpenCode Go or its free models", addedLater = true)
+    val kimi = Vendor("kimi", "Kimi Code", ApiStyle.SUBSCRIPTION_ONLY, plans = "Kimi membership", signInHosts = listOf("kimi.com", "kimi.ai"), addedLater = true)
     val openclaw = Vendor("openclaw", "OpenClaw", ApiStyle.COMPUTER)
     val hermes = Vendor("hermes", "Hermes Agent", ApiStyle.COMPUTER)
     val ollama = Vendor("ollama", "Ollama", ApiStyle.COMPUTER)
@@ -159,7 +164,7 @@ object Vendors {
     )
 
     /** Only AIs that can really be set up today (no "not available" rows). */
-    val all = listOf(claude, chatgpt, gemini, grok, githubCopilot, openrouter, openclaw, hermes, ollama, lmStudio)
+    val all = listOf(claude, chatgpt, gemini, grok, githubCopilot, opencode, kimi, openrouter, openclaw, hermes, ollama, lmStudio)
 
     fun byId(id: String?): Vendor? = (all + listOf(computer, msCopilot)).firstOrNull { it.id == id }
 

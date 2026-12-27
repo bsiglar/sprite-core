@@ -357,7 +357,7 @@ class ScreenshotTest {
 
     /** From the chat screen straight to what can be added, and back to the chat when it's done. */
     // Tall, so the whole list fits: scrolling to a row never ends while the clock is held.
-    @Config(qualifiers = "w411dp-h1100dp-xhdpi")
+    @Config(qualifiers = "w411dp-h1300dp-xhdpi")
     @Test fun addLocalAgent() {
         paired()
         force(hub, "_agents", listOf(AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")))
@@ -394,6 +394,24 @@ class ScreenshotTest {
         press("Back"); tap("Ollama"); tap("Unlink Ollama")
         rule.onNodeWithText("Ollama").assertDoesNotExist()
         hub.models.clear()
+    }
+
+    @Config(qualifiers = "w411dp-h1300dp-xhdpi")
+    @Test fun addCodingAgent() {
+        paired()
+        force(hub, "_agents", listOf(AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")))
+        show()
+        fun now(job: SetupJob? = null) {
+            hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(SetupVendorInfo("claude", "linked"), SetupVendorInfo("kimi", "unknown")), job)); settle()
+        }
+        now()
+        tap("Add agent"); shot("61-add-coding-agent")
+        // This computer never mentioned OpenCode, so it's too old for it.
+        tap("OpenCode"); tap("Use my OpenCode plan"); shot("62-update-for-opencode")
+        rule.onNodeWithText("Update your computer").assertExists()
+        press("Back"); press("Back"); tap("Kimi Code"); tap("Use my Kimi Code plan")
+        now(SetupJob("kimi", "sign_in", url = "https://www.kimi.com/code/authorize_device?user_code=AB12-CD34", code = "AB12-CD34")); shot("63-kimi-sign-in")
+        rule.onNodeWithText("AB12-CD34").assertExists()
     }
 
     @Test fun approvalSwitch() {

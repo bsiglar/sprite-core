@@ -38,7 +38,8 @@ Usage
                                 Keep it running while you use the AIs on this computer.
 
 Without the phone
-  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot,
+  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot |
+                                opencode | kimi,
                                 or an agent here: openclaw | hermes | ollama | lmstudio
   npx opencoms accounts         Which subscriptions are linked on this computer
   npx opencoms unlink <account> Stop using that subscription
@@ -81,6 +82,8 @@ Your subscriptions (no API keys, uses the plan you already pay for):
   ChatGPT      Plus/Pro        Sign in with ChatGPT (plan usage), or Codex CLI (\`codex login\`)
   Grok         X, SuperGrok or Cursor  Grok Build CLI (\`grok login\`)
   Copilot      GitHub Copilot  Copilot CLI (\`copilot login\`)
+  OpenCode     what you set up in it   OpenCode (\`opencode auth login\`)
+  Kimi Code    Kimi membership Kimi Code (\`kimi login\`)
   Gemini       not possible: Google forbids other apps using its subscription sign-in; use an AI Studio key
 
 Agents that run on this computer (link them in the phone app or with \`link\`):
@@ -199,7 +202,7 @@ async function main() {
       }
       if (a?.login) return console.log(`OpenComs won't use ${a.name} any more. You're still signed in to ${a.name}'s own app on this computer.`);
       if (a?.local) return console.log(`OpenComs won't use ${a.name} any more. ${a.name} itself is unchanged.`);
-      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|openclaw|hermes|ollama|lmstudio>");
+      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|opencode|kimi|openclaw|hermes|ollama|lmstudio>");
     }
     case "agents": {
       const found = await detectAdapters(allAdapters(cfg.agents, workDir()));

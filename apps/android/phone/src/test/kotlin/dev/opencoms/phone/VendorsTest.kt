@@ -15,6 +15,8 @@ class VendorsTest {
                 "gemini" to listOf(Way.FREE_KEY),
                 "grok" to listOf(Way.PLAN, Way.KEY),
                 "copilot" to listOf(Way.PLAN),
+                "opencode" to listOf(Way.PLAN),
+                "kimi" to listOf(Way.PLAN),
                 "openrouter" to listOf(Way.KEY),
                 "openclaw" to listOf(Way.COMPUTER),
                 "hermes" to listOf(Way.COMPUTER),

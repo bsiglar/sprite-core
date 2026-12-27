@@ -62,6 +62,10 @@ internal fun ComputerFlow(hub: Hub, v: Vendor, switched: Boolean = false, onBack
         }
         s == null -> Step(v, Scene.TERMINAL, 1, STEPS, "Finding your computer…", onBack = onBack, bottom = {}) { Spinner(v) }
         s.control != "ok" -> ScanStep(hub, v, 1, STEPS, "Scan a new code", "Once, so this phone can set up your computer.", onBack)
+        v.addedLater && s.vendors.none { it.id == v.id } -> {
+            KeepAsking(hub, relay)
+            UpdateFirst(hub, v, s, onBack)
+        }
         else -> LinkProgress(hub, v, s.session, s.job, s.computer ?: "your computer", switched, onBack)
     }
 }
