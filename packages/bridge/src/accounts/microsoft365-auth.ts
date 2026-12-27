@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { configDir, loadConfig, writeWhole } from "../config.js";
-import { b64url, decodeJwt, openBrowser, pkce } from "./chatgpt-auth.js";
+import { decodeJwt, openBrowser, PAGE, pkce } from "./chatgpt-auth.js";
 
 /**
  * Sign-in with a Microsoft work or school account, for Microsoft 365 Copilot (adapters/microsoft365.ts).
@@ -71,16 +71,13 @@ async function token(a: { clientId: string; tenant: string }, form: Record<strin
   return { ok: res.ok && typeof j.access_token === "string", status: res.status, j, reason: `${j.error ?? ""} ${j.error_description ?? ""}` };
 }
 
-const PAGE = (title: string, body: string) =>
-  `<!doctype html><meta charset=utf-8><title>${title}</title><body style="font-family:system-ui;background:#0b0f14;color:#e6edf3;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:28rem"><h1>${title}</h1><p>${body}</p></div>`;
-
 /** Run the browser sign-in. `log` gets the link to print in case the browser didn't open. */
 export async function signInWithMicrosoft(o: { log?: (m: string) => void; open?: boolean; timeoutMs?: number; signal?: AbortSignal; fetchImpl?: typeof fetch } = {}): Promise<void> {
   const a = app();
   if (!a.clientId) throw new Error("Microsoft 365 Copilot can't be linked yet: OpenComs isn't registered with Microsoft.");
   const { verifier, challenge } = pkce();
-  const state = b64url(randomBytes(16));
-  const nonce = b64url(randomBytes(16));
+  const state = randomBytes(16).toString("base64url");
+  const nonce = randomBytes(16).toString("base64url");
   let server: Server | undefined;
   let timer: NodeJS.Timeout | undefined;
   let redirectUri = "";
