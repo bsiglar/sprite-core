@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '../..');
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
-  options: { logos: { type: 'string', default: 'cleared' }, tall: { type: 'boolean' }, out: { type: 'string', default: join(here, 'dist') }, stills: { type: 'string' }, kit: { type: 'string' }, sound: { type: 'boolean' }, effects: { type: 'boolean' }, fps: { type: 'string', default: '30' } },
+  options: { logos: { type: 'string', default: 'all' }, tall: { type: 'boolean' }, out: { type: 'string', default: join(here, 'dist') }, stills: { type: 'string' }, kit: { type: 'string' }, sound: { type: 'boolean' }, effects: { type: 'boolean' }, fps: { type: 'string', default: '30' } },
 });
 const all = readdirSync(join(here, 'demos')).map((f) => f.replace('.js', ''));
 const ids = positionals.length ? positionals : all;
@@ -25,7 +25,7 @@ const { outputFiles: [bundle] } = await esbuild.build({
   alias: { three: join(here, 'node_modules/three') },
   plugins: o.kit ? [{ name: 'kit', setup(b) { b.onResolve({ filter: /kit\/kit\.js$/ }, () => ({ path: resolve(o.kit) })); } }] : [],
 });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.json': 'application/json' };
 const server = createServer((q, r) => {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname), base = '/marketing/feature-demos/';
   if (path === `${base}player.bundle.js`) return r.writeHead(200, { 'content-type': TYPES['.js'] }).end(bundle.contents);

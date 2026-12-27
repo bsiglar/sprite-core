@@ -24,7 +24,7 @@ node render.js talk --stills 2,5.5     # only pictures at these seconds, to look
 
 `--sound` puts new sound under videos that are already in the folder, in seconds instead of minutes. `--effects` leaves the music out.
 
-`--logos cleared` (the default) shows a logo only where its owner allows it, `letters` none (contests, stores), `all` every one (drafts only). See app-screens. `--kit file` tries other devices with the same calls.
+`--logos all` (the default) shows every agent's real logo, as the project owner wants. Many owners still have to agree before a video goes public. `letters` shows none, for contests that forbid other companies' marks (Twilio, Nebius), and `cleared` only the allowed ones. `--kit file` tries other devices with the same calls.
 
 ## Change them
 
