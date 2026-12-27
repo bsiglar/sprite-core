@@ -480,8 +480,9 @@ class WatchHub(private val context: Context) {
                     aloud(rest, agent, true, (body.segments.size - rest.segments.size).coerceAtLeast(0))
                 }
             }
-            // With the screen off nobody knows if it was heard.
-            if (foreground && id != null) readHere(listOf(id))
+            // With the screen off nobody knows if it was heard, so it waits until the person looks.
+            if (!foreground) changeMessages { it + WaitingMessage(agent, body, id, said = true) }
+            else if (id != null) readHere(listOf(id))
         } else if (known) {
             return
         } else {
@@ -513,6 +514,17 @@ class WatchHub(private val context: Context) {
         NotificationManagerCompat.from(context).cancel(agent.hashCode())
         val body = last.takeIf { it.spoken.isNotBlank() } ?: return
         speaker.speak(body, Cast.byId(agent), agent = agent)
+    }
+
+    /** The screen is on again and this agent's page still there: its answer from meanwhile is on it. */
+    fun seeShown() {
+        val agent = shown ?: return
+        val last = _states.value[agent]?.last ?: return
+        val seen = _messages.value.filter { it.said && it.agent == agent && it.body == last }
+        if (seen.isEmpty()) return
+        changeMessages { it - seen.toSet() }
+        readHere(seen.mapNotNull { it.id })
+        NotificationManagerCompat.from(context).cancel(agent.hashCode())
     }
 
     private fun buzz() {

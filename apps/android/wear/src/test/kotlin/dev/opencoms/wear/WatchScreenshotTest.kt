@@ -98,12 +98,14 @@ class WatchScreenshotTest {
 
     private fun claude(st: AgentState) { force("_states", mapOf("pc:claude" to st)); settle() }
 
+    private var entered by mutableStateOf(0)
+
     private fun show() {
         rule.setContent {
             MaterialTheme {
                 WatchScreen(
                     hub, null, listening, heard, 0.5f, onPageAgent = {}, onSettings = { events += "settings" },
-                    onPressStart = { events += "start $it" }, onPressEnd = { events += "end $it" }, byButton = byButton, turns = turns,
+                    onPressStart = { events += "start $it" }, onPressEnd = { events += "end $it" }, byButton = byButton, turns = turns, entered = entered,
                 )
             }
         }
@@ -170,6 +172,16 @@ class WatchScreenshotTest {
         rule.onRoot().performTouchInput { swipeRight(durationMillis = 100) }; settle()
         assertEquals("pc:claude", hub.shown)
         assertTrue(hub.messages.value.isEmpty())
+    }
+
+    /** Opened from the icon or the list of apps: a message that reaches the screen a moment later still comes first. */
+    @Test fun openingShowsWhatWaits() {
+        manyAgents()
+        show(); next(); assertEquals("pc:chatgpt", hub.shown)
+        entered++
+        says("pc:grok")
+        logo("Grok").assertIsDisplayed()
+        assertEquals(null, hub.shown)
     }
 
     /** The page you're on stays put when the messages page appears in front of it. */

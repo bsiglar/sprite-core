@@ -39,6 +39,8 @@ data class WaitingMessage(
     val body: MsgAgentBody,
     /** what the phone knows it by, null for one made on this watch */
     val id: String? = null,
+    /** it was said with the screen off, so it may have been heard */
+    val said: Boolean = false,
 )
 
 /** Where a logo's middle goes and how big it is, all as parts of the screen, from its middle. */

@@ -252,7 +252,7 @@ class Hub(private val context: Context) {
             out += Contact(PC + a.id, name, brandKey, detail, WatchAgents.isHelper(a, relayAgents), a.takes.orEmpty())
         }
         // Agents that work somewhere else and wrote by themselves, through the relay's address for them.
-        for (id in inbox.items.value.map { it.contactId }.distinct().filter { isConnector(it.removePrefix(PC)) }) {
+        for (id in inbox.chats.value.filter { !it.fromUser && !it.isPart }.map { it.agent }.distinct().filter { isConnector(it.removePrefix(PC)) }) {
             val kind = id.substringAfter(':').substringAfter(':', "")
             out += Contact(id, if (kind.isEmpty()) "Agent" else Brands.of(kind).name, kind.ifEmpty { "agent" }, "writes by itself")
         }
@@ -484,6 +484,7 @@ class Hub(private val context: Context) {
                 when {
                     answerGoesToWatch(p?.fromWatch, quiet) -> scope.launch {
                         if (p == null) seenHere(item)
+                        introduce(character, p?.sourceNode)
                         if (watchSender.send(out, p?.sourceNode, announce = true)) sent.filter { it.kind == "image" }.forEach { pictureToWatch(it, p?.sourceNode) }
                     }
                     // Its message waits in the chat and in the inbox.
@@ -502,6 +503,7 @@ class Hub(private val context: Context) {
                 if (!arrived(item)) return
                 scope.launch {
                     seenHere(item)
+                    introduce(character)
                     // The id it has here, so that either side can say which one was read.
                     watchSender.send(Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = character).copy(id = env.id), null, announce = true)
                 }
@@ -537,8 +539,20 @@ class Hub(private val context: Context) {
         watchHasAsks = any
     }
 
-    private fun agentsForWatch(): Envelope {
-        val agents = WatchAgents.pick(contacts()).map { AgentInfo(id = it.id, name = it.name, kind = it.kind, characterId = it.id, online = true) }
+    /** Who the watches heard about last. */
+    @Volatile private var introduced = emptySet<String>()
+
+    /** An agent that writes for the first time, or one the watch normally leaves out, needs a page there before its message comes. */
+    private suspend fun introduce(contactId: String, node: String? = null) {
+        if (contactId !in introduced) watchSender.send(agentsForWatch(), node)
+    }
+
+    internal fun agentsForWatch(): Envelope {
+        // Not only while it's unread, or its page would go away while you read it.
+        val since = System.currentTimeMillis() - WROTE_MS
+        val wrote = inbox.chats.value.filter { it.missed && it.ts > since }.mapTo(HashSet()) { it.agent }
+        val agents = WatchAgents.pick(contacts(), wrote = wrote).map { AgentInfo(id = it.id, name = it.name, kind = it.kind, characterId = it.id, online = true) }
+        introduced = agents.mapTo(HashSet()) { it.id }
         return Envelope.make(Types.AGENTS_LIST_RESULT, AgentsListResultBody(agents), from = Senders.PHONE)
     }
 
@@ -735,6 +749,8 @@ class Hub(private val context: Context) {
 
         const val PC = "pc:"
         const val DEMO = "demo"
+        /** An agent the watch normally leaves out keeps its page this long after it wrote. */
+        private const val WROTE_MS = 24 * 60 * 60_000L
         private const val COMPUTER_MS = 8_000L
         private const val KEY_CONNECTIONS = "connections"
         private const val KEY_AGENTS = "relay_agents"
