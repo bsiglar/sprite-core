@@ -2,6 +2,7 @@ import { networkInterfaces } from "node:os";
 import { pairingUrl, type PairingInfo } from "./device.js";
 import type { PairState } from "./config.js";
 import { newClaim, type Claim } from "./pair-proof.js";
+import { currentAddress } from "./relay-choice.js";
 
 export interface CreatedPair extends PairState { code: string; codeExpiresAt: number; link: string }
 
@@ -44,7 +45,7 @@ export async function agentAddress(p: PairState, renew = false): Promise<string>
   const r = await fetch(`${p.relayUrl}/v0/pairs/${p.pair}/mcp-url`, { method: renew ? "POST" : "GET", headers: { authorization: `Bearer ${p.bridgeToken}` } });
   const j = (await r.json().catch(() => ({}))) as { mcpUrl?: string };
   if (!r.ok || !j.mcpUrl) throw new Error(`the relay answered ${r.status}`);
-  return j.mcpUrl;
+  return currentAddress(j.mcpUrl);
 }
 
 const VIRTUAL = /vethernet|wsl|hyper-v|virtualbox|vmware|vbox|docker|br-|veth|utun|tun|tap|wg|wireguard|pia|vpn|nord|proton|mullvad|expressvpn|openvpn|tailscale|zerotier|hamachi|loopback|bluetooth/i;

@@ -32,21 +32,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.opencoms.protocol.Brands
 import dev.opencoms.protocol.Protocol
@@ -71,6 +66,15 @@ class Urgent(private val context: Context, private val notifier: Notifier, priva
         val now = if (on) _allowed.value + contactId else _allowed.value - contactId
         prefs.edit().putStringSet(K_ALLOWED, now).apply()
         _allowed.value = now
+    }
+
+    private val _asked = MutableStateFlow(prefs.getBoolean(K_ASKED, false))
+    /** The person has seen the question who may ring, or put it away. */
+    val asked: StateFlow<Boolean> = _asked.asStateFlow()
+
+    fun questionSeen() {
+        prefs.edit().putBoolean(K_ASKED, true).apply()
+        _asked.value = true
     }
 
     /** Counts it when the answer is yes. */
@@ -143,6 +147,7 @@ class Urgent(private val context: Context, private val notifier: Notifier, priva
         internal const val RING_MS = 60_000L
         private const val DAY_MS = 86_400_000L
         private const val K_ALLOWED = "allowed"
+        private const val K_ASKED = "asked"
         private const val K_RANG = "rang"
     }
 }
@@ -242,33 +247,5 @@ internal fun UrgentScreen(kind: String?, name: String, why: String, onLater: () 
 private fun CallButton(text: String, color: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
     Button(onClick, modifier.heightIn(min = 68.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = ink)) {
         Text(text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** Which agents may ring. */
-@Composable
-internal fun UrgentSettingsScreen(hub: Hub, onBack: () -> Unit) {
-    val allowed by hub.urgent.allowed.collectAsStateWithLifecycle()
-    val agents by hub.agents.collectAsStateWithLifecycle()
-    val contacts = remember(agents) { hub.contacts().filter { it.id != Hub.DEMO } }
-    val context = LocalContext.current
-    val full = remember { mutableStateOf(hub.urgent.fullScreen) }
-    LifecycleResumeEffect(Unit) {
-        full.value = hub.urgent.fullScreen
-        onPauseOrDispose {}
-    }
-    Page(onBack, title = "Urgent calls") {
-        Lead("Tick who may ring you, at most 3 times a day")
-        CardGroup {
-            contacts.forEachIndexed { i, c ->
-                if (i > 0) RowDivider()
-                ListRow(c.name, onClick = { hub.urgent.allow(c.id, c.id !in allowed) }, leading = { AiBadge(Brands.of(c.kind), "idle", Modifier.size(44.dp)) }) { Tick(c.id in allowed) }
-            }
-        }
-        if (!full.value && allowed.isNotEmpty()) {
-            Spacer(Modifier.height(20.dp))
-            BigButton("Show calls on the lock screen") { runCatching { context.startActivity(hub.urgent.fullScreenSettings()) } }
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }

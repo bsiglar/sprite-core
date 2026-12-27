@@ -2,6 +2,7 @@ package dev.opencoms.phone
 
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.SetupDoBody
+import dev.opencoms.protocol.SetupReach
 import dev.opencoms.protocol.SetupStartup
 import dev.opencoms.protocol.SetupStateBody
 import dev.opencoms.protocol.SetupVendorInfo
@@ -15,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComputerLinkTest {
@@ -55,7 +57,7 @@ class ComputerLinkTest {
     @Test fun startsWithTheComputerOnlyWhenAsked() {
         val c = link()
         c.onState(state("s_1").copy(startup = SetupStartup(false)))
-        assertNull(c.stopStarting())
+        assertTrue(c.stopAll().isEmpty())
         c.startWithComputer(true)
         assertEquals(SetupDoBody("s_1", "startup", on = true), asked(0))
         assertEquals(true, c.state.value?.startup?.on)
@@ -63,7 +65,24 @@ class ComputerLinkTest {
         c.onState(state("s_1").copy(startup = SetupStartup(false, "Windows didn't allow it.")))
         assertEquals(false, c.state.value?.startup?.on)
         c.onState(state("s_1").copy(startup = SetupStartup(true)))
-        assertEquals(SetupDoBody("s_1", "startup", on = false), Protocol.json.decodeFromJsonElement(SetupDoBody.serializer(), c.stopStarting()!!))
+        assertEquals(SetupDoBody("s_1", "startup", on = false), Protocol.json.decodeFromJsonElement(SetupDoBody.serializer(), c.stopAll().single()))
+    }
+
+    @Test fun theOtherChatsThereGetTheAddressAgainWhenItChanges() {
+        val c = link()
+        c.onState(state("s_1").copy(reach = SetupReach(false)))
+        c.addressReplaced()
+        assertEquals(0, sent.size)
+        c.reachFromChats(true)
+        assertEquals(SetupDoBody("s_1", "reach", on = true), asked(0))
+        assertEquals(true, c.state.value?.reach?.on)
+        c.onState(state("s_1").copy(reach = SetupReach(true, listOf("Claude Code"), "Codex: couldn't connect")))
+        c.addressReplaced()
+        assertEquals(SetupDoBody("s_1", "reach", on = true), asked(1))
+        c.openPage("chatgpt")
+        assertEquals(SetupDoBody("s_1", "page", "chatgpt"), asked(2))
+        assertNull(c.state.value?.reach?.note)
+        assertEquals(SetupDoBody("s_1", "reach", on = false), Protocol.json.decodeFromJsonElement(SetupDoBody.serializer(), c.stopAll().single()))
     }
 
     @Test fun looksAgainUntilTheComputerIsDone() {

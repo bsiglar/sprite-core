@@ -228,6 +228,48 @@ describe("what a phone may ask for", () => {
     expect(set).toHaveBeenCalledTimes(3);
   });
 
+  it("offers no other chats while it can't connect them", async () => {
+    const { h } = host();
+    for (const ask of [{ action: "reach", on: true }, { action: "page", vendor: "chatgpt" }] as const) {
+      const s = await h.do("x", { session: h.session, ...ask });
+      expect(s).not.toHaveProperty("reach");
+      expect(s).not.toHaveProperty("job");
+    }
+  });
+
+  it("connects the other chats here and opens a vendor's page, behind the answer", async () => {
+    let agents: string[] | undefined;
+    const reach = {
+      agents: () => agents,
+      set: vi.fn(async (on: boolean) => ((agents = on ? ["Claude Code"] : undefined), on ? "Grok Build: couldn't connect" : undefined)),
+      page: vi.fn(async (): Promise<string | undefined> => { throw new Error("the relay answered 503"); }),
+    };
+    const { h, go } = host({ reach });
+    const next = () => new Promise<SetupState>((r) => (h.onChange = r));
+    expect((await h.state()).reach).toEqual({ on: false });
+    let news = next();
+    expect((await go({ action: "reach", on: true }, "same")).reach).toEqual({ on: true });
+    const s = await news;
+    expect(s.reach).toEqual({ on: true, agents: ["Claude Code"], note: "Grok Build: couldn't connect" });
+    expect(validate(makeEnvelope({ pair: "p_dev", from: "bridge", type: "setup.state", body: s })), JSON.stringify(validate.errors)).toBe(true);
+    news = next();
+    await go({ action: "reach", on: false });
+    expect((await news).reach).toEqual({ on: false });
+    news = next();
+    await go({ action: "page", vendor: "chatgpt" });
+    expect((await news).reach).toEqual({ on: false, note: "the relay answered 503" });
+    await go({ action: "page", vendor: "ollama" });
+    await go({ action: "page", vendor: "chatgpt", url: "https://evil.example" });
+    await go({ action: "reach", on: true, vendor: "claude" });
+    expect(reach.set).toHaveBeenCalledTimes(2);
+    expect(reach.page).toHaveBeenCalledTimes(1);
+
+    expect((await host().h.state()).reach).toBeUndefined();
+    const { h: unproven } = host({ allowed: () => false, reach });
+    expect((await unproven.do("x", { session: unproven.session, action: "reach", on: true })).reach).toBeUndefined();
+    expect(reach.set).toHaveBeenCalledTimes(2);
+  });
+
   it("agrees with the protocol's fixtures", () => {
     for (const f of readdirSync(protocol("fixtures/valid")).filter((x) => x.startsWith("setup-do"))) expect(parseSetupDo(fixture("valid", f).body), f).not.toBeNull();
     for (const f of readdirSync(protocol("fixtures/invalid")).filter((x) => x.startsWith("setup-do"))) expect(parseSetupDo(fixture("invalid", f).body), f).toBeNull();

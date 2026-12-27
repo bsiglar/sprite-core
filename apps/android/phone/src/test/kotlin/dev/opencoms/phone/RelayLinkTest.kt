@@ -134,6 +134,11 @@ class RelayLinkTest {
         assertTrue(link.agentAddress().isFailure)
     }
 
+    @Test fun agentsGetTheNewNameOfTheSameRelay() {
+        assertEquals("https://relay.opencoms.app/mcp/p_1/s", currentAddress("https://opencoms-relay.tylerw9954.workers.dev/mcp/p_1/s"))
+        assertEquals("https://mine.example/mcp/p_1/s", currentAddress("https://mine.example/mcp/p_1/s"))
+    }
+
     @Test fun aLateFailedSendDoesNotHideAWorkingConnection() = runBlocking {
         val link = link()
         link.awaitOnline()

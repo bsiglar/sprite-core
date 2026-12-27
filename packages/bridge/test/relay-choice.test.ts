@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
-import { chooseRelay, relayReachable } from "../src/relay-choice.js";
+import { chooseRelay, currentAddress, FORMER_RELAY_URL, HOSTED_RELAY_URL, keepRelay, relayReachable } from "../src/relay-choice.js";
 
 describe("relay choice", () => {
   const hosted = "https://relay.example.workers.dev/";
@@ -15,6 +15,15 @@ describe("relay choice", () => {
   it("prefers your own relay (flag, then saved) over the hosted one", () => {
     expect(chooseRelay({ relay: "https://flag.example/" }, "https://saved.example", hosted)).toEqual({ mode: "custom", url: "https://flag.example" });
     expect(chooseRelay({}, "https://saved.example", hosted)).toEqual({ mode: "custom", url: "https://saved.example" });
+  });
+  it("pairs on the relay's own domain, and leaves who paired before where they are", () => {
+    const now = chooseRelay({}, undefined, HOSTED_RELAY_URL);
+    expect(now).toEqual({ mode: "hosted", url: "https://relay.opencoms.app" });
+    expect(keepRelay(now, { relayUrl: FORMER_RELAY_URL, deviceName: "Phone" }, "")).toEqual({ mode: "hosted", url: FORMER_RELAY_URL });
+  });
+  it("shows agents the new name of the same relay, and never touches someone's own", () => {
+    expect(currentAddress(`${FORMER_RELAY_URL}/mcp/p_1/s`)).toBe("https://relay.opencoms.app/mcp/p_1/s");
+    for (const own of ["https://mine.example/mcp/p_1/s", `${FORMER_RELAY_URL}.example/mcp/p_1/s`]) expect(currentAddress(own)).toBe(own);
   });
   it("falls back to same-Wi-Fi mode when no hosted relay is configured", () => {
     expect(chooseRelay({}, undefined, "")).toEqual({ mode: "local", tunnel: false });

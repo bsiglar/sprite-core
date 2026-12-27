@@ -42,7 +42,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -89,7 +88,7 @@ internal fun TalkPage(
     level: Float,
     /** The phone's voice failed, so the watch is speaking itself. */
     ownVoice: Boolean,
-    pictures: List<ImageBitmap>,
+    pictures: List<Shown>,
     onPressStart: () -> Unit,
     onPressEnd: () -> Unit,
     onTap: () -> Unit,
@@ -101,6 +100,10 @@ internal fun TalkPage(
     onPhone: (() -> Unit)? = null,
     /** Whether the logo fills the screen, for what is drawn on top of it. */
     onFace: (Boolean) -> Unit = {},
+    /** Whether an answer is on screen. */
+    onAnswer: (Boolean) -> Unit = {},
+    /** Who hears the words, when that isn't the agent on the computer. */
+    to: String? = null,
     /** Covered by the resting screen, so nothing may move. */
     still: Boolean = false,
 ) {
@@ -141,7 +144,11 @@ internal fun TalkPage(
             listening -> onTap()
             // a picture comes closer, and goes back
             viewing && viewer.zoomed != null -> viewer.look(null)
-            viewing && picture < pictures.size -> viewer.look(picture)
+            viewing && picture < pictures.size -> {
+                // One sound at a time.
+                if (playing != null && pictures[picture].film != null) onTap()
+                viewer.look(picture)
+            }
             // back to the short answer
             viewing && open && pictures.isEmpty() -> {
                 open = false
@@ -158,8 +165,9 @@ internal fun TalkPage(
     var seen by remember { mutableStateOf<Triple<Any?, Int, Int>?>(now.takeIf { st.opened == null || SystemClock.elapsedRealtime() - st.opened > JUST_OPENED_MS }) }
     var showing by remember { mutableStateOf(false) }
     val moved by remember(viewer) { derivedStateOf { Triple(viewer.scroll.value / 40, viewer.zoomed, viewer.zoom) } }
+    val watching = viewer.zoomed?.let { pictures.getOrNull(it)?.film } != null
     // Still scrolling or looking closer means still reading.
-    LaunchedEffect(now, playing != null, open, moved) {
+    LaunchedEffect(now, playing != null || watching, open, moved) {
         if (answer == null) {
             showing = false
             seen = null
@@ -171,7 +179,7 @@ internal fun TalkPage(
             showing = true
         }
         seen = now
-        if (playing == null && showing) {
+        if (playing == null && !watching && showing) {
             delay(if (st.last != null) readingTimeMs(text).coerceAtLeast(QUIET_MS) + pictures.size * 5_000L else readingTimeMs(text))
             showing = false
         }
@@ -189,7 +197,8 @@ internal fun TalkPage(
     LaunchedEffect(stage, listening) { if (stage != Stage.LOGO) chatting = true else if (!listening) chatting = false }
     LaunchedEffect(stage == Stage.LOGO) { onFace(stage == Stage.LOGO) }
     val ink = faceInk(brand)
-    val letGo = if (released) "Sending…" else if (byButton) "Press again to send" else "Let go to send"
+    LaunchedEffect(stage == Stage.REPLY) { onAnswer(stage == Stage.REPLY) }
+    val letGo = if (released) "Sending…" else if (to != null) "To $to" else if (byButton) "Press again to send" else "Let go to send"
 
     val body = st.last.takeIf { stage == Stage.REPLY && (open || pictures.isNotEmpty()) }
     viewing = body != null
@@ -223,6 +232,7 @@ internal fun TalkPage(
                         val n = st.last?.segments?.size ?: 0
                         val at = playing?.takeIf { n > 1 }?.let { it.segment.toFloat() / (n - 1) }
                         Box(Modifier.fillMaxSize().padding(bottom = if (choices.isNotEmpty()) d * 0.25f else if (more || onPhone != null) d * 0.045f else 0.dp), contentAlignment = Alignment.Center) {
+                            st.last?.via?.let { Box(Modifier.align(Alignment.TopCenter).padding(top = d * 0.1f).widthIn(max = d * 0.5f)) { Footer(it.replaceFirstChar(Char::uppercase), accent, d) } }
                             Words(AnnotatedString(spoken), Color.White, d, follow = at?.coerceIn(0f, 1f), small = choices.isNotEmpty())
                         }
                     }

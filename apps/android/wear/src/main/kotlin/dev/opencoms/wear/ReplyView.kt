@@ -50,7 +50,7 @@ import dev.opencoms.protocol.ShortReply
 import dev.opencoms.protocol.Span
 import dev.opencoms.protocol.WebLink
 
-/** Everything but pictures the watch can show itself; those open on the phone. */
+/** Everything but pictures. These open on the phone, except short videos (see Films.kt). */
 internal val MsgAgentBody.others: List<Attachment> get() = attachments.orEmpty().filter { it.kind != "image" }
 
 private fun styled(spans: List<Span>, accent: Color): AnnotatedString = buildAnnotatedString {

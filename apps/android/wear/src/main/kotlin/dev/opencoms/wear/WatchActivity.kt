@@ -406,6 +406,7 @@ class WatchActivity : ComponentActivity() {
         currentAgent = agent
         pressStartedAt = System.currentTimeMillis()
         hub.speaker.stop()
+        hub.startReply(agent)
         if (hub.outOfReach(agent)) {
             hub.sayOutOfReach(agent)
             return
@@ -747,12 +748,13 @@ fun WatchScreen(
                 else -> "idle"
             }
             val openChat = { hub.opener.chat(contact.id) }
-            CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalOnButton provides { hub.press(contact.id, it, context) }) {
+            val replying by hub.replying.collectAsStateWithLifecycle()
+            CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalGetFilm provides hub.getFilm, LocalOnButton provides { hub.press(contact.id, it, context) }) {
                 TalkPage(
                     contact, st, emotion, speaking,
                     listening = current && listening, heard = heard, level = level,
                     ownVoice = fallback != null,
-                    pictures = st.last?.attachments.orEmpty().mapNotNull { pictures[it.id] },
+                    pictures = st.last?.attachments.orEmpty().mapNotNull { a -> pictures[a.id]?.let { Shown(it, a.id.takeIf { a.kind == "video" }) } },
                     onPressStart = {
                         pressing = true
                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -773,6 +775,8 @@ fun WatchScreen(
                     byButton = byButton,
                     released = released,
                     onFace = { faces[contact.id] = it },
+                    onAnswer = { if (it) hub.reading = contact.id else if (hub.reading == contact.id) hub.reading = null },
+                    to = replying?.takeIf { it.agent == contact.id }?.via,
                     onPhone = openChat,
                     still = resting,
                 )
