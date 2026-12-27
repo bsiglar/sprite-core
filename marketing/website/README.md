@@ -26,4 +26,4 @@ ffmpeg -i big.mp4 -vf scale=1280:-2 -r 30 -crf 28 -preset slow -pix_fmt yuv420p 
 - If the repository or its branch has moved, change the GitHub links in `index.html`.
 - Try the claims again on a real watch, above all Allow and Deny.
 
-`pnpm --filter @opencoms/website test` checks files, links, logos and wording. The font is [Inter](https://rsms.me/inter/), SIL Open Font License 1.1, see `fonts/OFL.txt`.
+`pnpm --filter @opencoms/website test` checks files, links, logos and wording. The font is [Inter](https://rsms.me/inter/), SIL Open Font License 1.1, see `fonts/OFL.txt`. The music in the videos is "Favorite" by Alexander Nakarada, CC BY 4.0: keep its credit in the footer.

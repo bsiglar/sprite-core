@@ -19,7 +19,7 @@ test('links on the page go somewhere', () => {
   const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
   for (const [, id] of html.matchAll(/ href="#([^"]+)"/g)) assert.ok(ids.has(id), id);
   for (const [, path] of html.matchAll(/blob\/claude\/project-thread-wgjjcl\/([^"]+)"/g)) assert.ok(existsSync(at('../../' + path)), path);
-  for (const [, url] of html.matchAll(/ href="(https:[^"]+)"/g)) assert.ok(url.startsWith(repo) || url === 'https://nodejs.org', url);
+  for (const [, url] of html.matchAll(/ href="(https:[^"]+)"/g)) assert.ok(url.startsWith(repo) || ['https://nodejs.org', 'https://creatorchords.com', 'https://creativecommons.org/licenses/by/4.0/'].includes(url), url);
 });
 
 test('nothing private, and nothing we may not claim', () => {
@@ -29,6 +29,7 @@ test('nothing private, and nothing we may not claim', () => {
   assert.doesNotMatch(words, /\bthe (first|only)\b (app|way|watch)|fully encrypted|any Wear OS watch/i);
   assert.match(html, /early test version/);
   assert.match(html, /isn't affiliated/);
+  assert.match(html, /Alexander Nakarada.*CC BY 4\.0/);
 });
 
 test('logos are the vendor files, unchanged', () => {
