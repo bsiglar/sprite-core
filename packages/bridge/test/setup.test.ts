@@ -228,6 +228,15 @@ describe("what a phone may ask for", () => {
     expect(set).toHaveBeenCalledTimes(3);
   });
 
+  it("offers no other chats while it can't connect them", async () => {
+    const { h } = host();
+    for (const ask of [{ action: "reach", on: true }, { action: "page", vendor: "chatgpt" }] as const) {
+      const s = await h.do("x", { session: h.session, ...ask });
+      expect(s).not.toHaveProperty("reach");
+      expect(s).not.toHaveProperty("job");
+    }
+  });
+
   it("agrees with the protocol's fixtures", () => {
     for (const f of readdirSync(protocol("fixtures/valid")).filter((x) => x.startsWith("setup-do"))) expect(parseSetupDo(fixture("valid", f).body), f).not.toBeNull();
     for (const f of readdirSync(protocol("fixtures/invalid")).filter((x) => x.startsWith("setup-do"))) expect(parseSetupDo(fixture("invalid", f).body), f).toBeNull();

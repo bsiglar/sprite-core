@@ -97,6 +97,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(setup.vendors[0].usage?.limits.first?.usedPercent, 81.5)
         XCTAssertEqual(setup.vendors[1].canSwitch, true)
         XCTAssertNil(setup.vendors[1].usage)
+        XCTAssertEqual(setup.reach?.agents, ["Claude Code", "Codex"])
 
         let approvals = try Envelope.decode(Shared.fixture("approvals-state")).body(as: ApprovalsStateBody.self)
         XCTAssertEqual(approvals.open.map(\.to), [["sam@example.com"]])
