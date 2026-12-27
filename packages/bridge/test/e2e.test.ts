@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, parsePairingUrl } from "../src/index.js";
 import { createServer } from "node:http";
@@ -210,6 +210,37 @@ describe("bridge behaviour", () => {
     release();
     expect((await chat).body.text).toBe("Done.");
     expect(runs).toBe(1);
+  });
+
+  it.each(["no internet", "a relay in trouble"])("delivers an answer that was finished while there was %s", async (why) => {
+    let release!: () => void;
+    const slow = new FakeAdapter("slow");
+    slow.send = async () => {
+      await new Promise<void>((r) => (release = r));
+      return "Done.";
+    };
+    const { device, bridge } = await setup({ secure: true, adapters: [slow] });
+    const chat = device.chat("hi", "slow");
+    await until(() => !!release);
+    const posts = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      if (why === "no internet") throw new TypeError("fetch failed");
+      return new Response("", { status: 503 });
+    });
+    cleanups.push(() => posts.mockRestore());
+    (bridge.link as any).ws.terminate();
+    await until(() => !bridge.link.open);
+    release();
+    expect((await chat).body.text).toBe("Done.");
+    expect(posts).toHaveBeenCalled();
+  });
+
+  it("says so when a message can't be sent and nobody asked to keep it", async () => {
+    const link = new RelayLink({ relayUrl: "http://127.0.0.1:9", pair: "p_1", token: "b_p_1.x", onEnvelope: () => {} });
+    const env = makeEnvelope({ pair: "p_1", from: "bridge", type: "msg.agent", body: {} });
+    await expect(link.send(env)).rejects.toThrow();
+    const no = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("unlinked", { status: 401 }));
+    cleanups.push(() => no.mockRestore());
+    await expect(link.send(env, true)).rejects.toThrow("401");
   });
 
   it("relay holds messages while the bridge is offline and delivers on connect", async () => {

@@ -93,8 +93,8 @@ export class RelayLink {
   private refused = 0;
   private seen = new Set<string>();
   private handling = new Set<string>();
-  /** Sent, but the relay hasn't said it has them. A dead connection swallows messages without an error. */
-  private unconfirmed = new Map<string, { text: string; ws: WebSocket; at: number }>();
+  /** Sent, but the relay hasn't said it has them. A dead connection swallows messages without an error. Without `ws`: not sent at all yet. */
+  private unconfirmed = new Map<string, { text: string; ws?: WebSocket; at: number }>();
   constructor(private o: LinkOptions) {}
 
   setOnState(fn: (s: "open" | "closed") => void) {
@@ -198,19 +198,30 @@ export class RelayLink {
     if (this.open) this.ws!.send(JSON.stringify({ ctl: "ack", ids }));
   }
 
-  async send(env: Envelope) {
+  /** Throws when it can't be sent now. With `keep`, one the relay can't take right now goes out with the next connection instead. */
+  async send(env: Envelope, keep = false): Promise<void> {
+    const text = JSON.stringify(env);
     if (this.open) {
-      const text = JSON.stringify(env);
       this.unconfirmed.set(env.id, { text, ws: this.ws!, at: Date.now() });
       this.ws!.send(text);
       return;
     }
-    const r = await fetch(`${this.o.relayUrl}/v0/pairs/${this.o.pair}/envelopes`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${this.o.token}` },
-      body: JSON.stringify(env),
-    });
-    if (!r.ok) throw new Error(`relay refused envelope: ${r.status} ${await r.text()}`);
+    let later = keep;
+    try {
+      const r = await fetch(`${this.o.relayUrl}/v0/pairs/${this.o.pair}/envelopes`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${this.o.token}` },
+        body: text,
+      });
+      if (r.ok) return;
+      if (r.status < 500 && r.status !== 429) later = false; // it won't take it later either
+      throw new Error(`relay refused envelope: ${r.status} ${await r.text()}`);
+    } catch (e) {
+      if (!later) throw e;
+      if (this.open) return this.send(env, keep); // connected meanwhile
+      this.unconfirmed.set(env.id, { text, at: Date.now() });
+      this.o.log?.(`no connection to the relay, ${env.type} goes out once it's back`);
+    }
   }
 
   close() {

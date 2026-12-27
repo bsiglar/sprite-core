@@ -128,7 +128,7 @@ export class Bridge {
   /** Something the agent says that isn't the reply to a message. */
   private async unasked(a: Adapter, thread: string, raw: string) {
     const { text, mail } = takeMail(raw);
-    if (text.trim()) await this.send("msg.agent", this.reply(a, text), { agent: a.id, thread });
+    if (text.trim()) await this.send("msg.agent", this.reply(a, text), { agent: a.id, thread }, true);
     this.post(mail, a.id, thread);
   }
 
@@ -164,7 +164,7 @@ export class Bridge {
     } catch (e) {
       const note = (e as Error).message.slice(0, 200);
       this.log(`${a.id} error: ${note}`);
-      await this.send("msg.agent", toAgentMsg(`<<<sad>>>I got your answer, but couldn't go on. ${note}`), { agent: a.id, thread: q.thread });
+      await this.send("msg.agent", toAgentMsg(`<<<sad>>>I got your answer, but couldn't go on. ${note}`), { agent: a.id, thread: q.thread }, true);
     }
   }
 
@@ -269,9 +269,9 @@ export class Bridge {
     return this.adapters.map((a) => ({ id: a.id, name: a.name, kind: a.kind, characterId: a.characterId, online: true, ...(a.vendor ? { vendor: a.vendor } : {}), ...(a.auth ? { auth: a.auth } : {}), ...(a.primary ? { primary: true } : {}), ...(this.files && a.takes?.length ? { takes: a.takes } : {}) }));
   }
 
-  async send<B>(type: string, body: B, extra: { agent?: string; thread?: string; wake?: true } = {}) {
+  async send<B>(type: string, body: B, extra: { agent?: string; thread?: string; wake?: true } = {}, keep = false) {
     const env = makeEnvelope({ pair: this.o.pair, from: "bridge", type, body, ...extra });
-    await this.link.send(this.o.crypto.seal(env));
+    await this.link.send(this.o.crypto.seal(env), keep);
     return env;
   }
 
@@ -478,7 +478,7 @@ export class Bridge {
       const msg = this.reply(adapter, mail.length && !last.text ? mailNote(mail) : last.text, env.id);
       const said = msg.text || msg.summary;
       this.remember(thread, text, last.mail.length ? reply : said, files);
-      await this.send("msg.agent", msg, { agent: agentId, thread });
+      await this.send("msg.agent", msg, { agent: agentId, thread }, true);
       await status({ state: "done" });
       this.post(mail, adapter.id, thread);
       const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
@@ -493,7 +493,7 @@ export class Bridge {
       const note = (e as Error).message;
       this.log(`${agentId} error: ${note}`);
       await status({ state: "error", note: note.slice(0, 200) });
-      await this.send("msg.agent", toAgentMsg(`<<<sad>>>I couldn't do that. ${note.slice(0, 200)}`, env.id), { agent: agentId, thread });
+      await this.send("msg.agent", toAgentMsg(`<<<sad>>>I couldn't do that. ${note.slice(0, 200)}`, env.id), { agent: agentId, thread }, true);
     }
   }
 }
