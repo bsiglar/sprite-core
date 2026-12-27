@@ -215,15 +215,15 @@ internal object Widgets {
         val size = 192
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        context.getDrawable(logo)?.apply { setBounds(14, 0, size - 14, size - 28) }?.draw(canvas)
+        context.getDrawable(logo)?.apply { setBounds(10, 0, size - 10, size - 20) }?.draw(canvas)
         val (back, ink) = tagColors(brand)
         val tag = brand.shownTag.orEmpty()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 38f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
-        val half = paint.measureText(tag) / 2 + 16
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+        val half = paint.measureText(tag) / 2 + 14
         paint.color = back.toArgb()
-        canvas.drawRoundRect(size / 2f - half, size - 50f, size / 2f + half, size - 2f, 24f, 24f, paint)
+        canvas.drawRoundRect(size / 2f - half, size - 38f, size / 2f + half, size - 2f, 18f, 18f, paint)
         paint.color = ink.toArgb()
-        canvas.drawText(tag, size / 2f, size - 26f - (paint.ascent() + paint.descent()) / 2, paint)
+        canvas.drawText(tag, size / 2f, size - 20f - (paint.ascent() + paint.descent()) / 2, paint)
         return bitmap
     }
 
