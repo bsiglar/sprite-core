@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
+import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, ulid, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, parsePairingUrl } from "../src/index.js";
+import { existsSync, mkdirSync, mkdtempSync, utimesSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { RelayLink } from "../src/link.js";
 
 let relay: Relay;
@@ -167,6 +170,21 @@ describe("bridge behaviour", () => {
     cleanups.push(() => (link.close(), mute.closeAllConnections(), void mute.close()));
     void link.connect();
     await until(() => asked === 2);
+  });
+
+  it("deletes files that get a week old while it runs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    cleanups.push(() => vi.useRealTimers());
+    const filesDir = mkdtempSync(join(tmpdir(), "oc-files-"));
+    const bridge = new Bridge({ relayUrl: relay.url, pair: "p_1", token: "b_p_1.x", crypto: new BodyCrypto(false, "p_1"), bridgePub: "", adapters: [], filesDir });
+    cleanups.push(() => bridge.stop());
+    void bridge.start();
+    const old = join(filesDir, "in", ulid());
+    mkdirSync(old, { recursive: true });
+    const past = new Date(Date.now() - 8 * 24 * 3600_000);
+    utimesSync(old, past, past);
+    vi.advanceTimersByTime(24 * 3600_000);
+    expect(existsSync(old)).toBe(false);
   });
 
   it("says once that the relay is full, and asks less and less often", async () => {

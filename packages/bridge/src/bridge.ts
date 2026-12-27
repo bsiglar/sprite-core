@@ -59,6 +59,7 @@ export interface BridgeMemory {
  */
 export class Bridge {
   link: RelayLink;
+  private tidying?: NodeJS.Timeout;
   private history = new Map<string, ChatMsg[]>();
   private answerWaiters = new Map<string, (a: AnswerBody) => void>();
   private log: (m: string) => void;
@@ -222,6 +223,14 @@ export class Bridge {
 
   start() {
     this.files?.tidy();
+    // It can run for months, and what was sent is promised to go after a week.
+    this.tidying = setInterval(() => {
+      try {
+        this.files?.tidy();
+      } catch (e) {
+        this.log(`couldn't delete old files, trying again tomorrow: ${(e as Error).message}`);
+      }
+    }, 24 * 60 * 60_000).unref();
     if (!this.o.answersOnly) this.outbox.start();
     for (const a of this.adapters) a.warm?.(this.system(a));
     this.o.approvals?.start();
@@ -231,6 +240,7 @@ export class Bridge {
   stop() {
     this.link.close();
     this.outbox.stop();
+    clearInterval(this.tidying);
     clearTimeout(this.joining?.timer);
     this.o.setup?.stop();
     this.o.approvals?.stop();
