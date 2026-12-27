@@ -223,10 +223,13 @@ class Hub(private val context: Context) {
         scope.launch { requestAgents() }
     }
 
-    /** One entry per thing you can talk to: direct connections, then computer agents. */
-    /** id = vendor id for direct connections ("claude"), "pc:<agent>" for computer agents, "demo" otherwise. */
-    /** helper = works behind another agent of the same vendor, which is the one to talk to on the watch. */
-    /** takes = what can be sent besides text: "image", "file"... */
+    /**
+     * One entry per thing you can talk to: direct connections, then computer agents.
+     *
+     * - [id]: the vendor id for direct connections ("claude"), "pc:<agent>" for computer agents, "demo" otherwise.
+     * - [helper]: works behind another agent of the same vendor, which is the one to talk to on the watch.
+     * - [takes]: what can be sent besides text: "image", "file"...
+     */
     data class Contact(val id: String, val name: String, val kind: String, val detail: String, val helper: Boolean = false, val takes: List<String> = emptyList())
 
     fun contacts(): List<Contact> {

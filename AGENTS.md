@@ -51,6 +51,7 @@ The map lands in `graphify-out/`, which git ignores: it changes with every commi
 pnpm install && pnpm test                   # all TypeScript packages and characters
 pnpm --filter opencoms test                 # one package: opencoms, @opencoms/relay, @opencoms/protocol, @opencoms/characters
 pnpm --filter opencoms typecheck            # also @opencoms/relay, @opencoms/protocol
+pnpm typecheck && pnpm lint                 # types and TypeScript style; pnpm lint:kotlin for Kotlin (needs Java)
 (cd apps/android && ./gradlew :protocol:test :phone:testDebugUnitTest :wear:testDebugUnitTest)
 ```
 

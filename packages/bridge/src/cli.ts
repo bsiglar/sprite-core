@@ -244,7 +244,7 @@ async function main() {
       const r = await startRelay({ port, publicUrl: process.env.PUBLIC_URL, dataFile: process.env.DATA_FILE, allowInsecure: process.env.ALLOW_INSECURE === "1" });
       return log(`relay listening on :${r.port}`);
     }
-    case "mcp-url":
+    case "mcp-url": {
       if (!cfg.pairing) return console.log("Not paired yet. Run `npx opencoms` first.");
       let url = cfg.pairing.mcpUrl;
       try {
@@ -261,6 +261,7 @@ async function main() {
       console.log(url);
       if (url.startsWith("http://")) console.log("(This is a LAN URL; Claude/ChatGPT connectors need a hosted https relay.)");
       return;
+    }
     case "startup": {
       const act = positionals[1];
       const s = findStartup(PACKAGE);

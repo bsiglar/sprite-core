@@ -55,7 +55,7 @@ export function encryptBody(key: Uint8Array, header: Header, body: unknown): Sha
 /** A body from before `h` opens too: whether to take one is up to the caller (BodyCrypto in packages/bridge/src/link.ts). */
 export function decryptBody<B = unknown>(key: Uint8Array, env: Envelope): B {
   const b = env.body as SharedEncBody;
-  if (!b || b.$enc !== "x1") throw new Error("body is not x1-encrypted");
+  if (b?.$enc !== "x1") throw new Error("body is not x1-encrypted");
   if (b.h !== undefined) {
     const [is, should] = [Buffer.from(String(b.h)), Buffer.from(headerProof(key, env, b))];
     if (is.length !== should.length || !timingSafeEqual(is, should)) throw new Error("the agent, conversation or time was changed on the way");
@@ -73,7 +73,7 @@ export function sealBody(recipientPub: string, header: Header, body: unknown): S
 
 export function openSealed<B = unknown>(recipientPriv: string, env: Envelope): B {
   const b = env.body as SealedEncBody;
-  if (!b || b.$enc !== "x1s") throw new Error("body is not x1s-sealed");
+  if (b?.$enc !== "x1s") throw new Error("body is not x1s-sealed");
   const key = deriveKey(recipientPriv, b.e, env.pair);
   return decryptBody<B>(key, { ...env, body: { $enc: "x1", n: b.n, c: b.c } });
 }

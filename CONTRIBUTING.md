@@ -17,6 +17,8 @@ pnpm install
 pnpm test        # about a minute, should all pass
 ```
 
+Before you send something, also run `pnpm typecheck` and `pnpm lint`, and `pnpm lint:kotlin` if you changed Kotlin (it needs Java; `pnpm lint:kotlin --format` fixes what it can).
+
 ## Try it without a phone or watch
 
 One terminal runs the bridge with a built-in agent that repeats what you say:
@@ -52,7 +54,7 @@ A build of your own has a low version number, so Android refuses to install it o
 2. Add or update tests. Never skip a test to make it pass.
 3. For anything on screen, add a before and after picture.
 4. Say what you tested, and on which phone or watch if you used one.
-5. Open it against `claude/project-thread-wgjjcl`.
+5. Open it against `claude/project-thread-wgjjcl`. The checks then run by themselves, on Linux and Windows, and all have to pass. For your first pull request someone here may have to start them.
 
 For something big, open an issue first so we agree on it before you build it. A change to the messages between phone, watch and computer always comes first, in its own pull request ([SPEC.md](SPEC.md), section 3).
 
@@ -77,6 +79,6 @@ Install the newest build ([docs/INSTALL.md](docs/INSTALL.md)), use it, and [repo
 
 ## Security problems
 
-Never put a key, token or pairing link in an issue, a pull request or the code. If you find a hole, don't describe it in public: open an issue that only says you found a security problem, and we'll arrange a private way to talk.
+Never put a key, token or pairing link in an issue, a pull request or the code. If you find a hole, don't describe it in public: report it privately, see [SECURITY.md](SECURITY.md).
 
 By contributing you agree that your work is released under the [MIT license](LICENSE).

@@ -4,7 +4,7 @@ import { FileBox, MAX_ATTACHMENTS, type ChatFile, type FilePart } from "./files.
 import { OpeningStream, richPrompt, toRichMsg } from "./rich.js";
 import { laterPrompt, SentenceStream, toAgentMsg, WATCH_STYLE_PROMPT, type ReplyPart } from "./emotion.js";
 import { INBOX_PROMPT, mailNote, MailStream, mergeMail, Outbox, QUESTION_MS, takeMail, type Mail } from "./mail.js";
-import { BodyCrypto, RelayLink } from "./link.js";
+import { type BodyCrypto, RelayLink } from "./link.js";
 import { proofMatches, type Claim } from "./pair-proof.js";
 import type { ApprovalDesk } from "./approvals.js";
 import type { ModelDesk } from "./models.js";

@@ -158,8 +158,9 @@ data class RecorderNow(
     val waiting: Int = 0,
 )
 
+/** [sha256] is of the whole sound, and missing from older watches. */
 @Serializable
-data class AudioOffer(val recording: Recording, val bytes: Long, /** of the whole sound; missing from older watches */ val sha256: String? = null)
+data class AudioOffer(val recording: Recording, val bytes: Long, val sha256: String? = null)
 
 /**
  * Moves one recording from watch to phone. An hour takes minutes over Bluetooth and can break off, so the phone

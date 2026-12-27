@@ -25,4 +25,3 @@ object MockBackend : AgentBackend {
         return MockAgent.reply(character, text)
     }
 }
-
