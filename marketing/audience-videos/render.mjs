@@ -55,7 +55,7 @@ for (const film of list) for (const shape of shapes.split(',')) {
   }
   const cue = path.join(dist, film.id + '.json'); writeFileSync(cue, JSON.stringify(film));
   const versions = [[file, track], ...(effects && track && shape === 'tall' ? [[file.replace('.mp4', '-effects.mp4'), null]] : [])];
-  for (const [to, music] of versions) { const wav = path.join(dist, film.id + '.wav'); run('python3', [path.join(here, 'sound.py'), cue, wav, ...(music ? [path.resolve(music), from] : [])]); run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', film.dur, to]); }
+  for (const [to, music] of versions) { const wav = path.join(dist, film.id + '.wav'); run('python3', [path.join(here, 'sound.py'), cue, wav, ...(music ? [path.resolve(music), from] : [])]); run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'alimiter=limit=0.72:level=false', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', film.dur, to]); }
   console.log(name, Math.round((Date.now() - began) / 1000), 's');
 }
 await Promise.all(browsers.map(b => b.close())); server.close();
