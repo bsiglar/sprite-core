@@ -72,6 +72,8 @@ export interface LinkOptions {
   onState?: (s: "open" | "closed") => void;
   /** how often to check that the connection is still alive */
   pingMs?: number;
+  /** how long connecting may take before it starts over */
+  connectMs?: number;
   log?: (m: string) => void;
 }
 
@@ -108,7 +110,7 @@ export class RelayLink {
   connect(): Promise<void> {
     return new Promise((resolve) => {
       const url = `${this.o.relayUrl.replace(/^http/, "ws").replace(/\/$/, "")}/v0/ws?token=${encodeURIComponent(this.o.token)}`;
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(url, { handshakeTimeout: this.o.connectMs ?? 15_000 });
       this.ws = ws;
       let opened = false;
       // A connection can die without a close (sleep, Wi-Fi change). Without this

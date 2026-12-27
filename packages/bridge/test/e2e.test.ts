@@ -159,6 +159,16 @@ describe("bridge behaviour", () => {
     expect(states.slice(0, 3)).toEqual(["open", "closed", "open"]);
   });
 
+  it("starts over when connecting gets no answer", async () => {
+    let asked = 0;
+    const mute = createServer().on("upgrade", () => void asked++);
+    await new Promise<void>((r) => mute.listen(0, "127.0.0.1", r));
+    const link = new RelayLink({ relayUrl: `http://127.0.0.1:${(mute.address() as AddressInfo).port}`, pair: "p_1", token: "b_p_1.x", onEnvelope: () => {}, connectMs: 100 });
+    cleanups.push(() => (link.close(), mute.closeAllConnections(), void mute.close()));
+    void link.connect();
+    await until(() => asked === 2);
+  });
+
   it("says once that the relay is full, and asks less and less often", async () => {
     let asked = 0;
     const full = createServer().on("upgrade", (_q, s) => (asked++, s.end("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")));
