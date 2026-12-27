@@ -19,6 +19,18 @@ class BrandsTest {
     }
 
     @Test
+    fun storePicturesCanLeaveTheMarksOut() {
+        Brands.lettersOnly = true
+        try {
+            assertNull(Brands.of("claude").mark)
+            assertEquals("GPT", Brands.of("chatgpt").badgeText)
+        } finally {
+            Brands.lettersOnly = false
+        }
+        assertNotNull(Brands.of("claude").mark)
+    }
+
+    @Test
     fun noMarkWithoutAVendor() {
         for (k in listOf("ms-copilot", "ollama", "lmstudio", "computer", "mock", "unknown", null)) assertNull(Brands.of(k).mark, "$k")
     }

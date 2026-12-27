@@ -52,6 +52,9 @@ object Types {
 
     /** Phone and watch: the urgent call was answered or put off on the other one. */
     const val URGENT_STOP = "urgent.stop"
+
+    /** Phone and watch: the person read these messages on the other one. */
+    const val MSG_READ = "msg.read"
     const val MOOD = "mood"
     const val PAIR_ACCEPT = "pair.accept"
     const val SETUP_GET = "setup.get"
@@ -528,6 +531,14 @@ data class VoiceStateBody(
 /** Which build a device runs. The phone sends its own to the watch, and the watch answers with its own. */
 @Serializable
 data class AboutBody(val version: String, val build: Int? = null)
+
+/** The messages the person read, by the id of their envelopes. */
+@Serializable
+data class MsgReadBody(val ids: List<String>) {
+    companion object {
+        const val MOST = 200
+    }
+}
 
 /** "I'm too old for that message." Never sent in answer to another one of these. */
 @Serializable

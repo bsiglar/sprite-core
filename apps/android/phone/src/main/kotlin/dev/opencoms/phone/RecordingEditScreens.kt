@@ -24,9 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,13 +58,11 @@ import java.io.File
 internal fun TitlePage(r: SavedRecording, date: String, onSave: (String?) -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     var typed by rememberSaveable { mutableStateOf(r.title.orEmpty()) }
-    Page(onBack, title = date, bottom = {
+    Page(onBack, title = "Name this recording", bottom = {
         BigButton("Save", enabled = typed.isNotBlank()) { onSave(typed) }
         if (r.title != null) QuietButton("Remove this name") { onSave(null) }
     }) {
-        Spacer(Modifier.height(24.dp))
-        Heading("Name this recording")
-        Spacer(Modifier.height(16.dp))
+        Lead(date)
         Field(typed, "Such as Budget talk", 80) { typed = it }
         Spacer(Modifier.height(24.dp))
     }
@@ -76,10 +74,10 @@ internal fun WordsPage(l: TranscriptLine, who: String, sound: SoundOf, onSave: (
     val leave = { sound.pause(); onBack() }
     BackHandler(onBack = leave)
     var typed by rememberSaveable { mutableStateOf(l.text) }
-    Page(leave, title = who, bottom = { BigButton("Save", enabled = typed.isNotBlank() && typed != l.text) { sound.pause(); onSave(typed) } }) {
-        Spacer(Modifier.height(24.dp))
-        Heading("Fix the words", l.first?.let { "First heard: “$it”" })
+    Page(leave, title = "Fix the words", bottom = { BigButton("Save", enabled = typed.isNotBlank() && typed != l.text) { sound.pause(); onSave(typed) } }) {
+        Lead(l.first?.let { "First heard: “$it”" } ?: who)
         Listen(sound, l.at)
+        Spacer(Modifier.height(16.dp))
         Field(typed, "", 2_000, lines = 4) { typed = it }
         l.first?.let { was -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QuietButton("Put the first words back") { sound.pause(); onSave(was) } } }
         Spacer(Modifier.height(24.dp))
@@ -101,12 +99,10 @@ internal fun SplitPage(r: SavedRecording, who: Int, people: List<String>, sound:
     val leave = { sound.pause(); onBack() }
     BackHandler(onBack = leave)
     Column(Modifier.fillMaxSize()) {
-        TopBar(r.label(who), left = { BackButton(leave) })
+        TopBar("Which lines are someone else's?", left = { BackButton(leave) })
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                Spacer(Modifier.height(24.dp))
-                Heading("Tick what somebody else said", if (guessed) "Two voices were heard here. The second one is ticked." else null)
-                Spacer(Modifier.height(16.dp))
+                Lead(if (guessed) "Two voices were heard here. The second one is ticked." else "Tick what somebody else said")
             }
             items(mine, key = { it.index }) { (i, l) ->
                 val on = i in ticked
@@ -120,7 +116,7 @@ internal fun SplitPage(r: SavedRecording, who: Int, people: List<String>, sound:
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(clock(l.at), color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
-                        Text(l.text, color = Ink, fontSize = 15.sp, lineHeight = 21.sp)
+                        Text(l.text, color = Ink, fontSize = 17.sp, lineHeight = 24.sp)
                     }
                     IconButton(Glyph.PLAY, "Play ${clock(l.at)}", onClick = { sound.play(l.at) })
                 }
@@ -139,9 +135,8 @@ internal fun PersonPage(
 ) {
     BackHandler(onBack = onBack)
     var typed by rememberSaveable(title) { mutableStateOf(first) }
-    Page(onBack, title = title, bottom = { BigButton("Save", enabled = typed.isNotBlank()) { onName(typed) } }) {
-        Spacer(Modifier.height(24.dp))
-        Heading(question, hint)
+    Page(onBack, title = question, bottom = { BigButton("Save", enabled = typed.isNotBlank()) { onName(typed) } }) {
+        Lead(hint ?: title)
         below()
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
@@ -169,11 +164,10 @@ private fun Field(text: String, hint: String, most: Int, lines: Int = 1, onText:
 )
 
 @Composable
-internal fun Listen(sound: SoundOf, from: Long) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    QuietButton(if (sound.playing) "Pause" else "Listen", Brand) { if (sound.playing) sound.pause() else sound.play(from) }
-}
+internal fun Listen(sound: SoundOf, from: Long) = SoftButton(if (sound.playing) "Pause" else "Listen", glyph = if (sound.playing) Glyph.PAUSE else Glyph.PLAY, color = Brand) { if (sound.playing) sound.pause() else sound.play(from) }
 
 /** Always in reach while the text scrolls. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlayerBar(sound: SoundOf, length: Long) {
     /** where the finger is, before it lets go */
@@ -190,7 +184,11 @@ internal fun PlayerBar(sound: SoundOf, length: Long) {
         Slider(
             at.toFloat(), { pulled = it }, Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = "Place in the recording"; stateDescription = clock(at) },
             valueRange = 0f..length.coerceAtLeast(1).toFloat(), onValueChangeFinished = { pulled?.let { sound.goTo(it.toLong()) }; pulled = null },
-            colors = SliderDefaults.colors(thumbColor = Brand, activeTrackColor = Brand, inactiveTrackColor = Muted.copy(alpha = 0.3f)),
+            thumb = { Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).clip(CircleShape).background(Brand)) } },
+            track = { s ->
+                val part = (s.value / s.valueRange.endInclusive).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Hairline)) { Box(Modifier.fillMaxWidth(part).height(4.dp).background(Brand)) }
+            },
         )
         Text("${clock(at)} / ${clock(length)}", color = Muted, fontSize = 13.sp, textAlign = TextAlign.End)
     }

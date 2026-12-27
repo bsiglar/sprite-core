@@ -1,4 +1,5 @@
 import { claimCode, refreshCode, removeDevice, sameSecret, Store, UNUSED_TTL_MS, WAITING_TTL_MS } from "../src/store.js";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -82,6 +83,21 @@ describe("x1 crypto", () => {
     env.body = encryptBody(kA, env, { text: "secret" });
     expect(decryptBody(kB, env)).toEqual({ text: "secret" });
     expect(() => decryptBody(kB, { ...env, type: "msg.agent" })).toThrow();
+  });
+
+  it("notices a changed agent, conversation or time", () => {
+    // The phone's own test opens the same message (X1Test.kt).
+    const env = JSON.parse(readFileSync(new URL("../../protocol/fixtures/valid/encrypted-proof.json", import.meta.url), "utf8"));
+    const key = deriveKey("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI", "pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk", env.pair);
+    expect(decryptBody(key, env)).toEqual({ text: "hi" });
+    expect(decryptBody(key, { ...env, wake: true })).toEqual({ text: "hi" }); // only a hint for the relay
+    const { agent, thread, ...bare } = env;
+    for (const changed of [{ ...env, agent: "claude" }, { ...env, thread: "t_2" }, { ...env, ts: env.ts + 1 }, { ...bare, thread }, { ...bare, agent }, { ...env, body: { ...env.body, h: "" } }])
+      expect(() => decryptBody(key, changed)).toThrow("changed on the way");
+    // Moving a character from one field to the next is a change too.
+    const two = { ...env, agent: "a", thread: "bc" };
+    two.body = encryptBody(key, two, {});
+    expect(() => decryptBody(key, { ...two, agent: "ab", thread: "c" })).toThrow("changed on the way");
   });
 });
 

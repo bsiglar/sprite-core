@@ -34,7 +34,12 @@ import kotlin.math.sin
 
 /** Something an agent said while the person was elsewhere. It waits on the first page until it's opened. */
 @Serializable
-data class WaitingMessage(val agent: String, val body: MsgAgentBody)
+data class WaitingMessage(
+    val agent: String,
+    val body: MsgAgentBody,
+    /** what the phone knows it by, null for one made on this watch */
+    val id: String? = null,
+)
 
 /** Where a logo's middle goes and how big it is, all as parts of the screen, from its middle. */
 internal data class Spot(val x: Float, val y: Float, val size: Float)

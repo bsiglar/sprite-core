@@ -36,7 +36,7 @@ internal fun PlacesRow(center: RecorderCenter, onOpen: () -> Unit) {
     val context = LocalContext.current
     fun flip(to: Boolean) { if (to && !PlaceLog.allowed(context)) onOpen() else center.turnPlaces(to) }
     val detail = if (!on) "Notes where you record" else if (exact && PlaceLog.exactAllowed(context)) "Exact place" else "General area"
-    ListRow("Location", detail, onClick = onOpen, leading = { Icon(Glyph.PIN, Ink, 26.dp) }) { OnOff(on, ::flip) }
+    ListRow("Location", detail, onClick = onOpen, leading = { Tile(Glyph.PIN) }) { OnOff(on, ::flip) }
 }
 
 /** Says what for before Android asks, and lets the person choose how closely. The same choice counts for the watch. */
@@ -68,14 +68,13 @@ internal fun PlacesSetup(center: RecorderCenter, onDone: () -> Unit) {
         } else ask.launch(PlaceLog.permissions(exact).toTypedArray())
     }
     BackHandler(onBack = onDone)
-    Page(onDone, title = "Location", bottom = {
+    Page(onDone, title = "Location", centered = true, bottom = {
         if (blocked) BigButton("Open Android settings") {
             runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
             onDone()
         }
         QuietButton(if (on) "Turn off" else "Not now") { if (on) center.turnPlaces(false); onDone() }
     }) {
-        Spacer(Modifier.height(32.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.PIN, Brand, 72.dp) }
         Spacer(Modifier.height(20.dp))
         Heading("Where it was said", "${PlaceLog.WHY} It stays on your phone unless you share it or ask an agent about the recording.")
@@ -83,10 +82,10 @@ internal fun PlacesSetup(center: RecorderCenter, onDone: () -> Unit) {
         CardGroup {
             val exactNow = wish && PlaceLog.exactAllowed(context)
             if (remember { PlaceLog.exactOffered(context) }) {
-                ListRow("Exact place", "Such as the building you're in", onClick = { choose(true) }, leading = { Icon(Glyph.PIN, Ink, 24.dp) }) { RowStatus(on && exactNow) }
+                ListRow("Exact place", "Such as the building you're in", onClick = { choose(true) }, leading = { Tile(Glyph.PIN) }) { RowStatus(on && exactNow) }
                 RowDivider()
             }
-            ListRow("General area", "Only which part of town", onClick = { choose(false) }, leading = { Icon(Glyph.PIN, Muted, 24.dp) }) { RowStatus(on && !exactNow) }
+            ListRow("General area", "Only which part of town", onClick = { choose(false) }, leading = { Tile(Glyph.PIN, Muted) }) { RowStatus(on && !exactNow) }
         }
         short?.let { Text(it, color = Warn, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
         Spacer(Modifier.height(24.dp))

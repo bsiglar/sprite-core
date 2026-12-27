@@ -79,13 +79,11 @@ internal fun InboxScreen(hub: Hub, onBack: () -> Unit, onView: (Attachment) -> U
     }
 
     val days = remember(items) { mailByDay(items) }
-    Page(onBack, title = "Inbox") {
+    Page(onBack, title = "Inbox", centered = days.isEmpty()) {
         if (days.isEmpty()) {
-            Column(Modifier.align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Spacer(Modifier.height(176.dp))
-                Icon(Glyph.INBOX, Hairline, 72.dp)
-                Text("No messages", color = Muted, fontSize = 15.sp)
-            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.INBOX, Muted, 72.dp) }
+            Spacer(Modifier.height(20.dp))
+            Heading("No messages", "What your agents send you lands here.")
             return@Page
         }
         val new = days.any { (_, list) -> list.any { !it.read } }
@@ -142,17 +140,17 @@ private fun MailRow(m: InboxItem, name: String, kind: String?, open: Boolean, on
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    name, color = Ink, fontSize = 16.sp, lineHeight = 21.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    name, color = Ink, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (m.read) FontWeight.Normal else FontWeight.Bold, modifier = Modifier.weight(1f),
                 )
-                Text(timeOf(m.ts), color = if (m.read) Muted else Brand, fontSize = 13.sp)
+                Text(timeOf(m.ts), color = if (m.read) Muted else Brand, fontSize = 14.sp)
                 if (!m.read) {
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.size(10.dp).clip(CircleShape).background(Brand).semantics { contentDescription = "New" })
                 }
             }
             Spacer(Modifier.height(2.dp))
-            Text(preview(m.summary), color = if (m.read) Muted else Ink, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(preview(m.summary), color = if (m.read) Muted else Ink, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (open || m.urgent != null) {
                 Spacer(Modifier.height(8.dp))
                 if (open) Pill("Needs your answer", Warn) else Pill("Urgent", Bad)

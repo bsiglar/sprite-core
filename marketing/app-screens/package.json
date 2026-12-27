@@ -1,0 +1,10 @@
+{
+  "name": "opencoms-app-screens",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource-variable/roboto": "^5.2.8",
+    "@fontsource/roboto-mono": "^5.2.8"
+  }
+}

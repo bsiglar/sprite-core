@@ -53,6 +53,7 @@ internal fun computerHealth(relay: RelayState, reach: ComputerReach, trouble: Pr
     relay == RelayState.OFFLINE && trouble != null -> Health.BAD to trouble.title.removeSuffix(".")
     relay == RelayState.OFFLINE -> Health.BAD to "Can't reach the computer"
     relay != RelayState.ONLINE -> Health.CHECKING to "Connecting…"
+    trouble == Problems.COMPUTER_OLD -> Health.BAD to trouble.title.removeSuffix(".")
     reach == ComputerReach.SILENT -> Health.BAD to "The computer isn't answering"
     reach == ComputerReach.WAITING -> Health.CHECKING to "Checking…"
     else -> Health.GOOD to "Ready"

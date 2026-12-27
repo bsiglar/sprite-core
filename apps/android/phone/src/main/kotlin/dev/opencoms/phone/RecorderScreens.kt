@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +95,7 @@ internal fun RecorderScreen(center: RecorderCenter, linked: Boolean, agents: Lis
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var places by rememberSaveable { mutableStateOf(false) }
+    var options by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(center) {
         center.open()
         // One that a full phone couldn't put away has room by now, perhaps.
@@ -111,59 +119,89 @@ internal fun RecorderScreen(center: RecorderCenter, linked: Boolean, agents: Lis
         RecordingPage(center, it, linked, writing == it.id, agents, onAsk, onVoice) { opened = null }
         return
     }
+    if (options) {
+        Options(center, on, all.isNotEmpty(), linked, onFlip = { to -> if (to && !center.ready) asking = true else center.turn(to) }, onPlaces = { places = true }, onVoice = onVoice) { options = false }
+        return
+    }
     // A watch doesn't count: it may have run empty in the middle, and the phone can always record by itself.
     val busy = here != null
-    fun flip(to: Boolean) { if (to && !center.ready) asking = true else center.turn(to) }
-    Page(onBack, title = "Recorder", bottom = if (on && !busy) {
-        {
-            problem?.let { Text(it, color = Warn, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 10.dp)) }
-            BigButton("Record") { if (center.ready) center.start() else asking = true }
-        }
-    } else null) {
-        Spacer(Modifier.height(12.dp))
-        here?.let { n ->
-            Running("This phone", n, SystemClock::elapsedRealtime, problem) { center.tell(null, it) }
-            Spacer(Modifier.height(12.dp))
-        }
+    val left = center.onWatch.collectAsStateWithLifecycle().value.values.sum()
+    val empty = all.isEmpty() && watches.isEmpty() && left == 0
+    fun start() { if (center.ready) center.start() else asking = true }
+    Page(
+        onBack, title = "Recorder", centered = busy || empty,
+        right = { if (!busy) IconButton(Glyph.MORE, "Recorder options", { options = true }) },
+        bottom = if (busy) null else {
+            {
+                problem?.let { Text(it, color = Warn, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 10.dp)) }
+                if (on) RecordButton(::start) else BigButton("Turn on") { if (center.ready) center.turn(true) else asking = true }
+            }
+        },
+    ) {
+        here?.let { n -> Running("This phone", n, SystemClock::elapsedRealtime, problem) { center.tell(null, it) } }
         watches.forEach { (watch, n) ->
-            Running("Your watch", n, System::currentTimeMillis, null) { center.tell(watch, it) }
             Spacer(Modifier.height(12.dp))
+            Running("Your watch", n, System::currentTimeMillis, null) { center.tell(watch, it) }
         }
-        if (!busy) CardGroup {
-            ListRow("Recorder", "On this phone and your watch", onClick = { flip(!on) }, leading = { Icon(Glyph.RECORD, Ink, 26.dp) }) {
-                OnOff(on, ::flip)
-            }
-            if (on) {
-                RowDivider()
-                PlacesRow(center) { places = true }
-            }
-            if (!linked) {
-                RowDivider()
-                ListRow("Link ElevenLabs", "It turns recordings into text", onClick = onVoice, leading = { Icon(Glyph.FILE, Ink, 24.dp) }) { RowStatus(false) }
-            }
+        if (busy) return@Page
+        if (left > 0) Text(
+            if (left == 1) "1 recording is still on your watch. Open OpenComs there to get it." else "$left recordings are still on your watch. Open OpenComs there to get them.",
+            color = Warn, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 12.dp),
+        )
+        if (empty) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.MIC, if (on) Red else Muted, 88.dp) }
+            Spacer(Modifier.height(20.dp))
+            if (on) Heading("Nothing recorded yet", (if (linked) "ElevenLabs gets the sound and turns it into text. " else "") + "Your watch records too: swipe past your agents.")
+            else Heading("Record a conversation", "On this phone or your watch.\nMark what matters while people talk.")
+            Spacer(Modifier.height(24.dp))
+        }
+        if (on && !linked) {
+            Spacer(Modifier.height(12.dp))
+            CardGroup { ListRow("Link ElevenLabs", "It turns recordings into text", onClick = onVoice, leading = { Tile(Glyph.FILE) }) { RowStatus(false) } }
         }
         if (all.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             CardGroup {
                 all.forEachIndexed { i, r ->
-                    if (i > 0) RowDivider()
+                    if (i > 0) RowDivider(16.dp)
                     val marks = r.taps.size + r.marked.size
                     val date = whenRecorded(context, r.recording)
                     val heading = r.heading
                     val detail = listOfNotNull(date.takeIf { heading != null }, clock(r.recording.durationMs), stars(marks).takeIf { marks > 0 }, if (r.id == writing) "Writing…" else r.problem?.let { "No text yet" })
-                    ListRow(heading ?: date, detail.joinToString(" · "), onClick = { opened = r.id }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(false) }
+                    ListRow(heading ?: date, detail.joinToString(" · "), onClick = { opened = r.id }) { RowStatus(false) }
                 }
             }
-        } else if (on && !busy) {
-            Spacer(Modifier.height(40.dp))
-            Heading("Nothing recorded yet", if (linked) "ElevenLabs gets the sound and turns it into text." else null)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "On the watch, swipe past your agents. Record calls there too, on speaker.", color = Muted, fontSize = 15.sp, lineHeight = 21.sp,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            )
+            Spacer(Modifier.height(24.dp))
         }
-        if (!busy && (on || all.isNotEmpty())) Backup(center, all.isNotEmpty())
+    }
+}
+
+/** The one thing to do here, in the color of recording. */
+@Composable
+private fun RecordButton(onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(80.dp).border(3.dp, Ink, CircleShape).padding(8.dp).clip(CircleShape).background(Red))
+        Text("Record", color = Ink, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** What is set once and then left alone. */
+@Composable
+private fun Options(center: RecorderCenter, on: Boolean, any: Boolean, linked: Boolean, onFlip: (Boolean) -> Unit, onPlaces: () -> Unit, onVoice: () -> Unit, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    Page(onBack, title = "Recorder options") {
+        Spacer(Modifier.height(12.dp))
+        CardGroup {
+            ListRow("Recorder", "On this phone and your watch. For a call, use the watch, with the call on speaker.", onClick = { onFlip(!on) }, leading = { Tile(Glyph.RECORD) }) { OnOff(on, onFlip) }
+            if (on) {
+                RowDivider()
+                PlacesRow(center, onPlaces)
+            }
+            RowDivider()
+            ListRow("Text", if (linked) "ElevenLabs gets the sound and writes it down" else "Link ElevenLabs to get it", onClick = onVoice, leading = { Tile(Glyph.FILE) }) { RowStatus(linked) }
+        }
+        Spacer(Modifier.height(16.dp))
+        Backup(center, any)
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -174,19 +212,15 @@ private fun Backup(center: RecorderCenter, any: Boolean) {
     val state by center.saving.collectAsStateWithLifecycle()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { to -> if (to != null) center.saveAll(to) }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from -> if (from != null) center.loadAll(from) }
-    val left = center.onWatch.collectAsStateWithLifecycle().value.values.sum()
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (left > 0) Text(
-            if (left == 1) "1 recording is still on your watch. Open OpenComs there to get it." else "$left recordings are still on your watch. Open OpenComs there to get them.",
-            color = Warn, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
-        )
-        Row {
-            if (any) QuietButton("Save all to a file", Brand) { runCatching { save.launch("OpenComs recordings.zip") } }
-            // Some file apps don't know a zip by its type.
-            QuietButton(if (any) "Load" else "Load from a file", Brand) { runCatching { load.launch(arrayOf("application/zip", "application/octet-stream")) } }
+    CardGroup {
+        if (any) {
+            ListRow("Save all to a file", "They are only on this phone", onClick = { runCatching { save.launch("OpenComs recordings.zip") } }, leading = { Tile(Glyph.SHARE) }) { RowStatus(false) }
+            RowDivider()
         }
-        state?.let { Text(it, color = Muted, fontSize = 13.sp) }
+        // Some file apps don't know a zip by its type.
+        ListRow("Load from a file", "Brings saved recordings back", onClick = { runCatching { load.launch(arrayOf("application/zip", "application/octet-stream")) } }, leading = { Tile(Glyph.AGAIN) }) { RowStatus(false) }
     }
+    state?.let { Text(it, color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) }
 }
 
 @Composable
@@ -213,19 +247,20 @@ private fun countAlong(n: RecordingNow, now: () -> Long): Long {
 private fun Running(where: String, n: RecordingNow, now: () -> Long, problem: String?, onDo: (String) -> Unit) {
     val marks = n.recording.marks.size
     CardGroup {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(if (n.paused) Muted else Red))
                 Spacer(Modifier.width(8.dp))
-                Text(if (n.paused) "$where, paused" else where, color = Muted, fontSize = 15.sp)
+                Text(if (n.paused) "$where, paused" else where, color = Muted, fontSize = 16.sp)
             }
-            Text(clock(countAlong(n, now)), color = Ink, fontSize = 56.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(vertical = 8.dp))
+            Text(clock(countAlong(n, now)), color = Ink, fontSize = 72.sp, lineHeight = 84.sp, fontWeight = FontWeight.Light, maxLines = 1)
             Text(problem ?: if (marks > 0) "★ ${stars(marks)}" else " ", color = if (problem != null) Warn else Gold, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
             if (n.paused) BigButton("Resume") { onDo(RecorderWire.RESUME) } else BigButton("Highlight") { onDo(RecorderWire.MARK) }
-            Row {
-                if (!n.paused) QuietButton("Pause", Ink) { onDo(RecorderWire.PAUSE) }
-                QuietButton("Stop", Bad) { onDo(RecorderWire.STOP) }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!n.paused) SoftButton("Pause", Modifier.weight(1f), fill = Hairline) { onDo(RecorderWire.PAUSE) }
+                SoftButton("Stop", Modifier.weight(1f), color = Bad, fill = Hairline) { onDo(RecorderWire.STOP) }
             }
         }
     }
@@ -260,13 +295,17 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     val date = whenRecorded(context, r.recording)
     val sound = remember(r.id) { SoundOf(center.shelf.sound(r.id)) }
     DisposableEffect(sound) { onDispose { sound.close() } }
-    var asking by remember { mutableStateOf(false) }
+    var onlyStars by rememberSaveable(r.id) { mutableStateOf(false) }
     var analyzing by rememberSaveable(r.id) { mutableStateOf(false) }
     var question by rememberSaveable(r.id) { mutableStateOf(false) }
     // Up here, so that the text is still where it was after one of the pages below.
     val scroll = rememberLazyListState()
     if (analyzing) {
-        AnalyzePage(center, r, linked, onSplit = { splitting = it; analyzing = false }) { analyzing = false }
+        AnalyzePage(center, r, linked, onSplit = { splitting = it; analyzing = false }, onDelete = {
+            sound.close()
+            center.delete(r.id)
+            onBack()
+        }) { analyzing = false }
         return
     }
     if (question) {
@@ -295,50 +334,45 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     fun time(at: Long) = DateFormat.getTimeFormat(context).format(Date(r.recording.timeOf(at)))
     Column(Modifier.fillMaxSize()) {
         val heading = r.heading
-        TopBar(heading ?: date, left = { BackButton(onBack) }, right = { ShareMenu(center, r) }, onTitle = { sound.pause(); titling = true })
+        TopBar(heading ?: date, left = { BackButton(onBack) }, right = {
+            Row {
+                ShareMenu(center, r)
+                IconButton(Glyph.MORE, "More", { sound.pause(); analyzing = true })
+            }
+        }, onTitle = { sound.pause(); titling = true })
         val stars = remember(r) { r.highlighted }
         val people = remember(r) { r.people }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    if (heading != null) Text(date, color = Muted, fontSize = 13.sp)
-                    QuietButton("Rename", Brand) { sound.pause(); titling = true }
-                }
-            }
-            if (!r.lines.isNullOrEmpty()) item {
-                CardGroup {
-                    ListRow("Ask an agent", "What was promised, what was decided…", onClick = { sound.pause(); question = true }, leading = { Icon(Glyph.SEND, Ink, 24.dp) }) { RowStatus(false) }
-                    RowDivider()
-                    ListRow("More", "Tone of voice, write it down again…", onClick = { sound.pause(); analyzing = true }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(false) }
-                }
-                Spacer(Modifier.height(12.dp))
+                Text(listOfNotNull(date.takeIf { heading != null }, clock(r.recording.durationMs)).joinToString(" · "), color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 12.dp))
             }
             if (people.isNotEmpty()) item {
-                CardGroup {
-                    people.forEachIndexed { i, person ->
-                        if (i > 0) RowDivider()
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    items(people) { person ->
                         val who = person.first()
-                        ListRow(r.label(who), if (r.known(who) == null) "Who is this?" else null, onClick = { sound.pause(); naming = who }, leading = { Face(r.label(who), r.known(who) != null) }) { RowStatus(r.known(who) != null) }
+                        PersonChip(r.label(who), r.known(who) != null) { sound.pause(); naming = who }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-            }
-            val marks = r.taps + r.marked
-            if (marks.isNotEmpty()) item {
-                CardGroup {
-                    marks.map { m -> m to r.lineOf(m)?.let { r.lines!![it] } }.map { (m, l) -> Triple(m, if (m in r.marked && l != null) l.at else m, l) }.sortedBy { it.second }.forEach { (mark, at, line) ->
-                        Line(at, time(at), null, line?.text ?: "Highlight", true, onHold = listOf(Choice("Remove highlight", "The recording stays as it is") { center.unstar(r.id, mark) })) {
-                            // A press comes after the words it's about.
-                            sound.play(if (mark in r.marked) at else (at - LEAD_MS).coerceAtLeast(0))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
             }
             if (!r.lines.isNullOrEmpty()) item {
-                Text("Tap a name or hold a line to change it.", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftButton("Ask an agent", Modifier.weight(1f), Glyph.SEND, Brand, Brand.copy(alpha = 0.14f)) { sound.pause(); question = true }
+                    if (stars.isNotEmpty()) SoftButton(
+                        "★ ${stars.size}", Modifier.semantics { contentDescription = if (onlyStars) "Show everything" else "Show only the highlights" },
+                        color = if (onlyStars) Bg else Gold, fill = if (onlyStars) Gold else Card,
+                    ) { onlyStars = !onlyStars }
+                }
+                Text("Tap a name or hold a line to change it.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            // Without words there are no lines to show them on.
+            if (r.lines.isNullOrEmpty()) items((r.taps + r.marked).sorted()) { m ->
+                Line(m, time(m), null, "Highlight", true, onHold = listOf(Choice("Remove highlight", "The recording stays as it is") { center.unstar(r.id, m) })) {
+                    // A press comes after the words it's about.
+                    sound.play(if (m in r.marked) m else (m - LEAD_MS).coerceAtLeast(0))
+                }
             }
             val lines = r.lines
+            val few = onlyStars && stars.isNotEmpty()
             when {
                 lines == null -> item {
                     Spacer(Modifier.height(24.dp))
@@ -356,44 +390,46 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
                     }
                 }
                 lines.isEmpty() -> item { Heading("Nobody spoke") }
-                else -> itemsIndexed(lines) { i, l ->
+                else -> items(lines.withIndex().filter { !few || it.index in stars }) { (i, l) ->
                     val place = r.recording.placeOf(l.at)
-                    if (place != null && (i == 0 || r.recording.placeOf(lines[i - 1].at) != place)) PlaceLine(place)
+                    if (!few && place != null && (i == 0 || r.recording.placeOf(lines[i - 1].at) != place)) PlaceLine(place)
                     val known = r.known(l.who)
                     val names = listOf(Choice(if (known == null) "Name this person" else "Rename this person", if (known == null) "In all of their lines" else "$known, in all of their lines") { sound.pause(); naming = l.who }) +
                         people.filter { l.who !in it }.map { p -> Choice("Only this line: ${r.label(p.first())}", "They said it") { center.correct(r.id, i, p.first()) } } +
                         Choice("Only this line: someone else", "A new person") { r.newSpeaker.let { sound.pause(); center.correct(r.id, i, it); naming = it } }
                     val change = listOf(
                         Choice("Fix the words", if (l.first == null) "What was heard is kept too" else "You changed this line") { sound.pause(); fixing = i },
-                        if (i in stars) Choice("Remove highlight", "The recording stays as it is") { center.star(r.id, i) } else Choice("Highlight", "Adds it to the list above") { center.star(r.id, i) },
+                        if (i in stars) Choice("Remove highlight", "The recording stays as it is") { center.star(r.id, i) } else Choice("Highlight", "Find it again under ★") { center.star(r.id, i) },
                     )
                     Line(l.at, time(l.at), r.label(l.who), l.text, i in stars, names, change, r.tones[i]?.notes.orEmpty()) { sound.play(l.at) }
                 }
             }
-            item {
-                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (asking) {
-                        Heading("Delete this recording?", "This can't be undone.")
-                        QuietButton("Delete", Bad) {
-                            sound.close()
-                            center.delete(r.id)
-                            onBack()
-                        }
-                        QuietButton("Keep it") { asking = false }
-                    } else QuietButton("Delete recording", Bad) { asking = true }
-                }
-            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
         // One that came back from a file may only have its text.
         if (remember(r.id) { center.shelf.sound(r.id).exists() }) PlayerBar(sound, r.recording.durationMs)
     }
 }
 
+/** Somebody in the recording. Who isn't confirmed yet has a question mark and only an outline. */
+@Composable
+private fun PersonChip(label: String, known: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).then(if (known) Modifier.background(Card) else Modifier.border(1.5.dp, Warn.copy(alpha = 0.6f), CircleShape))
+            .clickable(onClickLabel = if (known) "Rename" else "Who is this?", onClick = onClick).padding(start = 6.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Face(label, known, 36.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
 /** The first letter of a name, or a question mark. */
 @Composable
-internal fun Face(label: String, known: Boolean) {
+internal fun Face(label: String, known: Boolean, size: Dp = 40.dp) {
     val color = if (known) Brand else Muted
-    Box(Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
         Text(if (known) label.take(1).uppercase() else "?", color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -432,12 +468,12 @@ private fun PlaceLine(p: Place) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .clickable(onClickLabel = "Show on the map") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}"))) } }
-            .heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(64.dp)) { Icon(Glyph.PIN, Muted, 20.dp) }
-        Text("%.4f, %.4f".format(java.util.Locale.US, p.lat, p.lon), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text("Map", color = Brand, fontSize = 13.sp)
+        Icon(Glyph.PIN, Brand, 18.dp)
+        Spacer(Modifier.width(8.dp))
+        Text("Show on the map", color = Brand, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -485,23 +521,23 @@ private fun Line(at: Long, time: String, speaker: String?, text: String, star: B
     var choosing by remember { mutableStateOf(false) }
     var changing by remember { mutableStateOf(false) }
     Box {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (star) Gold.copy(alpha = 0.10f) else Color.Transparent)
-                .combinedClickable(onClickLabel = "Play from here", onLongClickLabel = "Change this line", onLongClick = { changing = true }, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (star) Gold.copy(alpha = 0.08f) else Color.Transparent)
+                .combinedClickable(onClickLabel = "Play from here", onLongClickLabel = "Change this line", onLongClick = { changing = true }, onClick = onClick)
+                .drawBehind { if (star) drawRoundRect(Gold, Offset(0f, 10.dp.toPx()), Size(3.dp.toPx(), size.height - 20.dp.toPx()), CornerRadius(2.dp.toPx())) }
+                .padding(horizontal = if (star) 14.dp else 0.dp, vertical = 10.dp),
         ) {
-            Column(Modifier.width(64.dp)) {
-                Text(clock(at), color = Muted, fontSize = 13.sp, lineHeight = 21.sp)
-                Text(time, color = Muted.copy(alpha = 0.7f), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 1)
-                if (star) Text("★", color = Gold, fontSize = 15.sp, modifier = Modifier.semantics { contentDescription = "Highlight" })
-            }
-            Column(Modifier.weight(1f)) {
-                if (speaker != null) Box {
-                    Text(speaker, color = Brand, fontSize = 13.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(onClickLabel = "Change who said this") { choosing = true })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (speaker != null) Box(Modifier.weight(1f, fill = false)) {
+                    Text(speaker, color = Brand, fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClickLabel = "Change who said this") { choosing = true })
                     Choices(choosing, onName) { choosing = false }
                 }
-                Text(text, color = Ink, fontSize = 15.sp, lineHeight = 21.sp)
-                if (tone.isNotEmpty()) Text(tone.joinToString(", ") + " than usual", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                if (speaker != null) Spacer(Modifier.width(10.dp))
+                Text("${clock(at)} · $time", color = Muted, fontSize = 13.sp, lineHeight = 22.sp, maxLines = 1)
+                if (star) Text("★", color = Gold, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = "Highlight" })
             }
+            Text(text, color = Ink, fontSize = 17.sp, lineHeight = 25.sp, modifier = Modifier.padding(top = 2.dp))
+            if (tone.isNotEmpty()) Text(tone.joinToString(", ") + " than usual", color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
         }
         Choices(changing, onHold) { changing = false }
     }

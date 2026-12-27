@@ -46,6 +46,7 @@ class ProtocolTest {
                         assertEquals(listOf(AgentModeInfo("claude-code", AgentModes.ASK, listOf(AgentModes.ASK, AgentModes.AUTO, AgentModes.FULL))), s.modes)
                     }
                 }
+                Types.MSG_READ -> assertEquals(MsgReadBody(listOf("01JFAAAAAAAAAAAAAAAAAAAAR2", "01JFAAAAAAAAAAAAAAAAAAAAR3")), env.bodyAs())
                 Types.ABOUT -> assertEquals(AboutBody("0.1.120", 120), env.bodyAs())
                 Types.UNSUPPORTED -> assertEquals("setup.get", env.bodyAs<UnsupportedBody>().type)
                 Types.SETUP_STATE -> {

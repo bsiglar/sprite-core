@@ -282,3 +282,72 @@ describe("bridge behaviour", () => {
     expect(parsePairingUrl(p.link)).toEqual({ relayUrl: relay.url, pair: p.pair, code: p.code, bridgePub: keys.pub, secure: true, secret: p.claim!.secret });
   });
 });
+
+describe("who a message is for", () => {
+  /** The device's messages pass through `change` on their way, as at a relay that somebody took over. */
+  const tamper = (device: DeviceClient, change: (env: any) => any) => {
+    const send = device.link.send.bind(device.link);
+    device.link.send = (env) => send(change(env));
+  };
+  const withoutProof = (env: any) => {
+    const { h: _, ...body } = env.body;
+    return { ...env, body };
+  };
+  const spies = () => {
+    const [a, b] = [new FakeAdapter("a"), new FakeAdapter("b")];
+    const got: string[] = [];
+    for (const x of [a, b]) x.send = async (turn) => (got.push(`${x.id}: ${turn.text}`), "ok");
+    return { adapters: [a, b], got };
+  };
+
+  it("drops a question that was sent on to another agent", async () => {
+    const { adapters, got } = spies();
+    const { device } = await setup({ secure: true, adapters });
+    let to: string | undefined = "b";
+    tamper(device, (env) => (to && env.type === "msg.user" ? { ...env, agent: to } : env));
+    await device.send("msg.user", { text: "moved" }, { agent: "a" });
+    to = undefined;
+    await device.chat("untouched", "a");
+    expect(got).toEqual(["a: untouched"]);
+  });
+
+  it("answers a phone from before the proof, until that phone sends one", async () => {
+    const { adapters, got } = spies();
+    const { device, crypto } = await setup({ secure: true, adapters });
+    let saved = 0;
+    crypto.onProves = () => saved++;
+    let old = true;
+    tamper(device, (env) => (old && env.body.$enc ? withoutProof(env) : env));
+    await device.chat("old", "a");
+    expect(crypto.proves).toBe(false);
+
+    old = false; // the app was updated
+    await device.chat("new", "a");
+    await device.chat("newer", "a");
+    expect([crypto.proves, saved]).toEqual([true, 1]);
+
+    old = true; // and now somebody takes the proof off
+    await device.send("msg.user", { text: "stripped" }, { agent: "b" });
+    old = false;
+    await device.chat("last", "a");
+    expect(got).toEqual(["a: old", "a: new", "a: newer", "a: last"]);
+  });
+
+  it("starts over with another phone", async () => {
+    const { crypto } = await setup({ secure: true });
+    crypto.proves = true;
+    crypto.setPeer(generateKeyPair().pub);
+    expect(crypto.proves).toBe(false);
+  });
+
+  it("still takes what is about the computer itself from an older version", () => {
+    const [phone, pc] = [generateKeyPair(), generateKeyPair()];
+    const from = new BodyCrypto(true, "p_1", pc.priv, phone.pub);
+    const to = new BodyCrypto(true, "p_1", phone.priv, pc.pub, "device");
+    const make = (type: string) => withoutProof(from.seal(makeEnvelope({ pair: "p_1", from: "bridge", type, agent: "a", body: { x: 1 } })));
+    expect(to.open(make("msg.agent")).body).toEqual({ x: 1 });
+    to.proves = true;
+    expect(() => to.open(make("msg.agent"))).toThrow("nothing proves");
+    expect(to.open(make("setup.state")).body).toEqual({ x: 1 });
+  });
+});
