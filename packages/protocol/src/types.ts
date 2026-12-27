@@ -522,6 +522,8 @@ export interface EncryptedBody {
   $enc: "x1";
   n: string;
   c: string;
+  /** proof that agent, thread and ts are the sender's. Older senders leave it out */
+  h?: string;
 }
 export interface SealedBody {
   $enc: "x1s";

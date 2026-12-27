@@ -443,7 +443,7 @@ async function start(cfg: BridgeConfig) {
   const adapters = await findAgents();
   keepActing(cfg.pairing?.deviceName ? adapters.filter((a) => a.listTools).map((a) => a.id) : []);
 
-  const crypto = new BodyCrypto(secure, pairing.pair, cfg.keys!.priv, pairing.devicePub);
+  const crypto = cryptoFor(cfg, pairing);
   const updater = launcher && !(choice.mode === "local" && choice.tunnel) ? makeUpdater(launcher, () => bridge) : undefined;
   // The relay in this window has an address that can change, which would unpair the phone.
   const starter = local ? undefined : findStartup(PACKAGE);
@@ -556,6 +556,14 @@ function makeUpdater(launcher: LauncherLink, bridge: () => Bridge) {
   });
 }
 
+/** Remembers that the phone proves its headers, or a restart would forget it. */
+function cryptoFor(cfg: BridgeConfig, p: PairState): BodyCrypto {
+  const crypto = new BodyCrypto(p.secure, p.pair, cfg.keys!.priv, p.devicePub);
+  crypto.proves = !!p.proves;
+  crypto.onProves = () => updateConfig((c) => c.pairing?.pair === p.pair && (c.pairing.proves = true));
+  return crypto;
+}
+
 /** What the bridge needs to let a phone finish pairing, and to remember it. */
 function pairingHooks(cfg: BridgeConfig, p: PairState, onPaired: (name: string) => void): Pick<BridgeOptions, "bridgePub" | "claim" | "onDeviceJoined"> {
   return {
@@ -569,6 +577,7 @@ function pairingHooks(cfg: BridgeConfig, p: PairState, onPaired: (name: string) 
         // What one phone allowed doesn't carry over to another.
         if (devicePub !== c.pairing.devicePub) (delete c.modes, delete c.tools, c.acts = []);
         if (devicePub) c.pairing.devicePub = devicePub;
+        delete c.pairing.proves;
         delete c.pairing.claim;
       });
       onPaired(deviceName);
@@ -580,7 +589,7 @@ async function sayOrAsk(cfg: BridgeConfig, kind: "say" | "ask", text: string) {
   const p = cfg.pairing;
   if (!p) throw new Error("Not paired yet. Run `npx opencoms` first.");
   if (!text) throw new Error(`Usage: npx opencoms ${kind} "text"`);
-  const bridge = new Bridge({ relayUrl: p.relayUrl, pair: p.pair, token: p.bridgeToken, crypto: new BodyCrypto(p.secure, p.pair, cfg.keys!.priv, p.devicePub), adapters: [], answersOnly: true });
+  const bridge = new Bridge({ relayUrl: p.relayUrl, pair: p.pair, token: p.bridgeToken, crypto: cryptoFor(cfg, p), adapters: [], answersOnly: true });
   // The running bridge owns the phone's messages. `say` only sends; `ask` listens for its own answer.
   if (kind === "say") {
     await bridge.say(text, flags.agent ?? "echo", { urgent: flags.urgent });

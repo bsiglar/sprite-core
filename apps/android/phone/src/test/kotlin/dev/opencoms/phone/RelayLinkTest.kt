@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.opencoms.protocol.EmptyBody
 import dev.opencoms.protocol.Envelope
+import dev.opencoms.protocol.Problems
 import dev.opencoms.protocol.Senders
 import dev.opencoms.protocol.Types
+import dev.opencoms.protocol.X1
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -106,6 +109,15 @@ class RelayLinkTest {
         context.getSharedPreferences("opencoms_relay", Context.MODE_PRIVATE).edit().clear()
             .putString("url", server.url("/").toString().trimEnd('/')).putString("pair", "p_1").putString("token", "d_p_1.x").commit()
         return RelayLink(context, scope) {}.also { it.start() }
+    }
+
+    /** An encrypted pairing, whose messages end up in [got]. The computer's key is [computer]. */
+    private fun encryptedLink(computer: X1.KeyPair, phone: X1.KeyPair, got: MutableList<Envelope>): RelayLink {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("opencoms_relay", Context.MODE_PRIVATE).edit().clear()
+            .putString("url", server.url("/").toString().trimEnd('/')).putString("pair", "p_1").putString("token", "d_p_1.x")
+            .putBoolean("secure", true).putString("priv", phone.priv).putString("peer", computer.pub).commit()
+        return RelayLink(context, scope) { got += it }.also { it.start() }
     }
 
     private suspend fun RelayLink.awaitOnline() = withTimeout(10_000) { state.first { it == RelayState.ONLINE } }
@@ -233,6 +245,43 @@ class RelayLinkTest {
         assertFalse(link.fetch("another", withinMs = 200))
         // Left over from an earlier pairing.
         assertFalse(Push.arrived(link, mapOf("pair" to "p_0", "id" to env.id)))
+    }
+
+    @Test fun anAnswerMovedToAnotherAgentIsNotShown() = runBlocking {
+        val (computer, phone) = X1.generateKeyPair() to X1.generateKeyPair()
+        val key = X1.deriveKey(computer.priv, phone.pub, "p_1")
+        val got = CopyOnWriteArrayList<Envelope>()
+        val link = encryptedLink(computer, phone, got)
+        until { sockets.size == 1 }
+        fun make(type: String) = X1.seal(key, Envelope.make(type, EmptyBody(), from = Senders.BRIDGE, pair = "p_1", agent = "claude"))
+        fun Envelope.old() = copy(body = JsonObject(body - "h"))
+        suspend fun arrives(env: Envelope) {
+            sockets.last().send(env.encode())
+            assertTrue(link.fetch(env.id, withinMs = 5_000))
+        }
+
+        // The computer has an older version: its messages count.
+        arrives(make(Types.MSG_AGENT).old())
+        sockets.last().send(make(Types.MSG_AGENT).copy(agent = "grok").encode())
+        // It was updated. From now on a message without the proof was changed on the way, or it went back.
+        arrives(make(Types.MSG_AGENT))
+        assertEquals(listOf("claude", "claude"), got.map { it.agent })
+        assertNull(link.trouble.value)
+        sockets.last().send(make(Types.MSG_AGENT).old().copy(agent = "grok").encode())
+        until { link.trouble.value == Problems.COMPUTER_OLD }
+        assertEquals("Your computer needs an update", computerHealth(RelayState.ONLINE, ComputerReach.WAITING, link.trouble.value).second)
+        arrives(make(Types.SETUP_STATE).old())
+        assertEquals(3, got.size)
+        arrives(make(Types.MSG_AGENT))
+        assertNull(link.trouble.value)
+
+        // Also after the app was closed.
+        val later = CopyOnWriteArrayList<Envelope>()
+        val again = RelayLink(ApplicationProvider.getApplicationContext(), scope) { later += it }.also { it.start() }
+        until { sockets.size == 2 }
+        sockets.last().send(make(Types.MSG_AGENT).old().encode())
+        until { again.trouble.value == Problems.COMPUTER_OLD }
+        assertEquals(0, later.size)
     }
 
     @Test fun unlinkingAsksTheRelayToForgetThisPhone() = runBlocking {

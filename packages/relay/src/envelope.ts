@@ -28,6 +28,8 @@ export interface SharedEncBody {
   $enc: "x1";
   n: string;
   c: string;
+  /** proof of the header's agent, thread and ts. Versions before it leave it out */
+  h?: string;
 }
 /** Body sealed by the relay MCP endpoint to the device's public key. */
 export interface SealedEncBody {
