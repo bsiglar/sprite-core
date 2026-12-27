@@ -132,7 +132,7 @@ internal fun Film(shown: Shown, accent: Color, d: Dp, onPhone: (() -> Unit)?, on
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(WatchApp.TAG, "no video: ${e.message}")
+            Log.w(FILM_TAG, "no video: ${e.message}")
             failed = true
         }
     }
@@ -180,7 +180,7 @@ private fun Player(file: File, modifier: Modifier, onEnd: () -> Unit, onFail: ()
                         player.setDataSource(file.path)
                         player.prepareAsync()
                     } catch (e: Exception) {
-                        Log.w(WatchApp.TAG, "can't play the video", e)
+                        Log.w(FILM_TAG, "can't play the video", e)
                         fail()
                     }
                 }
@@ -205,5 +205,7 @@ private fun Player(file: File, modifier: Modifier, onEnd: () -> Unit, onFail: ()
         }
     }
 }
+
+private const val FILM_TAG = "OpenComsVideo"
 
 private val SOUND = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
