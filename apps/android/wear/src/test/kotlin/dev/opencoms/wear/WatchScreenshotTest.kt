@@ -15,6 +15,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -522,7 +524,8 @@ class WatchScreenshotTest {
         settle(); rule.onNodeWithContentDescription("Play video").assertIsDisplayed(); shot("28-video")
         rule.onNodeWithText("door.mp4").assertDoesNotExist()
         touch { down(center); up() }; settle(); sees("Can't play here")
-        rule.onNodeWithContentDescription("Open on phone").assertIsDisplayed(); shot("29-video-phone")
+        // the answer underneath has one too
+        rule.onAllNodesWithContentDescription("Open on phone").onLast().assertIsDisplayed(); shot("29-video-phone")
         touch { down(center); up() }; settle()
         rule.onNodeWithText("Can't play here").assertDoesNotExist(); rule.onNodeWithContentDescription("Play video").assertIsDisplayed()
         assertEquals(emptyList<String>(), events)
