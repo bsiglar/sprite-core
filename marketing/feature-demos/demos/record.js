@@ -29,7 +29,7 @@ export default {
   },
   frame(s, t) {
     const { page, dial } = dialed(turns, t), away = track([[sent - 0.1, 0], [sent + 0.8, 1]], t);
-    s.place(s.watch, { x: -9 * away, z: -4 * away, rx: -0.06, ry: track([[0, 0.6], [1.4, 0.15], [4, -0.1], [9, -0.2]], t) }, t);
+    s.place(s.watch, { y: -13 * away, z: -4 * away, rx: -0.06, ry: track([[0, 0.6], [1.4, 0.15], [4, -0.1], [9, -0.2]], t) }, t);
     s.watch.visible = away < 1;
     s.watch.setDial(dial);
     // the clock jumps ahead twice, so 24 minutes fit in five seconds

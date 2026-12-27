@@ -34,7 +34,7 @@ export default {
   },
   frame(s, t) {
     const k = track([[swap, 0], [swap + 0.9, 1]], t), { page, dial } = dialed(turns, t), press = pressed(this.moves, t);
-    s.place(s.phone, { x: -16 * k, z: -6 * k, rx: -0.05, ry: track([[0, -0.7], [1.5, -0.2], [swap, -0.1], [swap + 0.9, 0.6]], t) }, t);
+    s.place(s.phone, { y: -17 * k, z: -4 * k, rx: -0.05, ry: track([[0, -0.7], [1.5, -0.2], [swap, -0.1], [swap + 0.9, 0.6]], t) }, t);
     s.phone.visible = k < 1;
     s.showPhone({ t, ...updates(t), press });
     if (k > 0) {

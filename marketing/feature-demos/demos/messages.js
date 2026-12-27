@@ -2,7 +2,7 @@ import { onWatch, pressed, track } from '../stage.js';
 import { appear } from '../steps.js';
 
 const from = [{ agent: 'claude', count: 1 }, { agent: 'grok', count: 2 }, { agent: 'openclaw', count: 1 }];
-const come = [1.9, 2.5, 3.1], tap = 5.6;
+const come = [0.9, 2.2, 2.8], tap = 5.6;
 
 export default {
   id: 'messages', title: 'Messages your agents left', duration: 14, end: 11.8, colors: ['#FFC6E3', '#F587BE'],
