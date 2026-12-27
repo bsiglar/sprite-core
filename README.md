@@ -29,6 +29,7 @@ The relay only passes messages on, encrypted between your phone and your compute
 | `packages/relay` | The mailbox between phone and computer |
 | `packages/protocol` | The messages they all send each other |
 | `characters` | How each agent looks and sounds |
+| `marketing` | Pitch, post drafts, store pictures |
 
 ## Contribute
 

@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf8>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#888}
+#p{position:relative;overflow:hidden;font-family:"Inter Display",Inter,sans-serif}
+.t{position:absolute;left:0;right:0;top:84px;text-align:center;font-weight:800;font-size:104px;line-height:1.04;letter-spacing:-3.5px;white-space:pre-line}
+.d{position:absolute;inset:0;width:1080px;height:1920px;filter:drop-shadow(0 46px 40px #0005)}
+</style><div id=p></div>
+<script>
+async function phone(o){const el=document.getElementById('p');el.style.cssText=`width:1080px;height:1920px;background:${o.bg};color:#0D1117`;
+ el.innerHTML='<img class=d><div class=t></div>';el.querySelector('.t').textContent=o.title;
+ const i=el.querySelector('img');i.src='layers/'+o.name+'.png?'+Date.now();await i.decode();await document.fonts.ready}
+const AG=[['C','#E07A5F','#fff'],['GPT','#10A37F','#fff'],['Gr','#E9EBEF','#15161A'],['OC','#F2545B','#fff']];
+async function feature(){const el=document.getElementById('p');el.style.cssText='width:1024px;height:500px;background:#FFCA25;color:#0D1117';
+ let h='<svg width=1024 height=500 style="position:absolute;inset:0">';
+ for(let i=0;i<7;i++)h+=`<circle cx=512 cy=250 r=${250+i*62} fill=none stroke="#fff" stroke-width=9 opacity=${.55-i*.07} />`;
+ [[118,130,62],[912,120,58],[904,384,66],[126,378,58]].forEach(([x,y,r],i)=>{const a=AG[i];h+=`<circle cx=${x} cy=${y+8} r=${r} fill="#0002"/><circle cx=${x} cy=${y} r=${r} fill="${a[1]}"/><text x=${x} y=${y} fill="${a[2]}" text-anchor=middle dominant-baseline=central font-weight=700 font-size=${a[0].length>2?r*.62:r*.86}>${a[0]}</text>`});
+ el.innerHTML=h+'</svg><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:92px;line-height:1.02;letter-spacing:-3px">Your AI agents,<br>on your wrist</div>';await document.fonts.ready}
+</script>
