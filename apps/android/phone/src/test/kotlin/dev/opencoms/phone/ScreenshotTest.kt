@@ -70,6 +70,7 @@ import dev.opencoms.protocol.VendorUsage
 import dev.opencoms.protocol.WatchButton
 import dev.opencoms.protocol.WatchButtons
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -80,6 +81,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
@@ -904,6 +906,9 @@ class ScreenshotTest {
     }
 
     @Test fun updates() {
+        // The page looks online for a newer app, and the real answer would replace the one below.
+        hub.updates.javaClass.getDeclaredField("http").apply { isAccessible = true }
+            .set(hub.updates, OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build())
         paired(); show()
         watches(watch(version = "0.0.9", build = 0))
         val file = AppFile("https://x", "", 1)
