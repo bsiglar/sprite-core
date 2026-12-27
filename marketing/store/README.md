@@ -1,0 +1,21 @@
+# Store pictures
+
+Makes the phone pictures, watch pictures and the wide banner for the store listing from the app's real screens. When the app changes, run it again and the whole set is new.
+
+1. Push a branch. Its build takes the screens (`StorePicturesTest.kt` in the phone and watch apps, with made-up chats and letters instead of company logos) and prints them in its log.
+2. `npm install`, and once `npx playwright install chromium`. You also need `ffmpeg`, the `gh` command and the free [Inter](https://rsms.me/inter/) font.
+3. `node screens.js <CI run id>`, then `node make.js`. The pictures land in `out/`.
+
+Words, colors and which watch stands where: `pictures.json`. Chats: the two tests. The watches are our own drawings of no real model.
+
+## Google Play's rules
+
+From [Google's page](https://support.google.com/googleplay/android-developer/answer/9866151), December 2026.
+
+- **Phone:** 2 to 8 pictures. Ours are 1080 x 1920. Words take up at most a fifth of the picture.
+- **Watch:** square, 384 px or more, only the app itself: no words, no watch around it, nothing see-through. So `out/watch` is the plain screens.
+- **Banner:** 1024 x 500, no devices in it, and not the app icon again.
+- Nowhere: "best", "new", "free", "download now", other companies' logos without their OK, a store's badge.
+- Each picture needs a description of at most 140 characters (`alt` in `pictures.json`).
+
+The App Store wants iPhone and Apple Watch screens, so it gets its own set when those apps exist.

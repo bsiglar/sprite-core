@@ -39,7 +39,7 @@ import java.time.ZoneId
 
 /**
  * The app's screens for the store listing: made-up chats, letters instead of vendor logos, sharp enough to enlarge.
- * tools/store puts them on their backgrounds with a line of text.
+ * marketing/store puts them on their backgrounds with a line of text.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

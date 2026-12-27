@@ -1,0 +1,12 @@
+{
+  "phone": [
+    {"name":"1-talk","bg":"#FFCA25","ink":"#0D1117","title":"Your AI agents,\non your wrist","screen":"store-phone-chat","watch":{"kind":"slim","screen":"store-watch-answer","x":735,"y":1290,"w":560,"ry":-0.32},"alt":"A chat with Claude on the phone, and its answer on a watch"},
+    {"name":"2-inbox","bg":"#5CC3F5","ink":"#0D1117","title":"They message you\nwhen it's done","screen":"store-phone-inbox","alt":"An inbox with messages from Claude, ChatGPT, Grok and OpenClaw"},
+    {"name":"3-approve","bg":"#3FBF7A","ink":"#0D1117","title":"They can ask first.\nYou decide.","screen":"store-phone-approval","watch":{"kind":"sport","screen":"store-watch-allow","x":745,"y":860,"w":540,"ry":-0.3},"alt":"OpenClaw asks to send an email, with Allow and Deny on phone and watch"},
+    {"name":"4-files","bg":"#EC7F62","ink":"#0D1117","title":"Send pictures.\nGet clear answers.","screen":"store-phone-files","alt":"A picture of a balcony, and a table of plants as the answer"},
+    {"name":"5-model","bg":"#B9A5F5","ink":"#0D1117","title":"Pick the model.\nSet the rules.","screen":"store-phone-agent","alt":"Claude's page with its model, thinking level and permission mode"},
+    {"name":"6-recorder","bg":"#0D1117","ink":"#FFFFFF","title":"Record a talk.\nRead it back.","screen":"store-phone-recording","watch":{"kind":"bezel","screen":"store-watch-recording","x":745,"y":1290,"w":550,"ry":-0.3},"alt":"A recording written down by speaker, with highlights"},
+    {"name":"7-setup","bg":"#FFCA25","ink":"#0D1117","title":"One command.\nOne scan.","screen":"store-phone-command","alt":"Setup shows the one command to run on your computer"}
+  ],
+  "watch": ["store-watch-face-claude","store-watch-ask","store-watch-answer","store-watch-allow","store-watch-approval","store-watch-face-chatgpt","store-watch-face-openclaw","store-watch-recording"]
+}
