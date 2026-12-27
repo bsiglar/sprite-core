@@ -1,0 +1,39 @@
+# OpenComs fact sheet
+
+**OpenComs puts all your AI agents on your watch, and lets them reach you.**
+
+Hold your watch, ask, let go, and hear the answer. When an agent finishes a job or needs your OK, it messages you.
+
+| | |
+|---|---|
+| What it is | An app for Android phones and Wear OS watches, and a small program for your computer |
+| Works with | Claude, ChatGPT, Codex and Grok through the plan you already pay for. OpenClaw on your own computer. Other models through an OpenRouter key |
+| Needs | A phone with Android 8 or newer, and a computer with Node 22 or newer. A watch with Wear OS 3 or newer is optional |
+| Setup | Run `npx opencoms` on the computer, scan the code with the phone |
+| Price | Free. The AI plans and keys are your own |
+| License | Open source, MIT |
+| Status | Early test builds. Not on Google Play yet |
+| Started | December 19, 2026 |
+| Made by | [tylerwarburton](https://github.com/tylerwarburton) |
+| Code | [github.com/tylerwarburton/sprite-core](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl) |
+| Questions | [Open an issue](https://github.com/tylerwarburton/sprite-core/issues) |
+
+## What it does
+
+- **Talk.** Hold anywhere on the watch, speak, let go. The answer comes back as voice and text.
+- **Switch.** Every agent has its own page. Turn the dial or swipe to reach the next one.
+- **Say yes or no.** An agent that wants to send an email or run a command shows you what it will do. You choose Allow or Deny.
+- **Get messages.** Finished jobs and questions land in one inbox on the phone.
+- **Choose.** Set each agent's model, and how long it thinks, from the phone.
+- **Record (experimental).** Record a meeting on phone or watch and get the words, with who said what.
+
+## How it works
+
+Your agents run on your own computer, signed in as you. A small relay passes messages between the computer and the phone, encrypted between the two, so the relay can't read them. The computer has to be on. You can run your own relay.
+
+## Please write
+
+- **OpenComs**: one word, capital O, capital C, one m.
+- Don't call it the first or the only one. Other apps bring a single AI to a watch.
+- There is no iPhone or Apple Watch app.
+- OpenComs isn't affiliated with Anthropic, OpenAI, xAI, OpenClaw or any other company named here. Their names and logos belong to them.
