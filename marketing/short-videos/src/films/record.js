@@ -1,5 +1,5 @@
 // "Tap. It's recording." The recorder on the watch, with a highlight. Marked as experimental, because it is.
-import { INK, RED, WHT, YEL, back, clamp, ease, mix, out, part, spring } from '../stage.js';
+import { INK, RED, WHT, YEL, back, clamp, ease, held, mix, out, part, spring } from '../stage.js';
 const GO = 1.35, MARK = 3.6;
 export default {
   id: 'record', dur: 8, end: 6.4, note: 'The recorder is experimental. Early test version.',
@@ -15,8 +15,8 @@ export default {
     // Time runs faster than it does, so a meeting fits.
     const secs = t < GO ? 0 : t < 2.4 ? t - GO : 1 + ease(part(t, 2.4, 3.4)) * 2540;
     w.screen(A => on ? A.recording(secs, t >= MARK ? 1 : 0, part(t, MARK - .1, .1) * (1 - part(t, MARK + .15, .2)), 0) : A.record(part(t, GO - .1, .1)));
-    const f1 = part(t, .7, .45) * (1 - part(t, GO + .1, .3)), f2 = part(t, MARK - .55, .4) * (1 - part(t, MARK + .15, .35));
-    if (f1 > 0) w.tap(on ? [.5, .4] : 'record', ease(f1), t > GO - .1); if (f2 > 0) w.tap('highlight', ease(f2), t > MARK - .1);
+    const first = held(t, GO - .2, GO + .12, .6, .5), second = held(t, MARK - .2, MARK + .15, .6, .5);
+    if (first > 0) w.tap([.56, .44], first, held(t, GO - .05, GO + .06, .22)); if (second > 0) w.tap('highlight', second, held(t, MARK - .05, MARK + .06, .22));
     return () => {
       S.lines([['Tap.', .5, { size: 1.35, out: GO + .1 }]], t);
       S.lines([["It's recording.", GO + .15, { out: 3.05 }]], t);

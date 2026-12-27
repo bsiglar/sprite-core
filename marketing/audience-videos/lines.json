@@ -1,0 +1,6 @@
+{
+  "wear": [["ask", "How do I say good morning in Japanese?"], ["answer", "Say ohayo gozaimasu. With friends, just ohayo."]],
+  "hands": [["ask", "I'm out of buttermilk. What can I use?"], ["answer", "Add a tablespoon of lemon juice to a cup of milk. Wait five minutes."]],
+  "walk": [["ask", "Idea: a box that waters my plants while I'm away. How do I start?"], ["answer", "Start small. One pump, one soil sensor, one plant. Test it for a week."]],
+  "quiz": [["ask", "Quiz me on the planets."], ["answer", "Which planet has the shortest day?"], ["ask", "Jupiter?"], ["answer", "Right! About ten hours. Next one?"]]
+}

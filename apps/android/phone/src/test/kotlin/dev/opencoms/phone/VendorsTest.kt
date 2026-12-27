@@ -1,6 +1,8 @@
 package dev.opencoms.phone
 
+import dev.opencoms.protocol.Brands
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -12,7 +14,7 @@ class VendorsTest {
             mapOf(
                 "claude" to listOf(Way.PLAN, Way.KEY),
                 "chatgpt" to listOf(Way.PLAN, Way.KEY),
-                "gemini" to listOf(Way.FREE_KEY),
+                "gemini" to listOf(Way.PLAN, Way.FREE_KEY),
                 "grok" to listOf(Way.PLAN, Way.KEY),
                 "copilot" to listOf(Way.PLAN),
                 "opencode" to listOf(Way.PLAN),
@@ -31,6 +33,7 @@ class VendorsTest {
     /** One Copilot to tap, and the separate products behind it. */
     @Test fun copilotIsOneChoice() {
         assertEquals(listOf("claude", "chatgpt", "gemini", "grok", "copilots", "opencode", "kimi", "openrouter", "openclaw", "hermes", "ollama", "lmstudio"), Vendors.choices.map { it.id })
+        for (v in Vendors.choices + Vendors.copilots.members) assertNotNull("${v.id} shows letters: add its logo to characters/logos/logos.json", Brands.of(v.id).mark)
         assertEquals(listOf(Way.PLAN), Vendors.copilots.ways)
         assertEquals("copilots", Vendors.familyOf("copilot")?.id)
         assertEquals(null, Vendors.familyOf("claude"))

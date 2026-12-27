@@ -1025,7 +1025,8 @@
             "unlink",
             "cancel",
             "update",
-            "startup"
+            "startup",
+            "look"
           ]
         },
         "vendor": {
@@ -1037,6 +1038,7 @@
             "opencode",
             "kimi",
             "microsoft365",
+            "gemini",
             "openclaw",
             "hermes",
             "ollama",
@@ -1098,7 +1100,10 @@
           "if": {
             "properties": {
               "action": {
-                "const": "update"
+                "enum": [
+                  "update",
+                  "look"
+                ]
               }
             }
           },
@@ -1169,6 +1174,7 @@
                   "opencode",
                   "kimi",
                   "microsoft365",
+                  "gemini",
                   "openclaw",
                   "hermes",
                   "ollama",
@@ -1290,6 +1296,7 @@
                 "opencode",
                 "kimi",
                 "microsoft365",
+                "gemini",
                 "openclaw",
                 "hermes",
                 "ollama",
@@ -1349,6 +1356,9 @@
               "maxLength": 200
             }
           }
+        },
+        "looking": {
+          "const": true
         },
         "startup": {
           "type": "object",

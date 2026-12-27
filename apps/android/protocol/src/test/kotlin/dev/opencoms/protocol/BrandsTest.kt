@@ -13,6 +13,8 @@ class BrandsTest {
             "claude" to "claude", "claude-code" to "claude", "chatgpt" to "chatgpt", "openai" to "chatgpt",
             "codex" to "codex", "gemini" to "gemini", "google" to "gemini", "grok" to "grok", "xai" to "grok",
             "openrouter" to "openrouter", "openclaw" to "openclaw", "hermes" to "hermes", "copilot" to "github", "elevenlabs" to "elevenlabs",
+            "copilots" to "microsoft-copilot", "microsoft365" to "microsoft-copilot", "ms-copilot" to "microsoft-copilot", "copilot-studio" to "copilot-studio",
+            "opencode" to "opencode", "kimi" to "kimi", "ollama" to "ollama", "lmstudio" to "lmstudio",
         )
         for ((kind, mark) in expected) assertEquals(mark, assertNotNull(Brands.of(kind).mark, kind).id, kind)
         assertEquals("claude", Brands.of("claude", "Work Claude").mark?.id, "a custom name keeps the mark")
@@ -32,13 +34,13 @@ class BrandsTest {
 
     @Test
     fun noMarkWithoutAVendor() {
-        for (k in listOf("ms-copilot", "microsoft365", "copilots", "copilot-studio", "opencode", "kimi", "ollama", "lmstudio", "computer", "mock", "unknown", null)) assertNull(Brands.of(k).mark, "$k")
+        for (k in listOf("computer", "mock", "unknown", null)) assertNull(Brands.of(k).mark, "$k")
     }
 
     @Test
     fun onlyPublishedRulesCountAsCleared() {
         val cleared = BrandMarks.byBrand.values.filter { it.cleared }.map { it.id }.toSet()
-        assertEquals(setOf("openrouter"), cleared)
+        assertEquals(setOf("openrouter", "lmstudio"), cleared)
     }
 
     @Test

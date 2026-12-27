@@ -1,0 +1,3 @@
+lm-studio-icon-color.svg
+  url:  https://lmstudio.ai/assets/marketing/brand/download/logos/lm-studio-icon-color.svg
+  page: https://lmstudio.ai/brand

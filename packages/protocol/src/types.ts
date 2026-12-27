@@ -226,10 +226,10 @@ export interface PairAcceptBody {
 export const LOCAL_VENDORS = ["openclaw", "hermes", "ollama", "lmstudio"] as const;
 
 /** What the phone can link on the computer: the person's AI accounts, then agents that run there. */
-export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", "microsoft365", ...LOCAL_VENDORS] as const;
+export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", "microsoft365", "gemini", ...LOCAL_VENDORS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
-export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup"] as const;
+export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup", "look"] as const;
 export type SetupAction = (typeof SETUP_ACTIONS)[number];
 
 /** Everything the phone may ask of the computer. There is deliberately no field for a command, path or argument. */
@@ -346,6 +346,8 @@ export interface SetupStateBody {
    * `note`: why the last change didn't work, in plain words
    */
   startup?: { on: boolean; note?: string };
+  /** still looking for what changed since, after a `look`. Absent when it's done, and from a bridge too old for `look` */
+  looking?: true;
 }
 
 /**

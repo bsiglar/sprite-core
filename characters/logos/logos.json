@@ -160,7 +160,7 @@
       ],
       "owner": "GitHub",
       "terms": "https://brand.github.com/foundations/logo",
-      "allows": "\"Use a permitted GitHub logo to inform others that your project integrates with GitHub.\" Not more prominent than our own name, unmodified, never as our app icon. The watch's start screen fills the whole face with it, which goes past \"not more prominent\", so ask GitHub before any store listing.",
+      "allows": "\"Use a permitted GitHub logo to inform others that your project integrates with GitHub.\" Not more prominent than our own name, unmodified, never as our app icon. The watch's start screen fills the whole face with it, which goes past \"not more prominent\", so ask GitHub before any store listing. GitHub Copilot has no logo of its own any more: GitHub dropped the standalone Copilot icon in 2025 and the Copilot head in early 2026, and shows Copilot with this mark (https://brand.github.com/brand-identity/copilot).",
       "cleared": false,
       "surface": "#24292F",
       "fit": "contain",
@@ -183,14 +183,118 @@
       "surface": "#FFFFFF",
       "fit": "cover",
       "scale": 1.0
+    },
+    "microsoft-copilot": {
+      "file": "vendor-kits/microsoft/copilot-app-icon-512.png",
+      "brands": [
+        "copilots",
+        "microsoft365",
+        "ms-copilot"
+      ],
+      "owner": "Microsoft",
+      "terms": "https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks",
+      "allows": "Microsoft wants a licence for its app icons. One app and one icon now serve personal and Microsoft 365 Copilot. The project owner approved showing every vendor's official logo on Dec 22 2026 and asked for this one on Dec 27 2026. Ask the vendor before any store listing or marketing use.",
+      "cleared": false,
+      "surface": "#FFFFFF",
+      "fit": "cover",
+      "scale": 0.86,
+      "face": {
+        "size": 0.8,
+        "y": 0.44,
+        "ink": "#5B3FD0"
+      }
+    },
+    "copilot-studio": {
+      "file": "vendor-kits/microsoft/copilot-studio.ico",
+      "brands": [
+        "copilot-studio"
+      ],
+      "owner": "Microsoft",
+      "terms": "https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks",
+      "allows": "Microsoft wants a licence for its app icons. The project owner approved showing every vendor's official logo on Dec 22 2026 and asked for this one on Dec 27 2026. Ask the vendor before any store listing or marketing use.",
+      "cleared": false,
+      "surface": "#FFFFFF",
+      "fit": "contain",
+      "scale": 0.62,
+      "face": {
+        "size": 0.7,
+        "y": 0.44,
+        "ink": "#5B3FD0"
+      }
+    },
+    "opencode": {
+      "file": "vendor-kits/opencode/opencode-logo-dark.svg",
+      "brands": [
+        "opencode"
+      ],
+      "owner": "Anomaly",
+      "terms": "https://opencode.ai/brand",
+      "allows": "Tools that work with OpenCode \"can say so\", with a badge or a lockup of both logos. This version is for dark backgrounds; don't recolor, stretch or suggest endorsement. The page doesn't mention the logo alone in another app. The project owner approved showing every vendor's official logo on Dec 22 2026 and asked for this one on Dec 27 2026. Ask the vendor before any store listing or marketing use.",
+      "cleared": false,
+      "surface": "#000000",
+      "fit": "contain",
+      "scale": 0.5,
+      "face": {
+        "size": 0.6,
+        "y": 0.43,
+        "ink": "#EEEEEE"
+      }
+    },
+    "kimi": {
+      "file": "vendor-kits/kimi/kimi-app-icon-512.png",
+      "brands": [
+        "kimi"
+      ],
+      "owner": "Moonshot AI",
+      "terms": "https://www.kimi.com/policies/logo-usage-terms",
+      "allows": "\"Assets are licensed solely for editorial, media, and non-commercial promotional uses\", unmodified, without implying endorsement. Permission for more: hi@moonshot.ai. Kimi Code uses Kimi's own icon. The project owner approved showing every vendor's official logo on Dec 22 2026 and asked for this one on Dec 27 2026. Ask the vendor before any store listing or marketing use.",
+      "cleared": false,
+      "surface": "#000000",
+      "fit": "cover",
+      "scale": 1.0,
+      "face": {
+        "size": 1.0,
+        "y": 0.42,
+        "shade": true,
+        "ink": "#FFFFFF"
+      }
+    },
+    "ollama": {
+      "file": "vendor-kits/ollama/android-chrome-icon-512x512.png",
+      "brands": [
+        "ollama"
+      ],
+      "owner": "Ollama",
+      "terms": "https://ollama.com/terms",
+      "allows": "No logo rules published. The project owner approved showing every vendor's official logo on Dec 22 2026 and asked for this one on Dec 27 2026. Ask the vendor before any store listing or marketing use.",
+      "cleared": false,
+      "surface": "#FFFFFF",
+      "fit": "contain",
+      "scale": 0.68,
+      "face": {
+        "size": 0.74,
+        "y": 0.42,
+        "ink": "#0D0D0D"
+      }
+    },
+    "lmstudio": {
+      "file": "vendor-kits/lmstudio/lm-studio-icon-color.svg",
+      "brands": [
+        "lmstudio"
+      ],
+      "owner": "LM Studio",
+      "terms": "https://lmstudio.ai/brand",
+      "allows": "The logo may be used to refer to LM Studio: official files only, not cropped, recolored or redrawn, with space around it, and no suggestion of endorsement.",
+      "cleared": true,
+      "surface": "#FFFFFF",
+      "fit": "contain",
+      "scale": 0.62,
+      "face": {
+        "size": 0.62,
+        "y": 0.42,
+        "ink": "#4F13BE"
+      }
     }
   },
-  "none": {
-    "ms-copilot": "Not connectable (no API), so no mark is shown.",
-    "opencode": "No mark until its maker's own file and rules are recorded here; shows letters.",
-    "kimi": "No mark until its maker's own file and rules are recorded here; shows letters.",
-    "microsoft365": "No mark until Microsoft's own file and rules are recorded here; shows letters.",
-    "ollama": "No mark until its maker's own file and rules are recorded here; shows letters.",
-    "lmstudio": "No mark until its maker's own file and rules are recorded here; shows letters."
-  }
+  "none": {}
 }

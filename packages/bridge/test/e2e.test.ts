@@ -333,6 +333,17 @@ describe("who a message is for", () => {
     expect(got).toEqual(["a: old", "a: new", "a: newer", "a: last"]);
   });
 
+  it("takes the message also when that can't be saved", () => {
+    const [phone, pc] = [generateKeyPair(), generateKeyPair()];
+    const from = new BodyCrypto(true, "p_1", phone.priv, pc.pub, "device");
+    const to = new BodyCrypto(true, "p_1", pc.priv, phone.pub);
+    to.onProves = () => {
+      throw new Error("config.json is being written");
+    };
+    expect(to.open(from.seal(makeEnvelope({ pair: "p_1", from: "phone", type: "answer", body: { x: 1 } }))).body).toEqual({ x: 1 });
+    expect(to.proves).toBe(true);
+  });
+
   it("starts over with another phone", async () => {
     const { crypto } = await setup({ secure: true });
     crypto.proves = true;
