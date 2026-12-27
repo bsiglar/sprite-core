@@ -25,7 +25,7 @@ export default {
   cover: { scene: 'morning', at: [2, 1.5], big: 'A day with agents on your wrist' },
   scenes: [
     {
-      id: 'morning', tag: 'An example day', colors: ['#FFE3C2', '#FFB98A'],
+      id: 'morning', part: '7:40, coffee', tag: 'An example day', colors: ['#FFE3C2', '#FFB98A'],
       say: [
         { say: 'Twenty to eight. One hand is busy with coffee.', show: ['7:40', 'Coffee first'] },
         { voice: 'you', say: 'What does my day look like?', gap: 1 },
@@ -34,7 +34,7 @@ export default {
       play: chat({ q: 1, a: 2, agent: 'claude', said: 'What does my day look like?', reply: MORNING }),
     },
     {
-      id: 'task', colors: ['#FFF0B0', '#FFD24D'],
+      id: 'task', part: '9:55, hand it off', colors: ['#FFF0B0', '#FFD24D'],
       say: [
         { say: 'Five to ten. There is a call in five minutes, and one more thing to hand off.', show: ['9:55', 'Hand it off'] },
         { voice: 'you', say: 'Find three trains for Saturday morning, and message me when you have them.', gap: 1 },
@@ -44,7 +44,7 @@ export default {
       play: chat({ q: 1, a: 2, agent: 'openclaw', turn: 1, said: 'Find three trains for Saturday morning, and message me when you have them.', reply: 'I’m on it. I’ll leave you a message.', pages: [{ agent: 'claude' }, ...OTHERS.slice(0, 2)] }),
     },
     {
-      id: 'lunch', colors: ['#C9F2C4', '#6CCB7F'],
+      id: 'lunch', part: '12:50, a request at lunch', colors: ['#C9F2C4', '#6CCB7F'],
       say: [
         { say: 'Lunch. Your watch taps your wrist.', show: ['12:50', 'Lunch'] },
         { say: 'An agent has written to Sam for you, and wants your OK. A quick look.', show: ['A quick look…'], gap: 0.5 },
@@ -65,7 +65,7 @@ export default {
       },
     },
     {
-      id: 'trains', colors: ['#BDE6FF', '#6BB8F2'],
+      id: 'trains', part: '15:10, a message', colors: ['#BDE6FF', '#6BB8F2'],
       say: [
         { say: 'Ten past three. The trains are waiting for you.', show: ['3:10', 'A message'] },
         { voice: 'agent', say: "Your train options are ready. The eight fifteen is the cheapest, and it's direct.", gap: 1.5 },
@@ -87,7 +87,7 @@ export default {
       },
     },
     {
-      id: 'cook', colors: ['#FFC2A6', '#F0785A'],
+      id: 'cook', part: '18:30, dinner', colors: ['#FFC2A6', '#F0785A'],
       say: [
         { say: 'Half past six. Dinner, and both hands are full.', show: ['6:30', 'Dinner time'] },
         { voice: 'you', say: 'How long do I roast carrots?', gap: 1 },
@@ -97,7 +97,7 @@ export default {
       play: chat({ q: 1, a: 2, agent: 'chatgpt', slim: true, said: 'How long do I roast carrots?', reply: 'About 25 minutes at 200 °C. Turn them once, halfway.', pages: [{ agent: 'claude' }, ...OTHERS.slice(1)] }),
     },
     {
-      id: 'sofa', colors: ['#3B3470', '#1B1840'], ink: DARK,
+      id: 'sofa', part: '21:30, the sofa', colors: ['#3B3470', '#1B1840'], ink: DARK,
       say: [
         { say: 'Half past nine. On the sofa, you open your phone.', show: ['9:30', 'The sofa'] },
         { say: 'Everything your agents did today is in one place.', show: ['Your day, in one inbox'], gap: 0.4 },

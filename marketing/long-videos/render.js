@@ -100,7 +100,7 @@ for (const id of ids) {
     let start = 0;
     const srt = [], chapters = [];
     for (const [i, s] of scenes.entries()) {
-      const name = film.scenes[i].chapter?.replace(/^\d+\s+/, '') ?? (i ? null : 'Start'), last = chapters.at(-1);
+      const name = film.scenes[i].part ?? film.scenes[i].chapter?.replace(/^\d+\s+/, '') ?? (i ? null : 'Start'), last = chapters.at(-1);
       if (name && last && start - last[0] < 10) last[1] += ` / ${name}`; // YouTube wants 10 seconds or more for each
       else if (name) chapters.push([start, name]);
       s.lines.forEach((l, k) => srt.push(`${srt.length + 1}\n${stamp(start + l.at, ',')} --> ${stamp(start + l.end + 0.15, ',')}\n${film.scenes[i].say[k].say}\n`));
