@@ -1,0 +1,51 @@
+# The app's screens, drawn live
+
+The watch and phone app as plain functions: a state goes in, a picture comes out on a canvas. No screenshots, so words can appear, pages slide, lists scroll and buttons light up. The same state always gives the same picture. Sizes, colours and words come from the Kotlin files named above each function. When the app changes, change that function.
+
+```js
+import { loadScreens } from '../app-screens/lib.js';
+import { drawWatch } from '../app-screens/watch.js';
+import { drawPhone } from '../app-screens/phone.js';
+
+await loadScreens({ root: '/' });          // where the repository's root is served; needs fonts.css on the page
+const spots = drawWatch(ctx, state, { logos: true });   // a square canvas
+drawPhone(ctx, state, { logos: false });                // 360 x 780, such as 1080 x 2340. The top 34 of 780 is for the status bar
+```
+
+`logos: false` shows letters instead of the agents' logos. Use it wherever other companies' marks aren't allowed (the Twilio and Nebius contests).
+
+Both return where things to tap are, as `{ allow: [u, v] }` with 0 to 1 from the top left. That's what a finger needs. `press: { allow: 1 }` in any state lights a button up. `t` is the time in seconds, for what moves by itself.
+
+Fonts: put `<meta charset="utf-8">` and `fonts.css` on the page, and run `npm install` here once.
+
+## Watch
+
+Agents: `claude chatgpt codex gemini grok copilot openrouter openclaw hermes ollama lmstudio`, or `{ kind: 'openclaw', name: 'Mail' }`.
+
+| State | Shows |
+|---|---|
+| `{ pages: [...], page: 0.4 }` | The pages you turn through with the dial. Between two numbers it slides |
+| page `{ agent: 'claude' }` | Its logo, "Hold to talk to Claude" |
+| `… listening: true, level: 0.5` | Holding: the ring follows your voice. `released: true` = let go |
+| `… stage: 'you', said, saidShown: 12` | Your words, the first 12 characters. Without `listening`: sent, and thinking |
+| `… stage: 'wait'` | Thinking, without words yet |
+| `… stage: 'reply', reply, scroll, more, phone` | The answer. `scroll` 0 to 1 |
+| `… from: 'logo', k: 0.5` | Halfway from one stage to the next. It takes 0.35 s in the app |
+| page `{ type: 'recorder' }`, `{ type: 'settings', version, offer, busy }` | |
+| page `{ type: 'messages', from: [{ agent, count, shown }] }` | The first page while messages wait. Not merged yet: from `claude/project-thread-2yugxe` |
+| `count`, `replied: { agent, shown }`, `volume: 0.6` | On top of a page |
+| `ask: { from, title, to, about, text, scroll, shown }` | A request. Buttons `allow` and `deny` are at `scroll: 1` |
+| `recording: { seconds, marks, paused, stopping, dim }` | The recording screen |
+| `asleep: { agent, note }` | The wrist is turned away |
+
+## Phone
+
+`{ screen, … }`, and `from: { screen, … }, k: 0.5` for the change from another screen (0.22 s in the app).
+
+`welcome`, `pick` (`picked: { claude: 1 }`), `first`, `connect`, `command`, `scan` (`busy`), `scanner` (`camera(ctx, w, h)` draws what it sees, `found`), `linking` (`title`), `connected`, `mode`, `watch` (`watch`: its name, `sent`), `home` (`chat`, `typing`, `ask`), `inbox` (`days`), `updates` (`parts`, `button`, `loading`), `recorder` (`list`), `recording` (`lines`). The fields are above each function in `phone.js`. `shown` 0 to 1 lets a row or bubble appear.
+
+The top bar, settings and recorder follow the simpler look in `claude/project-thread-j79yrn`.
+
+## Sample words
+
+Everything on screen is made up, and no name belongs to a real agent or person: "What's left on my calendar today?", "Two things left today: a dentist visit at 3, and dinner with Sam at 7.", an email to sam@example.com about Saturday's drive.

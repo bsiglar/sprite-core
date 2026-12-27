@@ -1,0 +1,519 @@
+// The phone app, drawn live. Each part follows its Kotlin file in apps/android/phone, named above it.
+import { MONO, agentOf, alpha, badge, clamp, clipped, clock, disc, heightOf, icon, layer, lerp, ring, round, text, widthOf } from './lib.js';
+
+const W = 360, H = 780; // dp
+const TOP = 34, END = H - 18; // the status bar and the gesture bar
+const L = 20, R = W - 20, IN = R - L; // PageEdge
+const Bg = '#0E1116', Card = '#181D25', Hairline = '#262D38', Ink = '#F3F5F8', Muted = '#9DA7B6', Good = '#68D391', Warn = '#F6AD55', Bad = '#FC8181', Brand = '#7DD3FC';
+const Gold = '#FFD166', Red = '#E5484D';
+const type = (size, o = {}) => ({ size, line: 24, spacing: 0.5, color: Ink, ...o });
+const strong = (size, o = {}) => type(size, { weight: 600, spacing: -0.01 * size, ...o });
+
+/**
+ * Draws one moment of the phone. The same state always gives the same picture. See README.md for every field.
+ * `state.screen` names the screen; `state.from` and `state.k` (0..1) show the change from another one.
+ * Returns where things to tap are, as { name: [u, v] } with 0..1 from the top left.
+ */
+export function drawPhone(ctx, state, { logos = true, size = ctx.canvas.width } = {}) {
+  const env = { x: ctx, logos, t: state.t ?? 0, hits: {}, press: state.press ?? {}, dy: 0 };
+  ctx.save();
+  ctx.scale(size / W, size / W);
+  ctx.fillStyle = Bg;
+  ctx.fillRect(0, 0, W, H);
+  const k = clamp(state.k ?? 1);
+  // MainActivity.kt: 0.22 s, the new screen slides in a little while the old one goes
+  if (state.from && k < 1) layer(ctx, clamp(1 - k * 1.8), 1, 0, 0, () => SCREENS[state.from.screen]({ ...env, hits: {}, press: {} }, state.from));
+  ctx.save();
+  if (state.from) ctx.translate((1 - k) * (W / 12), 0);
+  layer(ctx, state.from ? k : 1, 1, 0, 0, () => SCREENS[state.screen](env, state));
+  ctx.restore();
+  if (state.screen !== 'scanner') round(ctx, W / 2 - 54, H - 9, 108, 4, 2, 'rgba(255,255,255,.55)');
+  ctx.restore();
+  return Object.fromEntries(Object.entries(env.hits).map(([n, [a, b]]) => [n, [a / W, b / H]]));
+}
+
+// ---------------------------------------------------------------- Design.kt
+const hit = (env, name, x, y) => { env.hits[name] = [x, y + env.dy]; };
+function touched(env, name, l, t, w, h, r) {
+  const p = env.press[name] ?? 0;
+  if (p) round(env.x, l, t, w, h, r, `rgba(255,255,255,${0.16 * p})`);
+  hit(env, name, l + w / 2, t + h / 2);
+}
+const say = (env, s, y, o, max = IN, l = L) => text(env.x, s, l, y, max, o);
+const middle = (env, s, y, o, max = IN) => text(env.x, s, L, y, max, { align: 'center', ...o });
+
+function topBar(env, title, { back = true, menu, right = [], rename } = {}) {
+  const y = TOP + 6;
+  let from = L;
+  if (menu) { icon(env.x, 'menu', L + 24, y + 28, 22, Ink); hit(env, 'menu', L + 24, y + 28); if (menu.dot) dot(env, L + 24 + 9, y + 28 - 9, Brand); from = L + 52; }
+  else if (back) { icon(env.x, 'back', 28, y + 28, 30, Ink); hit(env, 'back', 28, y + 28); from = 60; }
+  if (title) {
+    const o = strong(22, { line: 27 });
+    say(env, title, y + 14.5, { ...o, lines: 1 }, R - from - right.length * 48, from);
+    if (rename) icon(env.x, 'pencil', from + widthOf(env.x, title, o) + 16, y + 28, 16, Muted);
+  }
+  right.forEach((r, i) => {
+    const cx = R - 24 - (right.length - 1 - i) * 48;
+    icon(env.x, r.icon, cx, y + 28, 22, Ink);
+    if (r.dot) dot(env, cx + 9, y + 19, r.dot);
+    hit(env, r.icon, cx, y + 28);
+  });
+  return y + 56;
+}
+const dot = ({ x }, cx, cy, color) => { disc(x, cx, cy, 6, Bg); disc(x, cx, cy, 4, color); };
+
+function progress(env, y, at, n, color = Brand) {
+  let l = W / 2 - (28 + 14 * (n - 1) + 6 * (n - 1)) / 2;
+  for (let i = 0; i < n; i++) { const w = i === at ? 28 : 14; round(env.x, l, y + 12, w, 4, 2, i <= at ? color : Hairline); l += w + 6; }
+  return y + 28;
+}
+function heading(env, y, title, hint) {
+  y += middle(env, title, y, strong(26, { line: 32 }));
+  if (hint) y += 6 + middle(env, hint, y + 6, type(15, { line: 21, color: Muted }));
+  return y;
+}
+/** Things pinned at the bottom, from the last one up. Returns where they start. */
+function bottom(env, big, quiet, { color = Muted, enabled = true, name = 'main' } = {}) {
+  let y = END - 12;
+  if (quiet) { y -= 48; middle(env, quiet, y + 12, type(15, { weight: 500, color, spacing: 0.1 })); hit(env, 'quiet', W / 2, y + 24); }
+  if (big) {
+    y -= 54;
+    round(env.x, L, y, IN, 54, 27, enabled ? Brand : Card);
+    touched(env, name, L, y, IN, 54, 27);
+    middle(env, big, y + 15, type(17, { weight: 600, spacing: 0.1, color: enabled ? Bg : Muted }));
+  }
+  return y - 12;
+}
+function pill(env, s, l, t, color) {
+  const o = type(12, { weight: 500, color, line: 24 }), w = widthOf(env.x, s, o) + 20;
+  round(env.x, l, t, w, 24 + 8, 16, alpha(color, 0.14));
+  text(env.x, s, l + 10, t + 4, 300, o);
+  return w;
+}
+function tick(env, cx, cy, on) {
+  if (on > 0) { disc(env.x, cx, cy, 12 * on, Brand); icon(env.x, 'check', cx, cy, 14 * on, Bg); }
+  if (on < 1) ring(env.x, cx, cy, 11.25, 1.5, alpha(Muted, 0.6 * (1 - on)));
+}
+/** Rows on one card, split by hairlines. rows = [{ h, draw(y), light, name }] */
+function group(env, y, rows, start = 72) {
+  const total = rows.reduce((a, r) => a + r.h, 0) + rows.length - 1;
+  round(env.x, L, y, IN, total, 20, Card);
+  clipped(env.x, (p) => p.roundRect(L, y, IN, total, 20), () => {
+    let at = y;
+    rows.forEach((r, i) => {
+      if (i) { env.x.fillStyle = Hairline; env.x.fillRect(L + start, at, IN - start, 1); at += 1; }
+      if (r.light) { env.x.fillStyle = alpha(Brand, 0.12 * r.light); env.x.fillRect(L, at, IN, r.h); }
+      if (r.name) touched(env, r.name, L, at, IN, r.h, 0);
+      r.draw(at);
+      at += r.h;
+    });
+  });
+  return y + total;
+}
+const vendor = (id) => ({
+  claude: ['Your plan', 'API key'], chatgpt: ['Your plan', 'API key'], gemini: ['Free API key'], grok: ['Your plan', 'API key'], copilot: ['Your plan'], openrouter: ['API key'],
+}[id] ?? ['On your computer']);
+function vendorRow(env, id, end, light) {
+  const a = agentOf(id);
+  return {
+    h: 82, name: id, light,
+    draw(y) {
+      badge(env.x, a, L + 38, y + 41, 52, 'idle', env.t, env.logos);
+      text(env.x, a.name, L + 72, y + 12, 200, type(17, { weight: 500, line: 22 }));
+      let l = L + 72;
+      for (const w of vendor(id)) l += pill(env, w, l, y + 38, w === 'Your plan' ? Brand : Muted) + 6;
+      end(R - 28, y + 41);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Illustrations.kt
+const Line = '#3A4250', Screen = '#0B0E13';
+function picture(env, y, scene, color, p) {
+  const h = 232, x = env.x;
+  round(x, L, y, IN, h, 24, Card);
+  const w = IN - 56, u = Math.min(w / 1.6, h - 56), cx = W / 2, cy = y + h / 2;
+  x.save();
+  if (scene === 'terminal') {
+    const sw = u * 1.3, sh = u * 0.78, l = cx - sw / 2, t = cy - u / 2 + u * 0.04, lh = u * 0.09;
+    round(x, l, t, sw, sh, u * 0.05, Line);
+    round(x, l + u * 0.04, t + u * 0.04, sw - u * 0.08, sh - u * 0.08, u * 0.03, Screen);
+    round(x, l - u * 0.12, t + sh, sw + u * 0.24, u * 0.07, u * 0.035, Line);
+    const ol = l + u * 0.04, ot = t + u * 0.04, ow = sw - u * 0.08, typed = Math.min(1, p * 1.6);
+    round(x, ol + u * 0.06, ot + u * 0.08, u * 0.05, lh * 0.6, 1, color);
+    round(x, ol + u * 0.14, ot + u * 0.08, Math.max(1, (ow - u * 0.2) * typed), lh * 0.6, 1, 'rgba(255,255,255,.85)');
+    if (p > 0.7) round(x, ol + u * 0.06, ot + u * 0.08 + lh * 1.6, ow * 0.5, lh * 0.5, 1, alpha(color, 0.7));
+    if (p > 0.85) round(x, ol + u * 0.06, ot + u * 0.08 + lh * 2.9, ow * 0.35, lh * 0.5, 1, alpha(color, 0.5));
+  } else if (scene === 'scan') {
+    const pw = u * 0.55, ph = u * 0.98, l = cx - pw / 2, t = cy - ph / 2;
+    round(x, l, t, pw, ph, u * 0.08, Line);
+    round(x, l + u * 0.03, t + u * 0.05, pw - u * 0.06, ph - u * 0.1, u * 0.05, Screen);
+    const q = (pw - u * 0.06) * 0.7, c = q / 7, qx = cx - q / 2, qy = cy - q / 2;
+    [0b1110111, 0b1010101, 0b1110111, 0b0001000, 0b1101011, 0b1010110, 0b1110101].forEach((row, r) => { for (let k = 0; k < 7; k++) if ((row >> (6 - k)) & 1) { x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(qx + k * c, qy + r * c, c * 0.9, c * 0.9); } });
+    Object.assign(x, { strokeStyle: color, lineWidth: u * 0.02, lineCap: 'round' });
+    for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const px = qx - c * 0.4 + ox * (q + c * 0.8), py = qy - c * 0.4 + oy * (q + c * 0.8), b = q * 0.18;
+      x.beginPath(); x.moveTo(px + (ox ? -b : b), py); x.lineTo(px, py); x.lineTo(px, py + (oy ? -b : b)); x.stroke();
+    }
+    const ly = qy + q * (p < 0.5 ? p * 2 : 2 - p * 2);
+    x.lineWidth = u * 0.012; x.beginPath(); x.moveTo(qx - c * 0.3, ly); x.lineTo(qx + q + c * 0.3, ly); x.stroke();
+  } else {
+    const k = Math.min(1, p / 0.25), r = u * 0.18 * k, w2 = (p * 1.5) % 1;
+    disc(x, cx, cy, u * 0.45, alpha(Good, 0.18));
+    disc(x, cx, cy, u * 0.32 * k, Good);
+    Object.assign(x, { strokeStyle: '#fff', lineWidth: r * 0.35, lineCap: 'round', lineJoin: 'miter' });
+    x.beginPath(); x.moveTo(cx - r * 0.9, cy); x.lineTo(cx - r * 0.25, cy + r * 0.65); x.lineTo(cx + r * 0.95, cy - r * 0.6); x.stroke();
+    ring(x, cx, cy, u * (0.35 + 0.15 * w2), u * 0.015, alpha(color, 1 - w2));
+  }
+  x.restore();
+  return y + h;
+}
+
+// ---------------------------------------------------------------- SetupScreens.kt
+function hero(env, cy, size, agent) {
+  const { x } = env, cx = W / 2, r = size * 0.33;
+  round(x, cx - r * 0.62, cy - size / 2, r * 1.24, size, r * 0.3, Card);
+  round(x, cx + r * 0.98, cy - r * 0.2, r * 0.17, r * 0.4, r * 0.06, '#4A5464');
+  disc(x, cx, cy, r * 1.07, '#39424F');
+  disc(x, cx, cy, r * 0.97, '#07090C');
+  badge(x, agentOf(agent), cx, cy, size * 0.54, 'listening', env.t, env.logos);
+}
+/** A step of linking one agent: whose it is, how far, a moving picture, a title. Returns where the rest goes. */
+function step(env, s, scene, at, title, hint, big, quiet) {
+  const a = agentOf(s.agent ?? 'claude');
+  let y = topBar(env, '');
+  bottom(env, big, quiet, { enabled: !/…$/.test(big ?? '') });
+  badge(env.x, a, W / 2, y + 44, 64, 'idle', env.t, env.logos);
+  y = progress(env, y + 80, at, 3, a.accent) + 8;
+  y = picture(env, y, scene, a.accent, s.p ?? (env.t / 2.4) % 1) + 24;
+  return heading(env, y, title, hint) + 20;
+}
+function command(env, y, where, line) {
+  round(env.x, L, y, IN, 88, 16, '#07090C', Hairline);
+  say(env, where, y + 18, type(13, { color: Muted }), 200, L + 18);
+  say(env, line, y + 46, type(15, { font: MONO }), 240, L + 18);
+  icon(env.x, 'copy', R - 76, y + 44, 18, Brand);
+  say(env, 'Copy', y + 32, type(14, { weight: 500, color: Brand }), 60, R - 18 - 38);
+  return y + 88;
+}
+function spinner(env, y, color) {
+  ring(env.x, W / 2, y + 18, 16, 4, Hairline);
+  ring(env.x, W / 2, y + 18, 16, 4, color, env.t * 300, 90 + 60 * Math.sin(env.t * 3));
+}
+
+const SCREENS = {
+  welcome(env, s) {
+    const y = TOP + (END - 90 - TOP - 356) / 2;
+    hero(env, y + 130, 260, s.agent ?? 'claude');
+    middle(env, 'OpenComs', y + 296, type(36, { weight: 600, line: 24, spacing: 0.5 }));
+    middle(env, 'Your agents, on your wrist', y + 332, type(17, { color: Muted }));
+    bottom(env, 'Get started');
+  },
+  /** `picked` = { claude: 1, … }, each 0..1 while its tick appears. `scroll` in dp. */
+  pick(env, s) {
+    const y0 = topBar(env, ''), end = bottom(env, 'Continue', null, { enabled: Object.values(s.picked ?? {}).some((v) => v > 0.5) });
+    clipped(env.x, (p) => p.rect(0, y0, W, end - y0), () => {
+      env.x.save();
+      env.x.translate(0, -(s.scroll ?? 0));
+      env.dy = -(s.scroll ?? 0);
+      const y = heading(env, progress(env, y0, 0, 3), 'Which agents do you use?') + 20;
+      group(env, y, ['claude', 'chatgpt', 'gemini', 'grok', 'copilot', 'openrouter', 'openclaw', 'hermes', 'ollama', 'lmstudio'].map((id) => vendorRow(env, id, (cx, cy) => tick(env, cx, cy, s.picked?.[id] ?? 0), s.picked?.[id] ?? 0)));
+      env.dy = 0;
+      env.x.restore();
+    });
+  },
+  /** `list`, and `done`, the ones already linked */
+  first(env, s) {
+    const done = s.done ?? [];
+    const y0 = topBar(env, '');
+    if (done.length) bottom(env, 'Next: your watch'); else bottom(env, null, 'Skip to my watch');
+    const y = heading(env, progress(env, y0, 1, 3), done.length ? 'Set up the next one' : 'Which one first?') + 20;
+    group(env, y, (s.list ?? ['claude', 'chatgpt']).map((id) => vendorRow(env, id, (cx, cy) => (done.includes(id) ? icon(env.x, 'check', cx + 3, cy, 18, Good) : icon(env.x, 'next', cx + 3, cy, 18, Muted)))));
+  },
+  connect(env, s) {
+    const a = agentOf(s.agent ?? 'claude');
+    let y = topBar(env, '');
+    bottom(env, null, 'Skip for now');
+    badge(env.x, a, W / 2, y + 68, 112, 'idle', env.t, env.logos);
+    y = heading(env, y + 128, `Connect ${a.name}`) + 28;
+    const option = (name, title, detail, best) => {
+      const o = type(14, { color: Muted }), h = 40 + (best ? 40 : 0) + 28 + heightOf(env.x, detail, o, IN - 70);
+      round(env.x, L, y, IN, h, 20, Card, best ? alpha(Brand, 0.6) : null);
+      touched(env, name, L, y, IN, h, 20);
+      if (best) pill(env, 'Recommended', L + 20, y + 20, Brand);
+      const t = y + 20 + (best ? 40 : 0);
+      say(env, title, t, type(18, { weight: 500 }), IN, L + 20);
+      say(env, detail, t + 28, o, IN - 70, L + 20);
+      icon(env.x, 'next', R - 29, y + h / 2, 18, Muted);
+      y += h + 12;
+    };
+    option('plan', `Use my ${a.name} plan`, `${s.plans ?? 'Pro, Max or Team'}, through your computer`, true);
+    option('key', 'Use an API key', 'Billed separately');
+  },
+  command(env, s) {
+    // longer than most phones, so the middle scrolls behind the button
+    const end = END - 12 - 54 - 12, far = Math.max(0, 736 - end) * clamp(s.scroll ?? 0);
+    clipped(env.x, (p) => p.rect(0, TOP + 62, W, end - TOP - 62), () => {
+      env.x.save();
+      env.x.translate(0, -far);
+      const y = step({ ...env, hits: {} }, s, 'terminal', 0, 'Run this on your computer', 'Just once. The rest happens here.');
+      command(env, command(env, y, 'Windows', 'npx.cmd opencoms') + 10, 'Mac or Linux', 'npx opencoms');
+      env.x.restore();
+    });
+    topBar(env, '');
+    bottom(env, 'Done');
+  },
+  /** `busy` = the code was read */
+  scan(env, s) {
+    const y = step(env, s, 'scan', 1, 'Scan the code', null, s.busy ? 'Connecting…' : 'Scan QR code', 'Paste the link instead');
+    middle(env, 'No code? Type qr where the command runs.', y, type(14, { color: Muted }));
+  },
+  /** Google's scanner, not ours: the camera picture (`camera(ctx, w, h)` draws it) with a frame. `found` 0..1 */
+  scanner(env, s) {
+    const { x } = env;
+    x.fillStyle = '#15181d';
+    x.fillRect(0, 0, W, H);
+    x.save();
+    s.camera?.(x, W, H);
+    x.restore();
+    const q = lerp(236, 216, s.found ?? 0), l = (W - q) / 2, t = H * 0.44 - q / 2;
+    x.beginPath(); x.rect(0, 0, W, H); x.roundRect(l, t, q, q, 28);
+    x.fillStyle = 'rgba(0,0,0,.45)'; x.fill('evenodd');
+    round(x, l, t, q, q, 28, null, s.found ? '#8AB4F8' : '#fff', 4);
+    middle(env, 'Scan QR code', H * 0.17, type(22, { line: 28, color: '#fff', spacing: 0 }));
+  },
+  /** `title` and `hint` as the app words them: Checking DESKTOP-1…, Saying hello to Claude… */
+  linking(env, s) {
+    const a = agentOf(s.agent ?? 'claude');
+    spinner(env, step(env, s, s.scene ?? 'terminal', 2, s.title, s.hint, null, 'Cancel'), a.accent);
+  },
+  connected(env, s) {
+    const a = agentOf(s.agent ?? 'claude');
+    let y = topBar(env, '');
+    bottom(env, s.next === false ? 'Done' : 'Next', `Unlink ${a.name}`, { color: Bad });
+    badge(env.x, a, W / 2, y + 44, 64, 'idle', env.t, env.logos);
+    y = picture(env, y + 96, 'done', a.accent, s.p ?? (env.t / 2.4) % 1) + 24;
+    heading(env, y, `${a.name} connected`, s.how ?? `Your ${a.name} plan`);
+  },
+  /** ApprovalScreens.kt, ModeStep. `mode` = auto, ask or full */
+  mode(env, s) {
+    const a = agentOf(s.agent ?? 'claude'), mode = s.mode ?? 'auto';
+    const names = { auto: 'Auto', ask: 'Ask', full: 'Full auto' };
+    let y = topBar(env, '');
+    bottom(env, `Use ${names[mode]}`);
+    badge(env.x, a, W / 2, y + 44, 64, 'idle', env.t, env.logos);
+    y = heading(env, y + 80, `What may ${a.name} do by itself?`, 'You can change this any time') + 24;
+    for (const [id, line] of [['auto', 'You decide only what its safety check stops'], ['ask', 'You decide each time'], ['full', `Nothing is checked. A bad email or web page could make ${a.name} delete or send your files.`]]) {
+      const o = type(14, { line: 19, color: id === 'full' ? Warn : Muted }), first = id === 'auto' ? 36 : 0;
+      const h = 40 + first + 28 + heightOf(env.x, line, o, IN - 76);
+      round(env.x, L, y, IN, h, 20, Card, mode === id ? Brand : null);
+      touched(env, id, L, y, IN, h, 20);
+      if (first) pill(env, 'Recommended', L + 20, y + 20, Brand);
+      say(env, names[id], y + 20 + first, type(18, { weight: 500 }), IN, L + 20);
+      say(env, line, y + 48 + first, o, IN - 76, L + 20);
+      tick(env, R - 32, y + h / 2, mode === id ? 1 : 0);
+      y += h + 12;
+    }
+  },
+  /** The last step. `watch` = its name; without one it is still looking. `sent` = the test hello went out */
+  watch(env, s) {
+    let y = topBar(env, '');
+    if (s.watch) bottom(env, 'Finish'); else bottom(env, "Open my watch's app", 'Later');
+    y = progress(env, y, 2, 3);
+    hero(env, y + 148, 240, s.agent ?? 'claude');
+    y += 296;
+    y = s.watch ? heading(env, y, `${s.watch} connected`, 'Turn the dial to pick an agent.\nHold to talk, let go to send.') : heading(env, y, 'Connect your watch', 'Looking for it…');
+    if (!s.watch) return;
+    const c = s.sent ? Good : Brand, words = s.sent ? 'Sent! Check your watch' : 'Send a test hello', o = type(15, { weight: 500, color: c });
+    const w = widthOf(env.x, words, o) + 64;
+    y += 16;
+    round(env.x, W / 2 - w / 2, y, w, 48, 24, alpha(c, 0.14));
+    touched(env, 'hello', W / 2 - w / 2, y, w, 48, 24);
+    icon(env.x, s.sent ? 'check' : 'send', W / 2 - w / 2 + 28, y + 24, 16, c);
+    say(env, words, y + 12, o, 300, W / 2 - w / 2 + 44);
+  },
+
+  /**
+   * HomeScreen.kt. `agents`, `agent` = the one shown, `chat` = [{ me, text, watch, shown }], `typing`, `draft`, `ask` = a request
+   * on a card { from, title, to, about, text, done }, `unread` and `recorder` for the icons on top.
+   */
+  home(env, s) {
+    const { x } = env, now = agentOf(s.agent ?? 'claude');
+    let y = topBar(env, 'OpenComs', { menu: { dot: s.update }, right: [...(s.recorder ? [{ icon: 'record' }] : []), { icon: 'inbox', dot: s.unread && Brand }, { icon: 'watch', dot: Good }] });
+    const list = s.agents ?? ['claude', 'chatgpt', 'grok', 'openclaw'];
+    list.forEach((id, i) => {
+      const a = agentOf(id), cx = L + 34 + i * 76, on = id === (s.agent ?? 'claude');
+      layer(x, on ? 1 : 0.5, 1, cx, y + 36, () => badge(x, a, cx, y + 36, 64, on && s.typing ? 'thinking' : 'idle', env.t, env.logos));
+      text(x, a.name, cx - 38, y + 66, 76, type(12, { line: 20, weight: on ? 500 : 400, align: 'center', color: on ? Ink : Muted }));
+      if (on) round(x, cx - 7, y + 88, 14, 3, 1.5, Brand);
+      hit(env, id, cx, y + 36);
+    });
+    y += 100;
+    const foot = END - 12 - 56;
+    round(x, L, foot, IN, 56, 28, Card);
+    say(env, s.draft || `Message ${now.name}`, foot + 17, type(16, { line: 22, color: s.draft ? Ink : Muted }), IN - 80, L + 20);
+    disc(x, R - 28, foot + 28, 22, s.draft ? now.accent : Hairline);
+    icon(x, s.draft ? 'send' : 'mic', R - 28, foot + 28, 22, s.draft ? Bg : Ink);
+    hit(env, 'talk', R - 28, foot + 28);
+    // the chat, from the bottom up
+    clipped(x, (p) => p.rect(0, y, W, foot - 8 - y), () => {
+      let b = foot - 20;
+      if (s.ask) b = approvalCard(env, b, s.ask) - 10;
+      if (s.typing) { round(x, L, b - 40, 74, 40, [20, 20, 20, 6], Card); for (let i = 0; i < 3; i++) disc(x, L + 23 + i * 14, b - 20, 4, alpha(now.accent, 0.35 + 0.5 * Math.max(0, Math.sin(env.t * 6 - i)))); b -= 50; }
+      for (const m of [...(s.chat ?? [])].reverse()) {
+        const o = type(16, { line: 22 }), max = (m.me ? 300 : 340) - 32 > IN - 32 ? IN - 32 : m.me ? 268 : 300;
+        const th = heightOf(x, m.text, o, max), tw = Math.min(max, Math.max(...m.text.split('\n').map((l) => widthOf(x, l, o))) + 1);
+        const h = th + 22 + (m.me ? 0 : 28), w = tw + 32, k = m.shown ?? 1;
+        const tag = m.watch ? 20 : 0;
+        if (tag) { layer(x, k, 1, 0, 0, () => { const q = type(12, { line: 16, color: Muted }), qw = widthOf(x, 'From watch', q); text(x, 'From watch', R - 4 - qw, b - 16, 100, q); icon(x, 'watch', R - 14 - qw, b - 8, 12, Muted); }); }
+        const t = b - tag - h, l = m.me ? R - w : L;
+        layer(x, k, lerp(0.92, 1, k), m.me ? R : L, t + h, () => {
+          round(x, l, t, w, h, m.me ? [20, 20, 6, 20] : [20, 20, 20, 6], m.me ? '#2A3342' : Card);
+          text(x, m.text, l + 16, t + 11, max, o);
+          if (!m.me) { icon(x, 'play', l + 22, t + h - 21, 12, now.accent); text(x, 'Play', l + 34, t + h - 33, 80, type(13, { weight: 500, color: now.accent })); }
+        });
+        b = lerp(b, t - 10, k);
+      }
+    });
+  },
+  /** InboxScreen.kt. `days` = [{ day, mail: [{ agent, text, time, read, ask, shown }] }], `shown` 0..1 lets a row slide in */
+  inbox(env, s) {
+    let y = topBar(env, 'Inbox');
+    (s.days ?? []).forEach((d, i) => {
+      say(env, d.day, y + 12, type(14, { weight: 500, color: Muted }), 200, L + 4);
+      if (!i && d.mail.some((m) => !m.read)) { say(env, 'Mark all read', y + 12, type(15, { weight: 500, color: Brand, align: 'right', spacing: 0.1 }), IN - 12); hit(env, 'readAll', R - 50, y + 24); }
+      y += 48;
+      const rows = d.mail.map((m, n) => {
+        const a = agentOf(m.agent), o = type(14, { line: 20, color: m.read ? Muted : Ink, lines: 2 }), k = m.shown ?? 1;
+        const full = 28 + Math.max(44, 23 + heightOf(env.x, m.text, o, IN - 88) + (m.ask ? 40 : 0));
+        return {
+          h: full * k, name: `mail${n}`,
+          draw: (t) => layer(env.x, k, 1, 0, 0, () => {
+            badge(env.x, a, L + 38, t + 36, 44, 'idle', env.t, env.logos);
+            text(env.x, a.name, L + 72, t + 14, 150, type(16, { line: 21, weight: m.read ? 400 : 700 }));
+            text(env.x, m.time, L + 72, t + 14, IN - 88 - (m.read ? 0 : 18), type(13, { line: 21, color: m.read ? Muted : Brand, align: 'right' }));
+            if (!m.read) disc(env.x, R - 21, t + 24.5, 5, Brand);
+            text(env.x, m.text, L + 72, t + 37, IN - 88, o);
+            if (m.ask) pill(env, 'Needs your answer', L + 72, t + full - 46, Warn);
+          }),
+        };
+      });
+      y = group(env, y, rows.filter((r) => r.h > 0.5)) + 8;
+    });
+  },
+  /** UpdateScreen.kt. `parts` = [{ icon, name, detail, note, state: good | update | busy }], `button` or `loading` 0..1 */
+  updates(env, s) {
+    const y = topBar(env, 'Updates') + 12;
+    group(env, y, (s.parts ?? []).map((p, i) => ({
+      h: p.note ? 81 : 72, name: `part${i}`,
+      draw(t) {
+        const h = p.note ? 81 : 72, top = t + (h - (p.note ? 57 : 39)) / 2;
+        icon(env.x, p.icon, L + 38, t + h / 2, p.icon === 'watch' ? 28 : 26, Ink);
+        text(env.x, p.name, L + 72, top, 200, type(16, { line: 21, weight: 500 }));
+        text(env.x, p.detail, L + 72, top + 21, 220, type(13, { line: 18, color: Muted }));
+        if (p.note) text(env.x, p.note, L + 72, top + 39, 220, type(13, { line: 18, color: Brand }));
+        if (p.state === 'good') icon(env.x, 'check', R - 25, t + h / 2, 18, Good); else disc(env.x, R - 20, t + h / 2, 4, Brand);
+      },
+    })));
+    if (s.loading != null) {
+      const b = END - 12 - 6;
+      round(env.x, L, b, IN, 6, 3, Hairline);
+      if (s.loading > 0.01) round(env.x, L, b, IN * clamp(s.loading), 6, 3, Brand);
+      middle(env, `Downloading… ${Math.round(s.loading * 100)}%`, b - 34, type(15));
+    } else if (s.button) bottom(env, s.button, null, { enabled: !/…$/.test(s.button) });
+  },
+  /** RecorderScreens.kt, RecorderScreen. `list` = [{ title, detail, shown }] */
+  recorder(env, s) {
+    const y = topBar(env, 'Recorder', { right: [{ icon: 'more' }] }) + 12;
+    group(env, y, (s.list ?? []).map((r, i) => ({
+      h: 72 * (r.shown ?? 1), name: `row${i}`,
+      draw: (t) => layer(env.x, r.shown ?? 1, 1, 0, 0, () => {
+        text(env.x, r.title, L + 16, t + 15, 270, type(17, { line: 22, weight: 500, lines: 1 }));
+        text(env.x, r.detail, L + 16, t + 37, 270, type(14, { line: 20, color: Muted, lines: 1 }));
+        icon(env.x, 'next', R - 25, t + 36, 18, Muted);
+      }),
+    })), 16);
+    const b = END - 12 - 118;
+    ring(env.x, W / 2, b + 44, 38.5, 3, Ink);
+    disc(env.x, W / 2, b + 44, 32, Red);
+    middle(env, 'Record', b + 90, type(16, { line: 22, weight: 600 }));
+    hit(env, 'record', W / 2, b + 44);
+  },
+  /** RecorderScreens.kt, RecordingPage. `title`, `detail`, `people`, `stars`, `lines` = [{ who, at, time, text, star, shown }], `scroll`, `length`, `at` */
+  recording(env, s) {
+    const { x } = env;
+    const y0 = topBar(env, s.title, { rename: true, right: [{ icon: 'share' }, { icon: 'more' }] });
+    const foot = END - 8 - 48;
+    round(x, L, foot, IN, 48, 24, Card);
+    icon(x, 'play', L + 30, foot + 24, 22, Ink);
+    round(x, L + 60, foot + 16, IN - 170, 16, 8, alpha(Muted, 0.3));
+    round(x, L + 60, foot + 2, 4, 44, 2, Brand);
+    say(env, `${clock(s.at ?? 0)} / ${clock(s.length)}`, foot + 12, type(13, { color: Muted, align: 'right' }), IN - 18);
+    clipped(x, (p) => p.rect(0, y0, W, foot - 8 - y0), () => {
+      x.save();
+      env.dy = -(s.scroll ?? 0);
+      x.translate(0, env.dy);
+      let y = y0;
+      say(env, s.detail, y, type(15, { color: Muted }));
+      y += 40;
+      let l = L;
+      for (const name of s.people ?? []) {
+        const o = type(16, { weight: 500 }), w = widthOf(x, name, o) + 66;
+        round(x, l, y, w, 48, 24, Card);
+        disc(x, l + 24, y + 24, 18, alpha(Brand, 0.16));
+        text(x, name[0], l + 6, y + 12, 36, type(17, { weight: 600, color: Brand, align: 'center' }));
+        text(x, name, l + 50, y + 12, 200, o);
+        l += w + 8;
+      }
+      y += 58;
+      const sw = s.stars ? 74 : 0, aw = IN - (sw ? sw + 8 : 0);
+      round(x, L, y, aw, 48, 24, alpha(Brand, 0.14));
+      touched(env, 'ask', L, y, aw, 48, 24);
+      const o = type(16, { weight: 500, color: Brand }), tw = widthOf(x, 'Ask an agent', o) + 26;
+      icon(x, 'send', L + (aw - tw) / 2 + 9, y + 24, 18, Brand);
+      text(x, 'Ask an agent', L + (aw - tw) / 2 + 26, y + 12, 200, o);
+      if (sw) { round(x, R - sw, y, sw, 48, 24, Card); touched(env, 'stars', R - sw, y, sw, 48, 24); icon(x, 'star', R - sw / 2 - 9, y + 24, 15, Gold); text(x, String(s.stars), R - sw / 2 + 5, y + 12, 40, type(16, { weight: 500, color: Gold })); }
+      y += 60;
+      say(env, 'Tap a name or hold a line to change it.', y, type(14, { color: Muted }));
+      y += 36;
+      for (const r of s.lines ?? []) {
+        const pad = r.star ? 14 : 0, q = type(17, { line: 25 }), h = 44 + heightOf(x, r.text, q, IN - 2 * pad), k = r.shown ?? 1;
+        layer(x, k, 1, 0, 0, () => {
+          if (r.star) { round(x, L, y, IN, h, 14, alpha(Gold, 0.08)); round(x, L, y + 10, 3, h - 20, 1.5, Gold); }
+          const name = type(15, { line: 22, weight: 600, color: Brand });
+          text(x, r.who, L + pad, y + 10, 150, name);
+          const nl = L + pad + widthOf(x, r.who, name) + 10, small = type(13, { line: 22, color: Muted }), stamp = `${clock(r.at)} · ${r.time}`;
+          text(x, stamp, nl, y + 10, 200, small);
+          if (r.star) icon(x, 'star', nl + widthOf(x, stamp, small) + 15, y + 21, 13, Gold);
+          text(x, r.text, L + pad, y + 34, IN - 2 * pad, q);
+        });
+        y += h + 4;
+      }
+      env.dy = 0;
+      x.restore();
+    });
+  },
+};
+
+/** ApprovalScreens.kt, ApprovalCard, with its lower edge at [b]. Returns its upper edge. */
+function approvalCard(env, b, q) {
+  const { x } = env, l = L + 16, w = IN - 32, o = type(15, { line: 21 }), about = type(14, { line: 19, color: Muted });
+  const h = 32 + 24 + 8 + 23 + (q.to ? 24 : 0) + (q.about ? 4 + heightOf(x, q.about, about, w) : 0) + 8 + heightOf(x, q.text, o, w) + 14 + 48;
+  let y = b - h;
+  round(x, L, y, IN, h, 20, Card, alpha(Warn, 0.5));
+  y += 16;
+  text(x, `${q.from} needs your OK`, l, y, w, type(14, { weight: 500, color: Warn }));
+  text(x, q.left ?? '5 min', l, y, w, type(13, { color: Muted, align: 'right' }));
+  y += 32;
+  y += text(x, q.title, l, y, w, type(18, { weight: 600, line: 23 }));
+  if (q.to) y += text(x, `To: ${q.to}`, l, y, w, type(14));
+  if (q.about) y += 4 + text(x, q.about, l, y + 4, w, about);
+  y += 8;
+  y += text(x, q.text, l, y, w, o) + 14;
+  const half = (w - 10) / 2;
+  round(x, l, y, half, 48, 24, Hairline); touched(env, 'deny', l, y, half, 48, 24);
+  round(x, l + half + 10, y, half, 48, 24, Good); touched(env, 'allow', l + half + 10, y, half, 48, 24);
+  text(x, 'Deny', l, y + 12, half, type(16, { weight: 600, align: 'center' }));
+  text(x, 'Allow', l + half + 10, y + 12, half, type(16, { weight: 600, align: 'center', color: Bg }));
+  return b - h;
+}
