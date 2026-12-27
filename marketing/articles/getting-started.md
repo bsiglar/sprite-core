@@ -119,7 +119,7 @@ Tired of starting the command? In the app, open **Settings**, tap your computer 
 
 Your agents run on your own computer, signed in as you. Messages between your phone and computer pass through a relay server, encrypted so that the relay can't read them. The company behind each agent still sees what you ask it, as usual.
 
-There's one exception to know about. If you give your personal OpenComs address to an agent that runs somewhere else, the relay handles that agent's messages in readable form. Nothing in this guide uses that. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
+There's one exception to know about. If you give your personal OpenComs address to an agent that runs somewhere else, the relay handles that agent's messages in readable form. Nothing in this guide uses that. [How the relay works](encrypted-relay.md) explains it all.
 
 To stop, press Ctrl+C on the computer and tap **Unlink my computer** in the app.
 

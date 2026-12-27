@@ -111,7 +111,7 @@ The bridge takes the block out of the reply, waits five minutes and puts the que
 
 It isn't elegant, but it works with anything that can follow an instruction.
 
-Agents that run elsewhere have another way in. The relay speaks the Model Context Protocol, with tools such as `notify_me`, `ask_me` and `check_inbox`. You give such an agent your personal address. That path has a privacy cost: the relay handles those messages in readable form, unlike the ones between your phone and computer. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
+Agents that run elsewhere have another way in. The relay speaks the Model Context Protocol, with tools such as `notify_me`, `ask_me` and `check_inbox`. You give such an agent your personal address. That path has a privacy cost: the relay handles those messages in readable form, unlike the ones between your phone and computer. [The relay article](encrypted-relay.md) has the details.
 
 ## Speed was a design problem, not a network problem
 
