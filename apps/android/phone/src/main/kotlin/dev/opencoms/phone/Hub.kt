@@ -503,8 +503,10 @@ class Hub(private val context: Context) {
                 // The watch rings only together with the phone, which knows who may.
                 val shown = JsonObject(if (via == null) content - "via" else content + ("via" to JsonPrimitive(via)))
                 val out = env.copy(agent = character, from = Senders.PHONE, body = if (rang) shown else JsonObject(shown - "urgent"))
-                val speaking = parts.hasSpoken(body.replyTo) && body.replyTo !in silent
-                val unspoken = body.replyTo in silent || elsewhere(character)
+                // A message that answers nothing has no replyTo, and this set throws when asked for null.
+                val hushed = body.replyTo?.let { it in silent } == true
+                val speaking = parts.hasSpoken(body.replyTo) && !hushed
+                val unspoken = hushed || elsewhere(character)
                 val quiet = !speaking && nobodyWaits(body.replyTo, character)
                 body.replyTo?.let { silent -= it }
                 val tail = parts.onFinal(body.replyTo, body.spoken)

@@ -970,9 +970,8 @@ class ScreenshotTest {
         force(hub.inbox, "_chats", listOf(ChatItem("a", "pc:grok-build", true, "Any news about the launch?", "phone")))
         show()
         val raw = "Grok failed (exit 1): Hooks loaded with 6 errors. See /hooks or grok inspect.\nError: You've hit your usage limit: Premium gives you more Agent usage, plus Grok Bot, Grok, and X."
-        val arrive = Hub::class.java.getDeclaredMethod("onRelayEnvelope", Envelope::class.java).apply { isAccessible = true }
-        arrive(hub, Envelope.make(Types.STATUS, StatusBody("error", raw, ref = "a"), from = Senders.BRIDGE, agent = "grok-build"))
-        arrive(hub, Envelope.make(Types.MSG_AGENT, Emotions.reply("<<<sad>>>I couldn't do that. $raw", replyTo = "a"), from = Senders.BRIDGE, agent = "grok-build"))
+        hub.onRelayEnvelope(Envelope.make(Types.STATUS, StatusBody("error", raw, ref = "a"), from = Senders.BRIDGE, agent = "grok-build"))
+        hub.onRelayEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply("<<<sad>>>I couldn't do that. $raw", replyTo = "a"), from = Senders.BRIDGE, agent = "grok-build"))
         settle(); shot("46-error")
         rule.onNodeWithText("Grok says you've hit your usage limit.").assertExists()
         rule.onNodeWithText("Check that Grok is linked with the account that has your plan.").assertExists()

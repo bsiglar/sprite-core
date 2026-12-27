@@ -344,7 +344,7 @@ private fun Composer(contact: Hub.Contact, accent: Color, files: ChatFiles, to: 
                 modifier = Modifier.weight(1f).heightIn(min = 44.dp).semantics { contentDescription = "Message $name" },
                 decorationBox = { field ->
                     Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
-                        if (draft.isEmpty()) Text("Message $name", color = Muted, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (draft.isEmpty()) Text("Message ${to ?: name}", color = Muted, fontSize = 16.sp, lineHeight = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         field()
                     }
                 },
