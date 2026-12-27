@@ -32,7 +32,7 @@ class RecorderService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val awake by lazy { StayAwake(this, "recorder", RecorderCore.MAX_MS + 60_000) }
     private val running get() = recorder.now.value != null
-    private val places by lazy { PlaceLog(this, recorder.core::place) }
+    private val places by lazy { PlaceLog(this, { recorder.exact }, recorder.core::place) }
     /** Recordings being sent. A new one may begin and even end meanwhile. */
     private var sending = 0
 

@@ -18,7 +18,8 @@ import kotlin.concurrent.thread
  * The recorder on the watch. It records by itself, and the phone keeps the recordings. Like [VoiceWire]
  * this stays between watch and phone, outside envelopes.
  * - [PATH_ON]: a data item from the phone: whether the watch shows its recorder ([KEY] holds a Boolean), and whether
- *   it notes where it records ([PLACES], also a Boolean, missing from older phones).
+ *   it notes where it records ([PLACES], also a Boolean, missing from older phones), and whether that is the exact
+ *   place or only the general area ([EXACT], missing means exact).
  * - [PATH_NOW]: a data item from the watch with [RecorderNow], so the phone can show a running recording.
  * - [PATH_DO]: a message from the phone, [MARK], [PAUSE], [RESUME] or [STOP].
  * - [PATH_PING]: a message from the watch that keeps the phone's app awake while sound is on its way.
@@ -32,6 +33,7 @@ object RecorderWire {
     const val PATH_AUDIO = "/opencoms/recorder/audio"
     const val KEY = "json"
     const val PLACES = "places"
+    const val EXACT = "exact"
     const val MARK = "mark"
     const val PAUSE = "pause"
     const val RESUME = "resume"
@@ -78,6 +80,12 @@ data class SoundSource(
     val app: String? = null,
 )
 
+/** Good enough for a city. */
+private fun metersBetween(a: Place, b: Place): Double {
+    val lon = (b.lon - a.lon + 540) % 360 - 180
+    return 111_320 * Math.hypot(b.lat - a.lat, lon * Math.cos(Math.toRadians(a.lat)))
+}
+
 /** [marks] are highlights, in milliseconds from the start. The sound is AAC with a header on every frame, so it plays up to wherever it ends. */
 @Serializable
 data class Recording(
@@ -116,6 +124,14 @@ data class Recording(
     }
 
     fun with(what: Happened) = copy(events = events + what)
+
+    /** Another measurement. One that soon tells the same place more closely takes over from the first, for what was said since then. */
+    fun with(p: Place): Recording {
+        val last = places.lastOrNull()
+        val closer = last?.accuracy != null && p.accuracy != null && p.accuracy < last.accuracy && p.at - last.at <= FIRST_FIX_MS &&
+            last.at >= (resumed.lastOrNull()?.at ?: 0) && metersBetween(last, p) <= last.accuracy
+        return copy(places = if (closer) places.dropLast(1) + p.copy(at = last!!.at) else places + p)
+    }
 
     /** It becomes a file name. */
     val safe: Boolean get() = id.isNotEmpty() && id.length <= 64 && id.all { it.isLetterOrDigit() || it == '-' }

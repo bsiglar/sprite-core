@@ -203,6 +203,10 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
     /** Whether phone and watch note where they record. */
     val places: StateFlow<Boolean> = _places.asStateFlow()
 
+    private val _exactPlaces = MutableStateFlow(prefs.getBoolean("places_exact", true))
+    /** The exact place, or only the general area. Android may still allow less. */
+    val exactPlaces: StateFlow<Boolean> = _exactPlaces.asStateFlow()
+
     /** This phone's own microphone, held by [PhoneRecorderService]. */
     val core = RecorderCore(context, RecordingFiles(File(context.filesDir, "recording")), deaf = { inCall -> if (inCall) NO_CALLS else "Can't hear anything. Is the microphone off?" })
 
@@ -292,12 +296,19 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
         tellWatches()
     }
 
+    fun setPlaces(on: Boolean, exact: Boolean) {
+        prefs.edit().putBoolean("places_exact", exact).apply()
+        _exactPlaces.value = exact
+        turnPlaces(on)
+    }
+
     private fun tellWatches() {
         scope.launch {
             try {
                 val req = PutDataMapRequest.create(RecorderWire.PATH_ON)
                 req.dataMap.putBoolean(RecorderWire.KEY, _on.value)
                 req.dataMap.putBoolean(RecorderWire.PLACES, _places.value)
+                req.dataMap.putBoolean(RecorderWire.EXACT, _exactPlaces.value)
                 Wearable.getDataClient(context).putDataItem(req.asPutDataRequest().setUrgent()).await()
             } catch (e: Exception) {
                 Log.w(TAG, "can't tell the watch", e)

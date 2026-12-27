@@ -100,6 +100,15 @@ class RecorderWireTest {
         assertEquals("another clock can be a little behind", 10_000L, n.at(400))
     }
 
+    @Test fun aCloserMeasurementReplacesTheRoughOne() {
+        val rough = Place(2_000, 40.0, -74.0, 900f, 1); val close = Place(20_000, 40.001, -74.001, 8f, 2)
+        assertEquals(listOf(close.copy(at = 2_000)), rec.with(rough).with(close).places)
+        assertEquals("somewhere else", 2, rec.with(rough).with(close.copy(lat = 40.1)).places.size)
+        assertEquals("rougher", 2, rec.with(close).with(rough.copy(at = 30_000)).places.size)
+        assertEquals("much later", 2, rec.with(rough).with(close.copy(at = 600_000)).places.size)
+        assertEquals("a pause in between", 2, rec.with(rough).copy(resumed = listOf(Resumed(10_000, 500_000))).with(close).places.size)
+    }
+
     @Test fun everyMomentHasItsTimeAndPlace() {
         val home = Place(2_000, 1.0, 2.0); val away = Place(40_000, 3.0, 4.0)
         val r = rec.copy(resumed = listOf(Resumed(10_000, 500_000)), places = listOf(home, away))
