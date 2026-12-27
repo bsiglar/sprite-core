@@ -1,12 +1,23 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateKeyPair, startRelay, type AgentMsgBody, type AskBody, type Relay } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, MailStream, takeMail } from "../src/index.js";
-import { duration, mergeMail } from "../src/mail.js";
+import { duration, mergeMail, Outbox } from "../src/mail.js";
 
 const QUESTION = `<<<question in="5m" choices="Tea | Coffee">>>\nTea or coffee?\n<<<end>>>`;
+
+it("never writes over the reminders that are saved already", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "oc-")), "outbox.json");
+  const box = new Outbox({ file, send: async () => {} });
+  box.add({ kind: "message", text: "One", inMs: 3_600_000 }, "fake", "t");
+  const first = statSync(file, { bigint: true }).ino;
+  box.add({ kind: "message", text: "Two", inMs: 3_600_000 }, "fake", "t");
+  box.stop();
+  expect(statSync(file, { bigint: true }).ino).not.toBe(first); // a new file took its place
+  expect(JSON.parse(readFileSync(file, "utf8")).later).toHaveLength(2);
+});
 
 describe("mail in a reply", () => {
   it("is taken out, with its time, choices and urgency", () => {

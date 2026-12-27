@@ -7,7 +7,8 @@ import { model } from "../models.js";
 import type { ActionAnswer, ActionRequest, Adapter, AgentMode, AgentTurn, Choice, ModelInfo } from "./types.js";
 import { ASK_CONNECTORS, describeAction, onlyReads } from "./claude-actions.js";
 import { ClaudeUsage } from "../usage.js";
-import { onPath, start, type run } from "./spawn.js";
+import { InOrder } from "./in-order.js";
+import { byLine, onPath, start, type run } from "./spawn.js";
 
 export interface CliOptions { cwd?: string; bin?: string; timeoutMs?: number; runner?: typeof run }
 
@@ -90,22 +91,16 @@ class LiveSession {
   /** claude said something, whatever it is */
   private onLife: () => void = () => {};
   private child: ChildProcessWithoutNullStreams;
-  private buf = "";
   private stderr = "";
   private turn: { uuid: string; turn: AgentTurn; onStatus: OnStatus; resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
 
   constructor(bin: string, args: string[], cwd: string | undefined, public system: string, readonly full = false) {
     this.mode = full ? "full" : "ask";
     this.child = start(bin, args, { cwd });
+    const read = byLine((line) => this.onLine(line));
     this.child.stdout.setEncoding("utf8").on("data", (d: string) => {
       this.onLife();
-      this.buf += d;
-      let i;
-      while ((i = this.buf.indexOf("\n")) >= 0) {
-        const line = this.buf.slice(0, i);
-        this.buf = this.buf.slice(i + 1);
-        this.onLine(line);
-      }
+      read(d);
     });
     this.child.stderr.setEncoding("utf8").on("data", (d: string) => (this.stderr = (this.stderr + d).slice(-2000)));
     this.child.stdin.on("error", () => {}); // the close handler reports it
@@ -349,7 +344,7 @@ export class ClaudeCodeAdapter implements Adapter {
   private told = new Map<string, string>();
   /** started ahead of time, not yet used by a conversation */
   private spare?: LiveSession;
-  private queue = new Map<string, Promise<unknown>>();
+  private queue = new InOrder();
   private sweeper?: NodeJS.Timeout;
   private limits = new ClaudeUsage();
   readonly takes = ["image", "file"];
@@ -388,14 +383,7 @@ export class ClaudeCodeAdapter implements Adapter {
   /** Messages in one conversation are answered one at a time. */
   send(turn: AgentTurn, onStatus: OnStatus): Promise<string> {
     onStatus({ state: "thinking" });
-    const before = this.queue.get(turn.thread) ?? Promise.resolve();
-    const mine = before.catch(() => {}).then(() => this.answer(turn, onStatus));
-    this.queue.set(turn.thread, mine);
-    const forget = () => {
-      if (this.queue.get(turn.thread) === mine) this.queue.delete(turn.thread);
-    };
-    mine.then(forget, forget);
-    return mine;
+    return this.queue.run(turn.thread, () => this.answer(turn, onStatus));
   }
 
   /** Starting claude with a few MCP servers takes about 5 s on a Windows PC, so do it before the first message. */
@@ -511,7 +499,6 @@ export function askClaudeModels(bin = "claude", cwd?: string, timeoutMs = 30_000
   return new Promise((resolve, reject) => {
     const child = start(bin, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--strict-mcp-config"], { cwd });
     const got: Record<string, any> = {};
-    let buf = "";
     const end = (e?: Error) => {
       clearTimeout(timer);
       child.stdin.end();
@@ -526,22 +513,16 @@ export function askClaudeModels(bin = "claude", cwd?: string, timeoutMs = 30_000
       resolve(rest.flatMap((m, i) => model(m.value, m.displayName, aboutClaude(m.description), m.supportedEffortLevels, i === at)).map((m) => (m.id === "sonnet" ? { ...m, recommended: true as const } : m)));
     };
     const timer = setTimeout(() => end(new Error("no answer")), timeoutMs);
-    child.stdout.setEncoding("utf8").on("data", (d: string) => {
-      buf += d;
-      let i;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i);
-        buf = buf.slice(i + 1);
-        if (!line.includes("control_response")) continue;
-        try {
-          const r = JSON.parse(line).response;
-          got[r.request_id] = r.response ?? {};
-        } catch {
-          continue;
-        }
-        if (got.list && got.now) end();
+    child.stdout.setEncoding("utf8").on("data", byLine((line) => {
+      if (!line.includes("control_response")) return;
+      try {
+        const r = JSON.parse(line).response;
+        got[r.request_id] = r.response ?? {};
+      } catch {
+        return;
       }
-    });
+      if (got.list && got.now) end();
+    }));
     child.stderr.resume();
     child.stdin.on("error", () => {});
     child.on("error", end);

@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { configDir } from "../config.js";
+import { configDir, writeWhole } from "../config.js";
 
 /**
  * Versions of the bridge kept on this computer, one folder each, and what is
@@ -42,9 +42,7 @@ export function updateKnown(change: (k: Known) => void) {
   const k = readKnown();
   change(k);
   mkdirSync(versionsDir(), { recursive: true, mode: 0o700 });
-  // Never leave a half-written file behind if the computer shuts down here.
-  writeFileSync(knownPath() + ".new", JSON.stringify(k), { mode: 0o600 });
-  renameSync(knownPath() + ".new", knownPath());
+  writeWhole(knownPath(), JSON.stringify(k));
 }
 
 export function installed(): string[] {

@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { ulid } from "@opencoms/relay";
+import { writeWhole } from "./config.js";
 
 /**
  * What an agent leaves in the person's inbox. It writes a block in its reply,
@@ -221,7 +222,7 @@ export class Outbox {
   }
 
   private save() {
-    if (this.o.file) writeFileSync(this.o.file, JSON.stringify({ later: this.later, asked: this.asked }), { mode: 0o600 });
+    if (this.o.file) writeWhole(this.o.file, JSON.stringify({ later: this.later, asked: this.asked }));
   }
 }
 

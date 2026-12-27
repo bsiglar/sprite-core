@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { existsSync, readFileSync, renameSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { configDir } from "../config.js";
+import { configDir, writeWhole } from "../config.js";
 
 /**
  * "Sign in with ChatGPT" with plan usage, the flow OpenAI documents for
@@ -50,9 +50,7 @@ export function loadStore(): Store {
 
 function saveStore(s: Store) {
   mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  const tmp = storePath() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  renameSync(tmp, storePath());
+  writeWhole(storePath(), JSON.stringify(s, null, 2));
 }
 
 export function hostId(): string {
@@ -64,11 +62,9 @@ export function hostId(): string {
   return s.host_id;
 }
 
-export const b64url = (b: Buffer) => b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
 export function pkce() {
-  const verifier = b64url(randomBytes(32));
-  const challenge = b64url(createHash("sha256").update(verifier).digest());
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
   return { verifier, challenge };
 }
 
@@ -112,7 +108,8 @@ function tokenRequest(form: Record<string, string>, fetchImpl: typeof fetch = fe
   });
 }
 
-const PAGE = (title: string, body: string) =>
+/** What the browser shows once the person is done there. */
+export const PAGE = (title: string, body: string) =>
   `<!doctype html><meta charset=utf-8><title>${title}</title><body style="font-family:system-ui;background:#0b0f14;color:#e6edf3;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center;max-width:28rem"><h1>${title}</h1><p>${body}</p></div>`;
 
 /**
@@ -125,8 +122,8 @@ export async function signInWithChatGpt(o: { log?: (m: string) => void; open?: b
   const host = hostId();
   const prev = store.creds;
   const { verifier, challenge } = pkce();
-  const state = b64url(randomBytes(16));
-  const nonce = b64url(randomBytes(16));
+  const state = randomBytes(16).toString("base64url");
+  const nonce = randomBytes(16).toString("base64url");
 
   // Start the loopback listener before opening the browser (127.0.0.1, never "localhost").
   let server: Server | undefined;
