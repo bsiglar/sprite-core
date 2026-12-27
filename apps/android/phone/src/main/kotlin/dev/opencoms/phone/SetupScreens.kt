@@ -193,7 +193,8 @@ internal fun FamilyScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onPick: (Stri
                 ListRow(m.name, m.about, onClick = { onPick(m.id) }, leading = { AiBadge(Brands.of(m.id), "idle", Modifier.size(52.dp)) }, below = {
                     when {
                         m in on -> {}
-                        m.style == ApiStyle.SOON -> Box(Modifier.padding(top = 4.dp)) { Pill("Can't be connected", Muted) }
+                        m.style == ApiStyle.SOON -> Box(Modifier.padding(top = 4.dp)) { Pill(if (m.id == Vendors.msCopilot.id) "Can't be connected" else "Not yet", Muted) }
+                        m.untested && setup?.vendors?.any { it.id == m.id } != true -> Box(Modifier.padding(top = 4.dp)) { Pill("Not yet", Muted) }
                         else -> WayTags(m)
                     }
                 }) { RowStatus(m in on) }
@@ -213,9 +214,9 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> 
     if (v.id == Vendors.computer.id) return ComputerSetup(hub, v, onBack, onDone)
     if (v.style == ApiStyle.COMPUTER) return LocalAgentScreen(hub, v, onBack, onDone)
     if (v.style == ApiStyle.SOON) return NotAvailable(v, onBack)
-    // A computer lists what it can link. This one needs more than a newer version, so say what it needs.
+    // Pairing or updating a computer isn't enough for this one, so don't start what can't be finished.
     val reported by hub.computer.state.collectAsStateWithLifecycle()
-    if (v.untested && reported != null && hub.computer.vendorState(v.id) == null) return NotAvailable(v, onBack)
+    if (v.untested && reported?.vendors?.any { it.id == v.id } != true) return NotAvailable(v, onBack)
     // Subscription first (recommended), API key as the fallback.
     var mode by rememberSaveable(v.id) { mutableStateOf(if (v.plans != null) "choose" else "key") }
     val conns by hub.connections.collectAsStateWithLifecycle()

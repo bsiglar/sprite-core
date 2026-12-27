@@ -59,7 +59,7 @@ class WatchAgentsTest {
         val work = c("pc:microsoft365", "microsoft365", "Microsoft 365 Copilot")
         val both = pickerGroups(listOf(github, c("pc:claude", "claude", "Claude"), work))
         assertEquals(listOf(listOf("pc:copilot", "pc:microsoft365"), listOf("pc:claude")), both.map { g -> g.map { it.id } })
-        assertEquals(listOf("GitHub", "Microsoft 365"), both.first().map { pickerName(it, both.first()) })
+        assertEquals(listOf("GitHub", "365"), both.first().map { pickerName(it, both.first()) })
         assertEquals("Copilot", pickerName(github, listOf(github)))
     }
 }

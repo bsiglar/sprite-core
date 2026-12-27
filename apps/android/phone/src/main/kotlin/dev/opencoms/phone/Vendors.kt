@@ -170,7 +170,7 @@ object Vendors {
         plans = "Work or school account with Copilot",
         noPlanNote = "It needs a work or school account with a Copilot license. Your computer can't link one yet.",
         about = "For a work or school account",
-        short = "Microsoft 365",
+        short = "365",
         untested = true,
     )
     val copilotStudio = Vendor(
