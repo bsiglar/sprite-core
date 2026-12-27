@@ -108,6 +108,41 @@ class InboxTest {
         assertEquals(listOf("2"), a.items.value.map { it.id })
     }
 
+    @Test fun `what is read here stops waiting on the watch, told once`() {
+        val a = open()
+        val told = mutableListOf<List<String>>()
+        a.onRead = { told += it }
+        a.add(from("pc:claude", "1"), unread = true)
+        // A quick answer to the watch isn't new here, but may still wait there.
+        a.add(from("pc:claude", "2"))
+        a.add(ChatItem("mine", "pc:claude", true, "Thanks.", "phone"))
+        a.add(from("pc:openclaw", "3"), unread = true)
+        a.add(from("pc:openclaw", "4"), unread = true)
+        a.markRead("pc:claude")
+        a.markRead("pc:claude")
+        a.markItemRead("3")
+        a.delete("4")
+        assertEquals(listOf(listOf("1", "2"), listOf("3"), listOf("4")), told)
+        assertEquals("for a watch that was away", listOf("1", "2", "3", "4"), a.lastRead)
+    }
+
+    @Test fun `deleting everything takes it off the watch too`() {
+        val a = open()
+        a.add(from("pc:claude", "1"))
+        a.deleteAll()
+        assertEquals("still known after the app was closed", listOf("1"), open().lastRead)
+    }
+
+    @Test fun `what is read on the watch is read here`() {
+        val a = open()
+        a.add(from("pc:claude", "1"), unread = true)
+        a.add(from("pc:claude", "2"), unread = true)
+        assertEquals("another one is still new", emptySet<String>(), a.readOnWatch(listOf("1", "never seen")))
+        assertEquals(setOf("2"), a.unread.value)
+        assertEquals(setOf("pc:claude"), a.readOnWatch(listOf("2")))
+        assertEquals("the other watch hears it too", listOf("1", "2"), a.lastRead)
+    }
+
     /** What ask_me waits for. Said in the chat, on the phone or the watch, or tapped. */
     @Test fun `the next words answer an agent's question`() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<OpenComsApp>()

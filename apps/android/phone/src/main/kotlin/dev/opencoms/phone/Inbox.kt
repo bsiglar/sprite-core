@@ -2,6 +2,7 @@ package dev.opencoms.phone
 
 import android.util.AtomicFile
 import android.util.Log
+import dev.opencoms.protocol.MsgReadBody
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.Ulid
 import kotlinx.coroutines.CoroutineScope
@@ -46,10 +47,13 @@ data class InboxItem(
 class Inbox(private val file: File, private val scope: CoroutineScope) {
     /** Read by older and newer versions of the app: only add fields, with a default. */
     @Serializable
-    private data class Saved(val items: List<ChatItem> = emptyList(), val unread: Set<String> = emptySet())
+    private data class Saved(val items: List<ChatItem> = emptyList(), val unread: Set<String> = emptySet(), val read: List<String> = emptyList())
 
     /** Old messages that made room for new ones, so what belongs to them can go too. */
     var onDropped: (List<ChatItem>) -> Unit = {}
+
+    /** The person has read these, so they needn't wait on a watch either. */
+    var onRead: (List<String>) -> Unit = {}
 
     private val start = load()
 
@@ -60,6 +64,26 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
     private val _unread = MutableStateFlow(start.unread)
     /** ids of messages the person hasn't seen */
     val unread: StateFlow<Set<String>> = _unread.asStateFlow()
+
+    /** What the person read last, newest last, for a watch that was out of reach. */
+    @Volatile var lastRead: List<String> = start.read
+        private set
+
+    /** Also for messages that were never new here: a quick answer to the watch may still wait there. */
+    private fun read(ids: List<String>) {
+        val before = _unread.value
+        _unread.update { it - ids.toSet() }
+        if (tell(ids) || _unread.value != before) scope.launch(Dispatchers.IO) { save() }
+    }
+
+    /** False if the watches were told before. */
+    private fun tell(ids: List<String>): Boolean {
+        val new = synchronized(this) {
+            (ids - lastRead.toSet()).takeLast(MsgReadBody.MOST).also { lastRead = (lastRead + it).takeLast(MsgReadBody.MOST) }
+        }
+        if (new.isNotEmpty()) onRead(new)
+        return new.isNotEmpty()
+    }
 
     /** Messages from AIs, newest first. */
     val items: StateFlow<List<InboxItem>> = combine(_chats, _unread) { chats, unread -> listed(chats, unread) }
@@ -91,26 +115,27 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
     fun dropPart(id: String) = _chats.update { list -> list.filterNot { it.id == id } }
 
     fun markRead(contactId: String) {
-        val seen = _chats.value.filter { it.agent == contactId }.mapTo(HashSet()) { it.id }
-        if (_unread.value.none { it in seen }) return
-        _unread.update { it - seen }
-        scope.launch(Dispatchers.IO) { save() }
+        val all = _chats.value.filter { it.agent == contactId && !it.fromUser && !it.isPart }.map { it.id }
+        val new = _unread.value
+        // Older ones left the watch long ago.
+        read(all.dropLast(ON_WATCH).filter { it in new } + all.takeLast(ON_WATCH))
     }
 
     /** Only this message, when it is opened from the inbox. True if its agent has no other new ones. */
     fun markItemRead(id: String): Boolean {
         val agent = _chats.value.firstOrNull { it.id == id }?.agent ?: return false
-        if (id in _unread.value) {
-            _unread.update { it - id }
-            scope.launch(Dispatchers.IO) { save() }
-        }
+        read(listOf(id))
         return _chats.value.none { it.agent == agent && it.id in _unread.value }
     }
 
-    fun markAllRead() {
-        if (_unread.value.isEmpty()) return
-        _unread.value = emptySet()
-        scope.launch(Dispatchers.IO) { save() }
+    fun markAllRead() = read(_chats.value.map { it.id }.filter(_unread.value::contains))
+
+    /** Read on a watch. Returns the agents that have nothing new left. */
+    fun readOnWatch(ids: List<String>): Set<String> {
+        val known = _chats.value.filter { it.id in ids && !it.fromUser }
+        read(known.map { it.id })
+        val new = _unread.value
+        return known.mapTo(HashSet()) { it.agent } - _chats.value.filter { it.id in new }.map { it.agent }.toSet()
     }
 
     fun delete(id: String) {
@@ -118,6 +143,7 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
         if (old.isEmpty()) return
         _chats.update { list -> list.filterNot { it.id == id } }
         _unread.update { it - id }
+        tell(old.filterNot { it.fromUser }.map { it.id })
         scope.launch(Dispatchers.IO) { save() }
         onDropped(old)
     }
@@ -133,6 +159,7 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
         val old = _chats.value
         _chats.update { list -> list - old.toSet() }
         _unread.value = emptySet()
+        tell(old.filterNot { it.fromUser || it.isPart }.map { it.id })
         save()
         File(file.path + UNREADABLE).delete()
         onDropped(old)
@@ -152,7 +179,7 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
         val out = AtomicFile(file)
         val items = _chats.value.filterNot { it.isPart }
         val ids = items.mapTo(HashSet()) { it.id }
-        val bytes = json.encodeToString(Saved.serializer(), Saved(items, _unread.value.filterTo(HashSet()) { it in ids })).encodeToByteArray()
+        val bytes = json.encodeToString(Saved.serializer(), Saved(items, _unread.value.filterTo(HashSet()) { it in ids }, lastRead)).encodeToByteArray()
         val stream = try {
             file.parentFile?.mkdirs()
             out.startWrite()
@@ -177,6 +204,8 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
 
         /** per AI, so that a busy one can't push out another's messages */
         const val KEEP = 200
+        /** This many messages can wait on a watch. */
+        private const val ON_WATCH = 50
         /** An answer that took longer than this was a task: the person has likely moved on. */
         const val TASK_MS = 60_000L
 
