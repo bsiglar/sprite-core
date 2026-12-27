@@ -43,9 +43,14 @@ npm run build && node shoot.js still /tmp/look 11.8 31.5    # single pictures, t
 
 ## Rights
 
-- The music is ["Favorite" by Alexander Nakarada](https://creatorchords.com/music/favorite/) (`audio/favorite.mp3`, its first 90 seconds). The composer's site gives it under CC BY 4.0: free for any use, ads and contests too, if you name the composer. Put this line in the description wherever the video is posted:
+- The music is ["Favorite" by Alexander Nakarada](https://creatorchords.com/music/favorite/) (`audio/favorite.mp3`, its first 90 seconds). The composer's site gives it under CC BY 4.0: free for any use, ads and contests too, if you name the composer. Put this in the description wherever the video is posted:
 
-  > Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+  > Music: Favorite by Alexander Nakarada (shortened, volume changed)\
+  > https://creatorchords.com\
+  > Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\
+  > https://creativecommons.org/licenses/by/4.0
+
+  The credit has to be in the description from the start: the composer's label scans YouTube, Facebook and Instagram and claims videos without it. For YouTube Shorts and TikTok the composer asks people to pick the track from the platform's own music library ([the terms](https://creatorchords.com/licensing-info/)).
 
   It was also on freepd.com, a CC0 (public domain) site that closed in 2025, and this file came from [a copy of it](https://github.com/SoundSafari/CC0-1.0-Music). The credit is the safe way to meet both.
 - The sounds are made by `audio/music.py`. Nothing is sampled.
