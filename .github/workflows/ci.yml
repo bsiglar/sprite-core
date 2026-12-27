@@ -1,17 +1,16 @@
 name: CI
+# Builds and publishes what lands on the base branch. Pull requests are checked by checks.yml.
 on:
   push:
     # Only words changed: nothing to build, and no new version for everyone's phone.
     paths-ignore: ["**.md"]
-  # For pull requests from forks. GitHub gives those a read-only token and no secrets, and build.sh publishes nothing.
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
-    # A branch in this repository was already built by its push.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    # Another branch only when it asks for a test build (ci/build.sh).
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/claude/project-thread-wgjjcl' || contains(github.event.head_commit.message, '[test-apk]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

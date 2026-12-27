@@ -74,8 +74,11 @@ class X1Test {
 
     @Test fun aMessageWithoutProofCountsOnlyUntilTheComputerProvesOne() {
         val key = X1.deriveKey(aPriv, bPub, pair)
-        val new = X1.seal(key, header.copy(type = Types.MSG_AGENT, agent = "claude", body = body("text" to "hello")))
-        val old = new.copy(body = JsonObject(new.body - "h"))
+        val plain = header.copy(type = Types.MSG_AGENT, agent = "claude", body = body("text" to "hello"))
+        val new = X1.seal(key, plain)
+        // As versions before the proof sent it.
+        val n = ByteArray(24)
+        val old = plain.copy(body = body("\$enc" to "x1", "n" to X1.b64(n), "c" to X1.b64(X1.xchacha(true, key, n, X1.aad(plain), """{"text":"hello"}""".toByteArray()))))
         assertEquals("hello", X1.open(old, key, null).body["text"]!!.jsonPrimitive.content)
         assertEquals(listOf(true, false), listOf(new, old).map(X1::proves))
         assertEquals(false, X1.lacksProof(old, proven = false))
@@ -84,6 +87,18 @@ class X1Test {
         assertEquals(false, X1.lacksProof(old.copy(type = Types.SETUP_STATE), proven = true))
         // Made by the relay itself (an agent that writes through its address): there is no computer to prove anything.
         assertEquals(false, X1.lacksProof(old.copy(from = Senders.MCP, body = JsonObject(old.body + ("\$enc" to JsonPrimitive("x1s")))), proven = true))
+    }
+
+    @Test fun aProofThatWasTakenOffIsNoticed() {
+        val dir = java.io.File(System.getProperty("fixtures.dir") ?: "../../../packages/protocol/fixtures")
+        val env = Envelope.decode(java.io.File(dir, "valid/encrypted-proof-marked.json").readText())
+        val key = X1.deriveKey(aPriv, bPub, pair)
+        assertEquals("hi", X1.open(env, key, null).body["text"]!!.jsonPrimitive.content)
+        val mine = X1.seal(key, env.copy(body = body("text" to "hello")))
+        for (e in listOf(env, mine)) assertFailsWith<IllegalStateException> { X1.open(e.copy(body = JsonObject(e.body - "h")), key, null) }
+        // The first versions with a proof didn't mark it.
+        val first = Envelope.decode(java.io.File(dir, "valid/encrypted-proof.json").readText())
+        assertEquals("hi", X1.open(first.copy(body = JsonObject(first.body - "h")), key, null).body["text"]!!.jsonPrimitive.content)
     }
 
     @Test fun roundTripAndTamperDetection() {

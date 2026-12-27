@@ -45,7 +45,7 @@ Each of those apps connects you to one company's assistant. Many people don't us
 
 The agents run on your own computer, signed in as you, on the plans you already pay for.
 
-![Four watch screens: pick an agent, talk, it works on it, the answer.](images/talk.jpg)
+![Three watch screens: hold and talk, let go, hear the answer.](images/talk.jpg)
 
 ## A small screen makes hard rules
 
@@ -83,4 +83,4 @@ And if you build agents, whichever app you use, try this once: assume that your 
 
 ---
 
-*Drafted with AI and checked against OpenComs 0.1.14 on December 26, 2026. The screens are from the app, with made-up messages and letters in place of company logos. OpenComs isn't affiliated with the companies whose agents it connects to.*
+*Drafted with AI and checked against OpenComs 0.1.14 on December 26, 2026. The screens are from the app, with made-up messages. OpenComs isn't affiliated with the companies whose agents it connects to.*

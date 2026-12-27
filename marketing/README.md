@@ -6,6 +6,7 @@ Words, pictures and video for OpenComs, to reuse in posts, store listings and co
 |---|---|
 | This page | The pitch, descriptions, and what we may claim |
 | [kit/](kit/README.md) | 3D watches, phones and a hand for pictures and videos |
+| [long-videos/](long-videos/README.md) | Widescreen films with a voice, one to three minutes, for YouTube and the website |
 | [video.md](video.md) | Script for the filmed demo |
 | [works-with/](works-with/README.md) | Everything OpenComs connects to, as a list and a picture |
 | [agent-videos/](agent-videos/README.md) | A 20 second video for each agent |

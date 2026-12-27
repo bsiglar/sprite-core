@@ -45,35 +45,46 @@ export function headerProof(key: Uint8Array, header: Pick<Header, "agent" | "thr
   return b64u.enc(hmac(sha256, hkdf(sha256, key, undefined, text.encode("opencoms/x1h"), 32), text.encode(fields.join(""))));
 }
 
-export function encryptBody(key: Uint8Array, header: Header, body: unknown): SharedEncBody {
+/**
+ * The last character inside the ciphertext of a body that was sent with `h`. Only who has the key can take it off,
+ * so it gives away a missing `h`. JSON allows it there: versions that don't know it read the body as before.
+ */
+const HAS_PROOF = "\n";
+
+/** Without `h`: what the relay's own endpoint seals, and what versions before `h` send. */
+export function encryptText(key: Uint8Array, header: Header, text: string): { n: string; c: string } {
   const n = new Uint8Array(randomBytes(24));
-  const c = xchacha20poly1305(key, n, aadFor(header)).encrypt(new TextEncoder().encode(JSON.stringify(body)));
-  const sealed = { n: b64u.enc(n), c: b64u.enc(c) };
+  const c = xchacha20poly1305(key, n, aadFor(header)).encrypt(new TextEncoder().encode(text));
+  return { n: b64u.enc(n), c: b64u.enc(c) };
+}
+
+export function encryptBody(key: Uint8Array, header: Header, body: unknown): SharedEncBody {
+  const sealed = encryptText(key, header, JSON.stringify(body) + HAS_PROOF);
   return { $enc: "x1", ...sealed, h: headerProof(key, header, sealed) };
 }
 
 /** A body from before `h` opens too: whether to take one is up to the caller (BodyCrypto in packages/bridge/src/link.ts). */
 export function decryptBody<B = unknown>(key: Uint8Array, env: Envelope): B {
   const b = env.body as SharedEncBody;
-  if (!b || b.$enc !== "x1") throw new Error("body is not x1-encrypted");
+  if (b?.$enc !== "x1") throw new Error("body is not x1-encrypted");
   if (b.h !== undefined) {
     const [is, should] = [Buffer.from(String(b.h)), Buffer.from(headerProof(key, env, b))];
     if (is.length !== should.length || !timingSafeEqual(is, should)) throw new Error("the agent, conversation or time was changed on the way");
   }
-  const pt = xchacha20poly1305(key, b64u.dec(b.n), aadFor(env)).decrypt(b64u.dec(b.c));
-  return JSON.parse(new TextDecoder().decode(pt)) as B;
+  const text = new TextDecoder().decode(xchacha20poly1305(key, b64u.dec(b.n), aadFor(env)).decrypt(b64u.dec(b.c)));
+  if (b.h === undefined && text.endsWith(HAS_PROOF)) throw new Error("the proof of its agent was taken off on the way");
+  return JSON.parse(text) as B;
 }
 
 export function sealBody(recipientPub: string, header: Header, body: unknown): SealedEncBody {
   const eph = generateKeyPair();
   const key = deriveKey(eph.priv, recipientPub, header.pair);
-  const inner = encryptBody(key, header, body);
-  return { $enc: "x1s", e: eph.pub, n: inner.n, c: inner.c };
+  return { $enc: "x1s", e: eph.pub, ...encryptText(key, header, JSON.stringify(body)) };
 }
 
 export function openSealed<B = unknown>(recipientPriv: string, env: Envelope): B {
   const b = env.body as SealedEncBody;
-  if (!b || b.$enc !== "x1s") throw new Error("body is not x1s-sealed");
+  if (b?.$enc !== "x1s") throw new Error("body is not x1s-sealed");
   const key = deriveKey(recipientPriv, b.e, env.pair);
   return decryptBody<B>(key, { ...env, body: { $enc: "x1", n: b.n, c: b.c } });
 }

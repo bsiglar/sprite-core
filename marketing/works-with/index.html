@@ -7,7 +7,7 @@ header { display: flex; align-items: center; gap: 28px; margin-bottom: 36px }
 header img { width: 124px; height: 124px }
 h1 { text-wrap: balance; font-weight: 800; font-size: 76px; line-height: 1.02; letter-spacing: -2.6px }
 header b { display: block; font-size: 34px; font-weight: 700; margin-bottom: 4px }
-main { display: grid; grid-template-columns: 2fr 2fr 1.3fr; gap: 24px }
+main { display: grid; grid-template-columns: 2.3fr 3.5fr 1.45fr; gap: 24px }
 section { background: #fff; border-radius: 36px; padding: 26px 32px 28px }
 section:first-child { grid-column: 1 / -1 }
 h2 { font-size: 30px; font-weight: 700; margin-bottom: 20px }
@@ -19,15 +19,17 @@ h2 { font-size: 30px; font-weight: 700; margin-bottom: 20px }
 .n { font-size: 28px; font-weight: 700; white-space: nowrap }
 .h { font-size: 21px; color: #4A515C; margin-top: 3px }
 .t { display: inline-block; font-size: 18px; font-weight: 600; background: #FFE9A8; border-radius: 12px; padding: 3px 12px; margin-top: 8px; white-space: nowrap }
-.more { font-size: 23px; margin-top: 18px; text-align: center; font-weight: 600 }
+.more { text-wrap: balance; font-size: 23px; margin-top: 18px; text-align: center; font-weight: 600 }
 .more .t { margin: 0 0 0 8px }
 footer { font-size: 20px; margin-top: 22px; display: flex; justify-content: space-between; gap: 30px }
 .wide { width: 1920px; height: 1080px }
-.tall { width: 1080px; height: 1350px; padding: 48px 44px 0 !important }
-.tall h1 { font-size: 60px } .tall header { margin-bottom: 26px }
-.tall main { grid-template-columns: 1fr 1fr; gap: 20px }
-.tall section { padding: 24px 20px 26px } .tall section:last-child { grid-column: 1 / -1 }
-.tall .logo { width: 116px; height: 116px } .tall h2 { margin-bottom: 14px; font-size: 27px }
+.tall { width: 1080px; height: 1350px; padding: 40px 44px 0 !important }
+.tall h1 { font-size: 60px } .tall header { margin-bottom: 22px }
+.tall main { grid-template-columns: 2fr 1.2fr; gap: 16px }
+.tall section:nth-child(3) { grid-column: 1 / -1; order: -1 } .tall section:first-child { order: -2 }
+.tall .row { flex-wrap: wrap; row-gap: 14px } .tall .a { flex: 0 0 23.5% } .tall section:nth-child(2) .a { flex: 0 0 48% } .tall section:last-child .a { flex: 1 }
+.tall section { padding: 24px 20px 26px } 
+.tall .logo { width: 96px; height: 96px; margin-bottom: 10px } .tall h2 { margin-bottom: 14px; font-size: 27px }
 .tall .n { font-size: 23px } .tall .h { font-size: 17px } .tall .t { font-size: 16px } .tall .letters { font-size: 38px } .tall .more { font-size: 20px; margin-top: 14px }
 .tall section:last-child .row { align-items: center } .tall footer { font-size: 16px }
 </style>

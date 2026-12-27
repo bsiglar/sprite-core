@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicText
@@ -38,6 +39,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.opencoms.protocol.AiBrand
 
@@ -50,6 +53,8 @@ import dev.opencoms.protocol.AiBrand
  * States: idle, listening (two ripples), thinking / working / focused
  * (sweeping arc), talking (gentle pulse + level ring), happy / done (glow),
  * sad / error (red ring).
+ *
+ * A logo that two agents share gets a [NameTag] on the disc's lower edge, unless the badge is too small to read it.
  */
 @Composable
 fun AiBadge(brand: AiBrand, state: String, modifier: Modifier = Modifier) {
@@ -102,6 +107,8 @@ fun AiBadge(brand: AiBrand, state: String, modifier: Modifier = Modifier) {
             drawCircle(Color.White.copy(alpha = 0.14f), radius = r, center = c, style = Stroke(s * 0.012f))
             stateFront(state, accent, c, r, s, spin, talk)
         }
+        val side = with(density) { px.toDp() }
+        if (logo != null && side >= 36.dp) NameTag(brand, (side * 0.17f).coerceIn(8.dp, 18.dp), Modifier.offset(y = side * 0.38f))
         if (logo == null) {
             val text = brand.badgeText
             val scale = when (text.length) { 1 -> 0.32f; 2 -> 0.25f; else -> 0.19f }

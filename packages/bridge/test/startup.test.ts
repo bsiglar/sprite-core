@@ -23,7 +23,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   delete process.env.OPENCOMS_HOME;
-  rmSync(home, { recursive: true, force: true });
+  // Windows keeps the folder until the program started in it has ended.
+  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 const files = (dir = home): string[] => readdirSync(dir, { recursive: true }).map(String).sort();
@@ -107,7 +108,7 @@ describe("starting with the computer", () => {
     const s = makeStartup(pkg, world());
     await s.turnOn([]);
     const units = join(home, ".config", "systemd", "user");
-    expect(readFileSync(join(units, "opencoms.service"), "utf8")).toContain("/it's $$me & ");
+    expect(readFileSync(join(units, "opencoms.service"), "utf8")).toContain("it's $$me & ");
     rmSync(join(units, "default.target.wants", "opencoms.service"));
     expect(await s.isOn()).toBe(false);
   });

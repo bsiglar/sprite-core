@@ -8,7 +8,9 @@
         { "name": "ChatGPT", "logo": "chatgpt", "how": "Plus or Pro", "letters": ["GPT", "#10A37F"], "works": true },
         { "name": "Codex", "logo": "codex", "how": "ChatGPT Plus or Pro", "letters": ["Cx", "#0D0D0D"], "works": true },
         { "name": "Grok", "logo": "grok", "how": "X, SuperGrok or Cursor", "letters": ["Gr", "#5B6068"], "works": true },
-        { "name": "GitHub Copilot", "logo": "github", "how": "Free, Pro or Pro+", "letters": ["GH", "#3FA9F5"], "works": false }
+        { "name": "GitHub Copilot", "logo": "github", "how": "Free, Pro or Pro+", "letters": ["GH", "#3FA9F5"], "works": false },
+        { "name": "OpenCode", "logo": "opencode", "how": "Go or free models", "letters": ["Oc", "#3B3F46"], "works": false },
+        { "name": "Kimi Code", "logo": "kimi", "how": "Kimi membership", "letters": ["K", "#5468FF"], "works": false }
       ]
     },
     {
@@ -22,9 +24,10 @@
       "title": "On your own computer",
       "agents": [
         { "name": "OpenClaw", "logo": "openclaw", "how": "Computer or server", "letters": ["OC", "#F2545B"], "works": true },
-        { "name": "Hermes Agent", "logo": "hermes", "how": "Computer or server", "letters": ["H", "#C9A227"], "works": false }
-      ],
-      "more": [{ "name": "Ollama", "works": false }, { "name": "LM Studio", "works": false }]
+        { "name": "Hermes Agent", "logo": "hermes", "how": "Computer or server", "letters": ["H", "#C9A227"], "works": false },
+        { "name": "Ollama", "logo": "ollama", "how": "Your own models", "letters": ["Ol", "#5B6068"], "works": false },
+        { "name": "LM Studio", "logo": "lmstudio", "how": "Your own models", "letters": ["LM", "#6B5BD6"], "works": false }
+      ]
     },
     {
       "title": "Voices",

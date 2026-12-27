@@ -1,7 +1,7 @@
 import { makeStage } from './stage.js';
 import { makeDevices } from './devices.js';
 import dial from './films/dial.js';
-import talk from './films/talk.js';
+import talk, { todo } from './films/talk.js';
 import allow from './films/allow.js';
 import inbox from './films/inbox.js';
 import record from './films/record.js';
@@ -9,7 +9,7 @@ import setup from './films/setup.js';
 import spin from './films/spin.js';
 import { REELS } from './reels.js';
 
-const FILMS = { dial, talk, allow, inbox, record, setup, spin, ...Object.fromEntries(REELS.map(r => [r.id, r])) };
+const FILMS = { dial, talk, todo, allow, inbox, record, setup, spin, ...Object.fromEntries(REELS.map(r => [r.id, r])) };
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
 
 let S, D, film;

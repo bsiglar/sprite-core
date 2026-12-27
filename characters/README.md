@@ -48,6 +48,8 @@ unchanged (Chromium) onto a 256 px round badge face, `logo_<id>.png` in `apps/an
 | LM Studio | App icon from its brand page | Yes, to refer to LM Studio |
 | ElevenLabs (voices, not an AI) | ElevenLabs symbol, black on white | Not stated: the page has usage rules but no permission for other apps |
 
+Where one logo stands for two agents (GitHub Copilot, Codex, Microsoft 365 Copilot), the apps add our own small name tag below it: `tag` in `Brands.kt`. The logo itself stays unchanged.
+
 The project owner approved showing all of them on Dec 22 2026, and the later ones on Dec 27 2026. `cleared: false` marks need the vendor's OK before a
 Play Store listing or marketing use. To change one, edit `logos.json`, run `python3 tools/logos.py` (needs node and
 Playwright), run the tests.

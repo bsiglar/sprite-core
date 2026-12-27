@@ -14,10 +14,10 @@ You can stop after step 4 and use it on the phone alone.
 
 - An Android phone with Android 8 or newer.
 - A computer with [Node.js](https://nodejs.org) 22 or newer. It has to be on while you use its agents.
-- A plan for at least one of these: Claude (Pro, Max or Team), ChatGPT (Plus or Pro), Grok or GitHub Copilot. An API key also works for some agents, and so does OpenClaw on your computer.
+- A plan for at least one of these: Claude (Pro, Max or Team), ChatGPT (Plus or Pro), Grok, Gemini or GitHub Copilot (both have a free one too). An API key also works for some agents, and so does OpenClaw on your computer.
 - For the watch: Wear OS 3 or newer, for example a Galaxy Watch 4 or later. It has been used on Galaxy watches so far.
 
-OpenComs is an early test build, so expect rough edges.
+OpenComs is an early test build, so expect rough edges. Claude, ChatGPT, Grok and OpenClaw have answered on real devices. Gemini, GitHub Copilot and the other agents in the app are newer, and we haven't confirmed a real answer from them yet.
 
 ## 1. Install the phone app
 
@@ -27,13 +27,15 @@ That question appears for every app from outside Google Play. You can take the p
 
 ## 2. Pick your agents
 
-Open OpenComs and tap **Get started**. Tick the agents you use and tap **Continue**, then choose the one to set up first.
+Open OpenComs and tap **Get started**. Tap every agent you use: Claude, ChatGPT, Gemini, Grok and so on. Then tap **Continue**.
 
-<img src="images/step-pick.png" width="300" alt="The phone app asks: Which agents do you use? Claude and ChatGPT are ticked.">
-
-Tap **Use my plan**. The app shows the agent's name there, for example "Use my Claude plan". That uses the subscription you already have. An API key is billed separately.
+You can add more later, so one is enough to start.
 
 ## 3. Run one command on your computer
+
+This is the only step on the computer, and you do it once. The phone shows it for Windows, Mac or Linux.
+
+<img src="images/step-computer.png" width="300" alt="The phone app says: Now your computer, once. Open PowerShell, type npx.cmd opencoms, and scan the code that appears.">
 
 Open a terminal. On Windows that's PowerShell. Type:
 
@@ -42,33 +44,28 @@ npx opencoms        # Mac or Linux
 npx.cmd opencoms    # Windows
 ```
 
-<img src="images/step-command.png" width="300" alt="The phone app shows the command to run on your computer, for Windows and for Mac or Linux.">
-
 The first time, `npx` asks whether it may download the package. Press Enter.
 
-A QR code appears in the terminal, and the same code opens in your browser. It works once, for 10 minutes. If it runs out, type `qr` and press Enter for a new one.
-
-Keep this window open. It's the connection between your phone and your agents.
-
-## 4. Scan the code
-
-On the phone, tap **Done**, then **Scan QR code**, and point it at the screen.
-
-<img src="images/step-scan.png" width="300" alt="The phone app is ready to scan the code.">
+A QR code appears in the terminal, and the same code opens in your browser. On the phone, tap **Scan the code** and point it at the screen. The code works once, for 10 minutes. If it runs out, type `qr` and press Enter for a new one.
 
 The phone and computer don't have to be on the same Wi-Fi, and you don't have to change your router or firewall.
 
-The app now links your agent:
+Keep the terminal window open. It's the connection between your phone and your agents.
 
-- If the agent's own command line tool isn't on the computer yet, the phone shows the exact install command and asks first.
-- Then you sign in with the company itself. For Claude and ChatGPT, that page opens **on the computer**. For Grok and GitHub Copilot, you finish it on the phone.
-- OpenComs sends one test message to see that it answers.
+## 4. Let it link your agents
 
-<img src="images/step-connected.png" width="300" alt="The phone app says: Claude connected, your Claude plan.">
+The agents you picked now link by themselves, one after another. OpenComs sends each one a test message, and a green check means it answered. A row only stops when it needs you:
 
-For Claude, Codex and Copilot, one choice is left: how much the agent may do on your computer by itself. **Ask** is the safe one to start with. You can change it later on the agent's page.
+- **Sign in.** You sign in with the company itself. For Claude, ChatGPT and Gemini, that page opens **on the computer**. For Grok and GitHub Copilot, you finish it on the phone.
+- **Install.** The agent's own command line tool isn't on the computer yet. The phone shows the exact command and asks first.
+- **Link.** There is something to read first. With a Gemini plan, for example, Google may use what you send, unless you turn that off in its settings.
+- **Choose.** Copilot is several products. Only GitHub Copilot can be linked today.
 
-Now open the agent in the app and ask it something. When it answers, the hard part is done.
+One question is left: how much may they do on your computer by themselves? **Ask me** is the safe one to start with. **Auto** leaves it to the agent's own safety check. You can change it for each agent later.
+
+That uses the plans you already have. An API key is billed separately, and you find it on the agent's own page.
+
+If you don't have a watch, tap **Next: your watch**, then **Later**. Open an agent in the app and ask it something. When it answers, the hard part is done.
 
 ## 5. Put it on your watch
 
@@ -84,11 +81,15 @@ The watch app has to be sent from a computer. It takes about five minutes the fi
 
 Turn **Wireless debugging** off on the watch when you're done, to save battery.
 
+When the app is on the watch, the phone notices and asks you to say hello. Hold the watch screen, talk and let go. Your words and the answer show up on the phone.
+
+<img src="images/step-hello.png" width="300" alt="The phone app says: It works. That was your first message.">
+
 After that the watch updates itself: open OpenComs on it, go to the last page and tap **Update**. The first time, allow it to install apps.
 
 ## 6. Talk
 
-![Four watch screens: pick an agent, talk, it works on it, the answer.](images/talk.jpg)
+![Three watch screens: hold and talk, let go, hear the answer.](images/talk.jpg)
 
 1. Open OpenComs on the watch and turn the dial, or swipe, to pick an agent.
 2. **Hold** anywhere on the screen and talk.
@@ -108,6 +109,8 @@ Good first things to try:
 |---|---|
 | "Running scripts is disabled on this system" | On Windows, type `npx.cmd` instead of `npx`. |
 | The QR code is cut off | Use the one that opened in your browser, or paste the link that's printed under it. |
+| The computer can't find npx | Install Node.js 22 or newer, then open a new terminal window. |
+| An agent says "Not linked yet" | Tap **Try again** in its row. If you changed something on the computer, tap **Check again**. |
 | "Computer offline" | The command has to keep running, and the computer has to be awake. |
 | The code ran out | Type `qr` in the terminal and press Enter. |
 | The phone doesn't find the watch | Pair the watch with the phone first, in Galaxy Wearable or the app for your watch. |
@@ -127,4 +130,4 @@ Stuck? [Open an issue](https://github.com/tylerwarburton/sprite-core/issues/new/
 
 ---
 
-*Drafted with AI and checked against OpenComs 0.1.14 on December 26, 2026. The screens are from the app, with letters in place of company logos. OpenComs is MIT licensed and isn't affiliated with the companies whose agents it connects to.*
+*Drafted with AI and checked against OpenComs 0.1.17 and app 0.1.837 on December 27, 2026. The screens are from the app, with made-up messages. OpenComs is MIT licensed and isn't affiliated with the companies whose agents it connects to.*
