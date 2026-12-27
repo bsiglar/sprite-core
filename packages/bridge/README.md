@@ -233,6 +233,7 @@ npx opencoms say "Disk is full" --agent claude-code --urgent "The server is down
 npx opencoms ask "Deploy?" --options "Yes,No"
 npx opencoms simulate <link>        terminal phone
 npx opencoms mcp-url                personal MCP connector URL (keep it private; --new replaces it)
+npx opencoms reach on|off            lets your other Claude Code, Codex and Grok chats on this computer message you
 npx opencoms relay                  standalone relay
 npx opencoms reset                  forget the pairing
 ```
