@@ -5,18 +5,20 @@ const LOGOS = 'cleared';
 
 // logo: size in a badge; face: its size and height on the watch, as in characters/logos/logos.json.
 const A = {
-  claude:  {name:'Claude', how:'Your plan', letter:'C', color:'#d97757', bg:'#f5f4ed', ink:'#a8482a', ring:'#e88468', logo:.58, face:[.76,.44],
+  claude:  {name:'Claude', how:'Pro, Max or Team', letter:'C', color:'#d97757', bg:'#f5f4ed', ink:'#a8482a', ring:'#e88468', logo:.58, face:[.76,.44],
             ask:"What's left on my calendar today?", say:'Two things: the dentist at 3, and dinner with Sam at 7.'},
-  chatgpt: {name:'ChatGPT', how:'Your plan', letter:'GPT', color:'#10a37f', bg:'#0d0d0d', ink:'#fff', ring:'#f2f2f2', logo:1, face:[1.5,.44],
+  chatgpt: {name:'ChatGPT', how:'Plus or Pro', letter:'GPT', color:'#10a37f', bg:'#0d0d0d', ink:'#fff', ring:'#f2f2f2', logo:1, face:[1.5,.44],
             ask:'Which earbuds last longest on a flight?', say:'I compared three. The first pair runs 11 hours.'},
-  grok:    {name:'Grok', how:'Your plan', letter:'Gr', color:'#8e98a8', bg:'#050505', ink:'#fff', ring:'#c5ccd6', logo:1, face:[.86,.43],
+  grok:    {name:'Grok', how:'X, SuperGrok or Cursor', letter:'Gr', color:'#8e98a8', bg:'#050505', ink:'#fff', ring:'#c5ccd6', logo:1, face:[.86,.43],
             ask:'What are people saying about the game?', say:'Mostly the last-minute goal. Want the short version?'},
-  openclaw:{name:'OpenClaw', how:'On your computer', letter:'OC', color:'#ef5058', bg:'#1a1a1f', ink:'#ff7a7a', ring:'#ff6b6b', logo:.74, face:[.84,.45],
+  openclaw:{name:'OpenClaw', how:'Computer or server', letter:'OC', color:'#ef5058', bg:'#1a1a1f', ink:'#ff7a7a', ring:'#ff6b6b', logo:.74, face:[.84,.45],
             ask:'Did the backup finish?', say:'Yes, at 4:10 this morning. No errors.'},
-  copilot: {name:'GitHub Copilot', how:'Your plan', letter:'Co', color:'#2f8fd8', bg:'#24292f', logo:.6},
-  hermes:  {name:'Hermes', how:'On your computer', letter:'H', color:'#b08d22', bg:'#0d1117', logo:1},
-  gemini:  {name:'Gemini', how:'API key', letter:'Ge', color:'#4a86e8', bg:'#1e1f20', logo:.62},
-  openrouter:{name:'OpenRouter', how:'API key', letter:'OR', color:'#7a72e0', bg:'#fff', logo:.6, line:1, ok:1},
+  copilot: {name:'GitHub Copilot', how:'Free, Pro or Pro+', testing:1, letter:'Co', color:'#2f8fd8', bg:'#24292f', logo:.6},
+  hermes:  {name:'Hermes Agent', how:'Computer or server', testing:1, letter:'H', color:'#b08d22', bg:'#0d1117', logo:1},
+  gemini:  {name:'Gemini', how:'Free Google key', testing:1, letter:'Ge', color:'#4a86e8', bg:'#1e1f20', logo:.62},
+  openrouter:{name:'OpenRouter', how:'Many models', testing:1, letter:'OR', color:'#7a72e0', bg:'#fff', logo:.6, line:1, ok:1},
+  codex:   {name:'Codex', how:'ChatGPT Plus or Pro', letter:'Cx', color:'#0d0d0d', bg:'#FFFFFF', logo:1.0, line:1},
+  elevenlabs:{name:'ElevenLabs', how:'Voices, your own key', letter:'11', color:'#0d1117', bg:'#FFFFFF', logo:1.0, line:1},
 };
 const $ = s => document.querySelector(s);
 const real = a => a.logo && (LOGOS === 'all' || LOGOS === 'cleared' && a.ok);
@@ -26,7 +28,8 @@ const badge = id => { const a = A[id];
 const face = id => { const a = A[id], r = real(a);
   return `<span class="face" style="--bg:${r ? a.bg : a.color};--fg:#fff;--ink2:${r ? a.ink : '#fff'};${r ? `--w:${a.face[0]};--y:${a.face[1] * 100}%` : ''}">${r ? `<img src="logos/${id}.svg" alt="" draggable="false">` : `<b>${a.letter}</b>`}<small>Hold to talk to ${a.name}</small></span>` };
 
-$('#agents').innerHTML = Object.keys(A).map(id => `<li>${badge(id)}<span>${A[id].name}<small>${A[id].how}</small></span></li>`).join('');
+$('#agents').innerHTML = ['claude', 'chatgpt', 'codex', 'grok', 'copilot', 'openclaw', 'hermes', 'gemini', 'openrouter', 'elevenlabs']
+  .map(id => `<li>${badge(id)}<span>${A[id].name}<small>${A[id].how}</small>${A[id].testing ? '<em>In testing</em>' : ''}</span></li>`).join('');
 
 // ---- the watch you can try
 const dial = $('.dial'), scr = $('#screen'), ring = $('.turn'), order = ['claude', 'chatgpt', 'grok', 'openclaw'];

@@ -28,14 +28,14 @@ test('nothing private, and nothing we may not claim', () => {
   assert.doesNotMatch(words, /OpenComms/i);
   assert.doesNotMatch(words, /\bthe (first|only)\b (app|way|watch)|fully encrypted|any Wear OS watch/i);
   assert.match(html, /early test version/);
-  assert.match(html, /isn't affiliated/);
+  assert.match(html, /not affiliated with or endorsed by/);
   assert.match(html, /Alexander Nakarada.*CC BY 4\.0/);
 });
 
 test('logos are the vendor files, unchanged', () => {
   const list = js.slice(js.indexOf('const A = {'), js.indexOf('\n};'));
   const agents = list.split(/\n(?=  \w+\s*:\s*\{)/).slice(1).filter(a => a.includes('logo:')).map(a => a.match(/\w+/)[0]);
-  assert.equal(agents.length, 8);
+  assert.equal(agents.length, 10);
   for (const id of agents) assert.deepEqual(readFileSync(at(`logos/${id}.svg`)), readFileSync(at(`../../characters/logos/${marks[id === 'copilot' ? 'github' : id].file}`)), id);
 });
 
