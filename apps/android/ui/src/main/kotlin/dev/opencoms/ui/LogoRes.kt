@@ -6,12 +6,18 @@ fun logoRes(markId: String): Int? = when (markId) {
     "chatgpt" -> R.drawable.logo_chatgpt
     "claude" -> R.drawable.logo_claude
     "codex" -> R.drawable.logo_codex
+    "copilot-studio" -> R.drawable.logo_copilot_studio
     "elevenlabs" -> R.drawable.logo_elevenlabs
     "gemini" -> R.drawable.logo_gemini
     "github" -> R.drawable.logo_github
     "grok" -> R.drawable.logo_grok
     "hermes" -> R.drawable.logo_hermes
+    "kimi" -> R.drawable.logo_kimi
+    "lmstudio" -> R.drawable.logo_lmstudio
+    "microsoft-copilot" -> R.drawable.logo_microsoft_copilot
+    "ollama" -> R.drawable.logo_ollama
     "openclaw" -> R.drawable.logo_openclaw
+    "opencode" -> R.drawable.logo_opencode
     "openrouter" -> R.drawable.logo_openrouter
     else -> null
 }

@@ -6,11 +6,17 @@ internal fun faceRes(markId: String): Int? = when (markId) {
     "chatgpt" -> R.drawable.face_chatgpt
     "claude" -> R.drawable.face_claude
     "codex" -> R.drawable.face_codex
+    "copilot-studio" -> R.drawable.face_copilot_studio
     "gemini" -> R.drawable.face_gemini
     "github" -> R.drawable.face_github
     "grok" -> R.drawable.face_grok
     "hermes" -> R.drawable.face_hermes
+    "kimi" -> R.drawable.face_kimi
+    "lmstudio" -> R.drawable.face_lmstudio
+    "microsoft-copilot" -> R.drawable.face_microsoft_copilot
+    "ollama" -> R.drawable.face_ollama
     "openclaw" -> R.drawable.face_openclaw
+    "opencode" -> R.drawable.face_opencode
     "openrouter" -> R.drawable.face_openrouter
     else -> null
 }
