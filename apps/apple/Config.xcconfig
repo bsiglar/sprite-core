@@ -1,0 +1,10 @@
+// The one place for what belongs to whoever builds the app. Don't write your own team here:
+// put it in Local.xcconfig beside this file, which git ignores. ./run.sh does that for you.
+//     DEVELOPMENT_TEAM = ABCDE12345
+
+DEVELOPMENT_TEAM =
+
+// Apple wants an app ID that nobody else uses, so it ends in the team.
+OPENCOMS_APP_ID = dev.opencoms.app$(DEVELOPMENT_TEAM)
+
+#include? "Local.xcconfig"

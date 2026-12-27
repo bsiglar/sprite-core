@@ -14,7 +14,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
   from=$main
   [ "$GITHUB_REF_NAME" = "$main" ] && from=$(jq -r '.before // ""' "$GITHUB_EVENT_PATH")
   changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$from...$GITHUB_SHA" --jq 'if (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else "too many" end' 2>/dev/null) || changed=""
-  if [ -n "$changed" ] && ! grep -qvE '^(apps/apple/.*|ci/apple\.sh|\.github/workflows/apple\.yml|.*\.md)$' <<<"$changed"; then
+  if [ -n "$changed" ] && ! grep -qvE '^(apps/apple/.*|ci/apple[^/]*\.sh|\.github/workflows/apple\.yml|.*\.md)$' <<<"$changed"; then
     echo "::notice title=Nothing to build::Only Apple files changed"
     exit 0
   fi

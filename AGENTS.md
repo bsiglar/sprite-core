@@ -16,7 +16,7 @@ A message goes: watch `TalkPage.kt` → phone `Hub.kt` → `RelayLink.kt` → re
 | Relay | `packages/relay/src/` (Node), `worker/worker.ts` (the hosted one, on Cloudflare) |
 | Phone app | `apps/android/phone/src/main/kotlin/dev/opencoms/phone/`: `Hub.kt` is the core, `*Screen.kt` and `*Screens.kt` the UI, `WatchSender.kt` reaches the watches, `Voice*.kt`, `Speech*.kt` and `*Speech.kt` the voices |
 | Watch app | `apps/android/wear/src/main/kotlin/dev/opencoms/wear/`: `WatchActivity.kt`, `WatchApp.kt`, `TalkPage.kt`, `ReplyView.kt`, `Viewer.kt` |
-| iPhone and Apple Watch (just started, no app yet) | `apps/apple/` |
+| iPhone and iPad app | `apps/apple/`: screens in `OpenComs/`, the rest in `OpenComsKit/` (`Companion.swift` is the core) |
 | The recorder (experimental) | `RecorderCore.kt` in `apps/android/ui/`; watch `Recorder*.kt`; phone `PhoneRecorder.kt`, `Recordings.kt`, `RecorderScreens.kt`, `ElevenTranscriber.kt`; between them `RecorderWire.kt` in `apps/android/protocol/` |
 | The same on phone and watch: the badge (`AiBadge.kt`), playing replies (`VoiceAudio.kt`) | `apps/android/ui/` |
 | Logos, colors, agent behavior | `characters/` (several Android files are generated from it, see its README) |
@@ -56,7 +56,7 @@ pnpm typecheck && pnpm lint                 # types and TypeScript style; pnpm l
 (cd apps/android && ./gradlew :protocol:test :phone:testDebugUnitTest :wear:testDebugUnitTest)
 ```
 
-No Mac? `apps/apple/README.md` has a Docker command for the Swift tests. No Android SDK? Say so in the pull request and let CI build the apps. To try a whole conversation without a device, use the two commands in CONTRIBUTING.md.
+Someone wants the app on their own iPhone or iPad? Follow "Build it and run it" in `apps/apple/README.md`; it is one command. No Mac? `apps/apple/README.md` has a Docker command for the Swift tests. No Android SDK? Say so in the pull request and let CI build the apps. To try a whole conversation without a device, use the two commands in CONTRIBUTING.md.
 
 ## Rules
 
