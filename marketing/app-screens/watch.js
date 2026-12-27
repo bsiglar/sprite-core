@@ -162,9 +162,9 @@ function approval(env, q) {
     x.fillStyle = fade;
     x.fillRect(0, 129, D, D - 129);
   } else {
-    const name = wear(13, { weight: 500, color: Amber }), nw = widthOf(x, q.from, name), from = C - (25 + nw) / 2;
-    badge(x, who, from + 10, 23.5, 20, 'idle', env.t, env.logos);
-    text(x, q.from, from + 25, 23.5 - lineOf(name) / 2, nw + 2, name);
+    const name = wear(13, { weight: 500, color: Amber }), nw = widthOf(x, q.from, name), at = q.badge === false ? 0 : 25, from = C - (at + nw) / 2;
+    if (at) badge(x, who, from + 10, 23.5, 20, 'idle', env.t, env.logos);
+    text(x, q.from, from + at, 23.5 - lineOf(name) / 2, nw + 2, name);
     const line = q.note ?? (cut ? 'Read all' : null), room = line ? 94.5 : 110.5, n = Math.min(lines, Math.max(1, Math.floor((room - above) / 18)));
     let y = 33.5 + Math.max(0, room - above - n * 18) / 2;
     y += text(x, q.title, l, y, w, wear(18, { weight: 600, align: 'center', line: 22, lines: 1 }));

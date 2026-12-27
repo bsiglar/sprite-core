@@ -8,13 +8,11 @@ cover_image: images/cover-relay.jpg
 
 Your AI agent runs on your computer. Your phone is on mobile data, behind a carrier's network. Your computer is behind a home router, maybe a VPN and a firewall. Neither can call the other.
 
-The usual fix is a server in the middle that both sides connect out to. That raises an obvious question: what can the server see? With an AI agent, the messages may hold your calendar, your code and the commands you allow on your own machine.
+The usual fix is a server in the middle that both sides connect out to. That server then carries your calendar, your code and the commands you allow on your own machine, so it had better not be able to read them.
 
-[OpenComs](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl) is an open source app that connects AI agents to an Android phone and a Wear OS watch. It has such a server, called the relay. This is how it works, including the parts that aren't protected.
+[OpenComs](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl) is an open source app that connects AI agents to an Android phone and a Wear OS watch. Its server is called the relay. This article shows how the relay is kept out of your messages, which ones it can still read, and a hole we found while writing it.
 
-## A mailbox, on purpose
-
-Three programs are involved:
+## Three programs and a mailbox
 
 - **The phone app.** The watch talks to it, and it talks to the relay.
 - **The bridge**, a Node program you start with `npx opencoms` on the computer where your agents run.
@@ -26,19 +24,15 @@ Each pairing of a phone and a computer gets its own Durable Object, which is Clo
 
 ## Pairing: the secret goes through the camera
 
-Encryption is the easy half. The hard half is knowing whose key you have.
-
 Suppose the phone and the computer simply sent each other their public keys through the relay. A dishonest relay could hand each of them its own key instead, decrypt everything, encrypt it again and pass it on. Both sides would see a working, "encrypted" connection.
 
-So OpenComs uses a channel that the relay isn't part of: your phone's camera. The bridge shows a QR code that holds this link:
+OpenComs gets around this with your phone's camera, which the relay has no part in. The bridge shows a QR code that holds this link:
 
 ```
 opencoms://pair?r=<relay>&p=<pairing>&c=<code>&e=1&k=<bridge public key>&s=<secret>
 ```
 
 ![The QR code carries the computer's key and a secret straight to the phone. The relay only passes the phone's key and a proof.](images/pairing.jpg)
-
-Two of those fields do the work:
 
 - `k` is the computer's public key. The phone reads it from the screen, so the relay can't replace it.
 - `s` is 32 random bytes. **It is never sent to the relay.**
@@ -50,8 +44,6 @@ proof = HMAC-SHA256(s, "opencoms/pair1|<pairing>|<bridge key>|<phone key>")
 ```
 
 The bridge knows `s`, so it can check the proof. The relay doesn't know `s`, so it can't make a proof for a key of its own. Until a proof checks out, the bridge won't use the key that the relay reported. The secret works once and expires with the code after 10 minutes.
-
-Without that proof, a relay in the middle could have paired itself with your computer.
 
 ## What a message looks like
 
@@ -85,9 +77,9 @@ Here is a real one, made by running the project's own code. The question was "Wh
 }
 ```
 
-The relay needs the outside to do its job. The body means nothing to it.
+The relay reads the outside to know where the message goes. It can't read the body.
 
-The outside is protected against changes too, in two ways. The version, message id, pairing, sender and type are bound to the encrypted body (`c`), so changing one makes decryption fail. The agent, the conversation and the time are covered by `h`, a second check made with a key that only the two ends can derive:
+It can't change the outside unnoticed either. The version, message id, pairing, sender and type are bound to the encrypted body (`c`), so changing one makes decryption fail. The agent, the conversation and the time are covered by `h`, a second check made with a key that only the two ends can derive:
 
 ```
 h = HMAC-SHA256(HKDF-SHA256(key, info = "opencoms/x1h"), agent, thread, ts, n, c)
@@ -102,13 +94,13 @@ Each field goes in with its length in front, so that the end of one can't pass a
 | Body replaced with plain text | Refused: `refusing plaintext msg.user on an encrypted pairing` |
 | `h` removed and `agent` changed | Refused: `the proof of its agent was taken off on the way` |
 
-One field stays open on purpose. `wake` tells the relay whether to push, and nothing else depends on it.
+`wake`, which tells the relay whether to push, isn't covered. Nothing else depends on it.
 
 ### The check that was missing
 
 `h` is new. While checking an earlier draft of this article against the code, we ran the same test, and a message with a changed `agent` was accepted. Whoever took over the relay couldn't have read your question, but could have handed it to another of your agents, or shown an answer under another agent's name. We fixed that before publishing.
 
-The first fix had a hole as well. A message without `h` had to be accepted, because older versions don't send it, so a relay could have deleted `h` from every message and passed one side off as an older version. That is what the line break is for. JSON allows it at the end, so older versions read the message as before, and nobody has to pair again.
+The first fix had a hole as well. A message without `h` had to be accepted, because older versions don't send it, so a relay could have deleted `h` from every message and passed one side off as an older version. The line break closes that hole. JSON allows it at the end, so older versions read the message as before, and nobody has to pair again.
 
 Both sides need the fix: `opencoms` 0.1.18 on the computer, and the phone app released with it or a later one.
 
@@ -116,13 +108,13 @@ Both sides need the fix: `opencoms` 0.1.18 on the computer, and the phone app re
 
 A sleeping phone can't hold a connection open, so something has to wake it. On Android that is Google's Firebase Cloud Messaging.
 
-The relay is built to send a push with two values: the pairing id and the id of the message to fetch. Not the words, the type or the agent's name. The app wakes up, fetches the message from the relay and decrypts it on the phone.
+The relay is built to send a push with two values: the pairing id and the id of the message to fetch. It leaves out the words, the type and the agent's name. The app wakes up, fetches the message from the relay and decrypts it on the phone.
 
 Push isn't switched on in the current test builds. For now, a message that arrives while the app is asleep waits at the relay until the app connects again.
 
 ## What the relay can see
 
-"End-to-end encrypted" is often written as if the server knew nothing. This is what the relay knows, even when everything is encrypted:
+Even when every message is encrypted, the relay knows:
 
 - When you send messages, how many, and how big they are.
 - Which agent a message is for, and which conversation it belongs to.
@@ -134,15 +126,13 @@ Push isn't switched on in the current test builds. For now, a message that arriv
 
 ## Where the relay does read text
 
-There are exceptions, and they matter.
-
 **Agents that connect over the internet.** An agent that doesn't run on your computer can still reach you through your personal OpenComs address, using the Model Context Protocol (MCP). The relay itself answers those calls, so **it handles their text in readable form**. That covers what the agent sends you, your answers to its questions, and messages you send to it. The relay encrypts what goes to your phone before it stores it. A message you send to such an agent is stored readable until the agent fetches it, for a week at most.
 
 **Reports.** If you report an answer in the app, that text goes to the project in readable form, without saying who you are, and is deleted after 90 days.
 
 **Pairings without encryption.** You can switch encryption off for testing on your own network. The hosted relay refuses such pairings.
 
-And the relay is only one stop. The company behind your agent still sees what you ask it. Speech recognition may use an online service, depending on the one you choose. Between the watch and the phone, OpenComs uses Google's Data Layer, with the [encryption Google describes](https://developer.android.com/training/wearables/data/overview).
+The relay isn't the only place your words pass through. The company behind your agent still sees what you ask it. Speech recognition may use an online service, depending on the one you choose. Between the watch and the phone, OpenComs uses Google's Data Layer, with the [encryption Google describes](https://developer.android.com/training/wearables/data/overview).
 
 ## Known limits
 
@@ -156,11 +146,11 @@ And the relay is only one stop. The company behind your agent still sees what yo
 
 **There is no forward secrecy.** The shared key stays the same until you pair again. Someone who recorded the traffic and later stole the private key from your phone or computer could read it. On the phone, that key is wrapped by a key in the Android Keystore. On the computer, it's in a file in your user folder, so programs running as you can read it.
 
-**Nobody outside the project has audited it.** The building blocks are well-known libraries, but the way they are combined deserves more eyes. If you have some, start with [`crypto.ts`](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/packages/relay/src/crypto.ts) and [`pair-proof.ts`](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/packages/bridge/src/pair-proof.ts). Both are short.
+**Nobody outside the project has audited it.** The building blocks are well-known libraries, but we chose how to combine them, and we could have made another mistake. If you want to look for one, start with [`crypto.ts`](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/packages/relay/src/crypto.ts) and [`pair-proof.ts`](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/packages/bridge/src/pair-proof.ts). Both are short.
 
-## If you'd rather not trust it at all
+## Running your own
 
-Run your own. The relay is in the same repository and also runs as a plain Node program or in Docker:
+If you'd rather not trust ours, the relay is in the same repository. It also runs as a plain Node program or in Docker:
 
 ```bash
 npx opencoms --relay https://relay.example.com   # your own relay
