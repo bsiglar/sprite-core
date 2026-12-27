@@ -30,6 +30,12 @@ sys.exit(not any(not i["mine"] and sys.argv[2] in i["text"] for i in items))' "$
   exit $ok
 fi
 
+echo "::group::Build the app, for simulators and for real devices"
+project=(-project apps/apple/OpenComs.xcodeproj -scheme OpenComs -derivedDataPath /tmp/opencoms-app)
+xcodebuild build -quiet "${project[@]}" -destination "generic/platform=iOS Simulator"
+xcodebuild build -quiet "${project[@]}" -destination "generic/platform=iOS" -configuration Release CODE_SIGNING_ALLOWED=NO
+echo "::endgroup::"
+
 kit=apps/apple/OpenComsKit
 echo "::group::Tests on the Mac, one of them with the real relay and computer program"
 ci/apple-e2e.sh swift test --package-path "$kit"
@@ -56,12 +62,6 @@ for target in "iOS|iPhone" "watchOS|Apple Watch"; do
   (cd "$kit" && xcodebuild test -quiet -scheme OpenComsKit -destination "platform=$os Simulator,id=$id" -derivedDataPath "/tmp/opencoms-$os")
   echo "::endgroup::"
 done
-
-echo "::group::Build the app, for simulators and for real devices"
-project=(-project apps/apple/OpenComs.xcodeproj -scheme OpenComs -derivedDataPath /tmp/opencoms-app)
-xcodebuild build -quiet "${project[@]}" -destination "generic/platform=iOS Simulator"
-xcodebuild build -quiet "${project[@]}" -destination "generic/platform=iOS" -configuration Release CODE_SIGNING_ALLOWED=NO
-echo "::endgroup::"
 
 for device in iPhone iPad; do
   need iOS "$device"

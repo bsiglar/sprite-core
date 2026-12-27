@@ -19,7 +19,7 @@ struct OpenComsApp: App {
             .preferredColorScheme(.dark)
             .environment(\.openURL, OpenURLAction { RichBlock.opens($0) ? .systemAction : .discarded })
             .onOpenURL { url in
-                do { offered = try companion.check(url.absoluteString) } catch { refused = error.text }
+                do throws(Trouble) { offered = try companion.check(url.absoluteString) } catch { refused = error.text }
             }
             .alert("Connect to this computer?", isPresented: Binding(get: { offered != nil }, set: { if !$0 { offered = nil } }), presenting: offered) { link in
                 Button("Connect") { pair(link) }
@@ -48,7 +48,7 @@ struct OpenComsApp: App {
 
     private func pair(_ link: PairingLink) {
         Task {
-            do { try await companion.pair(link, deviceName: UIDevice.current.model) } catch { refused = error.text }
+            do throws(Trouble) { try await companion.pair(link, deviceName: UIDevice.current.model) } catch { refused = error.text }
         }
     }
 
@@ -62,7 +62,7 @@ struct OpenComsApp: App {
     private func followScript() async {
         guard let text = ProcessInfo.processInfo.environment["OPENCOMS_LINK"] else { return }
         companion.allowsPlainHttp = true
-        do { try await companion.pair(companion.check(text), deviceName: "Simulator") } catch { refused = error.text }
+        do throws(Trouble) { try await companion.pair(companion.check(text), deviceName: "Simulator") } catch { refused = error.text }
         guard let said = ProcessInfo.processInfo.environment["OPENCOMS_SAY"] else { return }
         while !companion.contacts.contains(where: { $0.id == "echo" }) { try? await Task.sleep(for: .milliseconds(200)) }
         companion.showing = "echo"
