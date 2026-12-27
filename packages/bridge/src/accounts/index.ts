@@ -3,10 +3,11 @@ import { onPath, resolveLaunch, run } from "../adapters/spawn.js";
 import { copilotAccount, grokAccount, type ToolAccount } from "../usage.js";
 import { loadConfig } from "../config.js";
 import { chatGptLinked } from "./chatgpt-auth.js";
+import { microsoftAccount, microsoftReady } from "./microsoft365-auth.js";
 import { localStatus, type LocalAgent } from "./local.js";
 import type { Place } from "./place.js";
 
-export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "opencode" | "kimi" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
+export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "opencode" | "kimi" | "microsoft365" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
 
 export interface Step { display: string; cmd: string; args: string[] }
 
@@ -55,6 +56,8 @@ export interface Account {
   signInThere?: true;
   /** before signing in with another account, for a tool that keeps only one */
   logout?: Step;
+  /** false = this copy has no way to link it at all, whatever the person does */
+  ready?: () => boolean;
   status(): Promise<AccountStatus>;
 }
 
@@ -187,6 +190,22 @@ export const ACCOUNTS: Account[] = [
     status: () => cliStatus("kimi"),
   },
   {
+    id: "microsoft365",
+    aliases: ["m365", "365"],
+    name: "Microsoft 365 Copilot",
+    plans: "work or school, with a Microsoft 365 Copilot license",
+    planLink: true,
+    how: "Sign in with your work or school account in your browser. OpenComs then asks Copilot through Microsoft's own Chat API (a preview). Your organization's admin may have to approve OpenComs first. Not tested with a real account yet.",
+    agents: ["microsoft365"],
+    ready: () => microsoftReady(),
+    status: async () => {
+      if (!microsoftReady()) return { linked: false, detail: "not available yet: OpenComs isn't registered with Microsoft" };
+      const a = microsoftAccount();
+      // Being signed in doesn't mean there is a license: a test message shows that.
+      return a ? { linked: false, installed: true, unchecked: true, signedIn: true, detail: "signed in", ...(a.email ? { account: a.email } : {}) } : { linked: false, installed: true, signedOut: true, detail: "not signed in" };
+    },
+  },
+  {
     id: "gemini",
     aliases: ["google"],
     name: "Gemini",
@@ -199,11 +218,11 @@ export const ACCOUNTS: Account[] = [
   },
   {
     id: "microsoft",
-    name: "Microsoft Copilot",
-    plans: "Microsoft 365 / Copilot Pro",
+    name: "Personal Copilot",
+    plans: "personal Microsoft account",
     planLink: false,
     how: "Not available.",
-    why: "Microsoft's consumer Copilot has no way for other apps to use it. GitHub Copilot (above) is the supported Copilot.",
+    why: "Microsoft gives other apps no way to use a personal Copilot account. GitHub Copilot works, and has a free plan.",
     agents: [],
     status: async () => ({ linked: false, detail: "no public way to connect" }),
   },

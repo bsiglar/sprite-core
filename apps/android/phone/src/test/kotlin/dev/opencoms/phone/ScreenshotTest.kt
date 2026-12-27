@@ -254,7 +254,7 @@ class ScreenshotTest {
         paired()
         force(hub, "_agents", listOf(AgentInfo("chatgpt", "ChatGPT", "chatgpt", "chatgpt", true, "chatgpt", "subscription")))
         show(); computer()
-        press("Settings"); tap("Add an agent"); tap("GitHub Copilot"); tap("Use my GitHub Copilot plan")
+        press("Settings"); tap("Add an agent"); tap("Copilot"); tap("GitHub Copilot"); tap("Use my GitHub Copilot plan")
         rule.onNodeWithText("Checking DESKTOP-1…").assertExists()
         rule.onNodeWithText("npx opencoms", substring = true).assertDoesNotExist()
         computer(SetupJob("copilot", "confirm_install", installs = "npm install -g @github/copilot")); shot("12-install")
@@ -292,6 +292,43 @@ class ScreenshotTest {
         force(hub.computer, "_reach", ComputerReach.OLD); settle(); shot("17-update")
         rule.onNodeWithText("npx opencoms@latest").assertExists()
         rule.onNodeWithText("npx.cmd opencoms@latest").assertExists()
+    }
+
+    /** One Copilot to tap, then which one; linked ones share a place in the row of agents. */
+    @Test fun copilots() {
+        val github = AgentInfo("copilot", "GitHub Copilot", "copilot", "copilot", true, "copilot", "subscription")
+        val claude = AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")
+        paired()
+        force(hub, "_agents", listOf(claude))
+        show(); computer()
+        tap("Add agent"); shot("70-add-copilot")
+        rule.onNodeWithText("GitHub Copilot").assertDoesNotExist()
+        tap("Copilot"); shot("71-which-copilot")
+        rule.onAllNodesWithText("Not yet").assertCountEquals(2)
+        tap("Personal Copilot"); shot("72-copilot-personal")
+        rule.onNodeWithText("Microsoft doesn't let other apps use a personal Copilot account.", substring = true).assertExists()
+        tap("OK")
+        // This computer can't link it.
+        tap("Microsoft 365 Copilot"); shot("73-copilot-365-not-yet")
+        rule.onNodeWithText("Use my Microsoft 365 Copilot plan").assertDoesNotExist()
+        tap("OK")
+        val both = listOf(SetupVendorInfo("copilot", "linked"), SetupVendorInfo("microsoft365", "off"))
+        hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", both)); settle()
+        force(hub, "_agents", listOf(claude, github)); settle(); shot("74-one-copilot-linked")
+        rule.onNodeWithText("Not tested yet").assertExists()
+        tap("Microsoft 365 Copilot"); shot("75-copilot-365")
+        rule.onNodeWithText("Use my Microsoft 365 Copilot plan").assertExists()
+        press("Back"); rule.onNodeWithText("Which Copilot?").assertExists()
+        press("Back"); rule.onNodeWithText("Add an agent").assertExists()
+        press("Back")
+        hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", both.map { it.copy(state = "linked") }))
+        force(hub, "_agents", listOf(claude, github, AgentInfo("microsoft365", "Microsoft 365 Copilot", "microsoft365", "agent", true, "microsoft365", "subscription"))); settle()
+        tap("GitHub"); tap("GitHub"); menu("76-copilot-menu")
+        tap("Microsoft 365 Copilot"); shot("77-copilot-chosen")
+        rule.onAllNodesWithText("365").onFirst().assertExists()
+        press("Settings"); shot("78-copilots-settings")
+        rule.onNodeWithText("GitHub Copilot").assertExists()
+        rule.onNodeWithText("Microsoft 365 Copilot").assertExists()
     }
 
     @Test fun unlinkFromPhone() {

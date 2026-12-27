@@ -158,7 +158,7 @@ class Hub(private val context: Context) {
     val connections: StateFlow<List<Connection>> = _connections.asStateFlow()
 
     /** Vendors picked on the "which agents do you use?" screen. */
-    private val _picked = MutableStateFlow(prefs.getStringSet(KEY_PICKED, emptySet())!!.toSet())
+    private val _picked = MutableStateFlow(prefs.getStringSet(KEY_PICKED, emptySet())!!.map { Vendors.familyOf(it)?.id ?: it }.toSet())
     val picked: StateFlow<Set<String>> = _picked.asStateFlow()
 
     private val _onboarded = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDED, false))
@@ -200,6 +200,7 @@ class Hub(private val context: Context) {
         val paired = relay.state.value != RelayState.UNPAIRED
         return when {
             vendorId == Vendors.computer.id -> paired
+            Vendors.byId(vendorId)?.style == ApiStyle.FAMILY -> Vendors.byId(vendorId)!!.members.any { isConnected(it.id) }
             // OpenClaw etc. count only when the computer actually reports that agent.
             Vendors.byId(vendorId)?.style == ApiStyle.COMPUTER ->
                 paired && computer.vendorState(vendorId) != "off" && _agents.value.any { it.vendor == vendorId || it.kind == vendorId }
