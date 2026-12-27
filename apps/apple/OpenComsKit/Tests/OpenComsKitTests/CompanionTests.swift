@@ -1,0 +1,186 @@
+import Foundation
+import Testing
+@_spi(Tests) @testable import OpenComsKit
+
+/// Keeps it in memory.
+final class TestVault: Vault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: Data?
+    func read() -> Data? { lock.withLock { data } }
+    func write(_ data: Data?) { lock.withLock { self.data = data } }
+}
+
+private let realLink = ProcessInfo.processInfo.environment["OPENCOMS_LINK"]
+
+@MainActor
+struct CompanionTests {
+    private let secrets = TestVault()
+    private let chats = TestVault()
+
+    private func companion(paired: Bool = true) throws -> Companion {
+        if paired {
+            let (mine, theirs) = (X1.generateKeyPair(), X1.generateKeyPair())
+            // Port 9 answers nobody.
+            let p = Pairing(relayUrl: "http://127.0.0.1:9", pair: "p", token: "t", priv: mine.priv, bridgePub: theirs.pub)
+            secrets.write(try JSONEncoder().encode(p))
+        }
+        let c = Companion(secrets: secrets, chats: chats)
+        c.receive(try fixture("agents-list-primary"))
+        return c
+    }
+
+    private func fixture(_ name: String) throws -> Envelope { try Envelope.decode(Shared.fixture(name)) }
+
+    private func message(_ type: String, agent: String = "openclaw", _ json: String) throws -> Envelope {
+        let body = try JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8))
+        return Envelope(pair: "p", from: Sender.bridge, type: type, agent: agent, body: body)
+    }
+
+    @Test func anAnswerIsWrittenShownAndKept() throws {
+        let c = try companion()
+        #expect(c.contacts.map(\.name) == ["Scout", "Writer"])
+        c.send("  hello ", to: "openclaw")
+        let id = c.items[0].id
+        #expect(c.items[0].text == "hello")
+        #expect(c.doing["openclaw"] == "Sending")
+        c.receive(try message("status", #"{"state":"working","note":"Reading mail","ref":"\#(id)"}"#))
+        #expect(c.doing["openclaw"] == "Reading mail")
+        // Out of order, and one after the end.
+        c.receive(try message("msg.agent.part", #"{"replyTo":"\#(id)","seq":1,"text":"Two."}"#))
+        c.receive(try message("msg.agent.part", #"{"replyTo":"\#(id)","seq":0,"text":"One."}"#))
+        #expect(c.writing["openclaw"] == "One. Two.")
+        #expect(c.doing["openclaw"] == nil)
+        let answer = try message("msg.agent", #"{"text":"One. Two. Three.","segments":[],"summary":"One.","replyTo":"\#(id)"}"#)
+        c.receive(answer)
+        c.receive(answer)
+        c.receive(try message("msg.agent.part", #"{"replyTo":"\#(id)","seq":2,"text":"Three."}"#))
+        #expect(c.writing["openclaw"] == nil)
+        #expect(c.items.map(\.text) == ["hello", "One. Two. Three."])
+        #expect(c.unread == ["openclaw"])
+        c.showing = "openclaw"
+        #expect(c.unread == [])
+
+        let again = Companion(secrets: secrets, chats: chats)
+        #expect(again.items == c.items)
+        #expect(again.contacts == c.contacts)
+        #expect(again.link == .connecting)
+        c.deleteChats()
+        #expect(Companion(secrets: secrets, chats: chats).items == [])
+    }
+
+    @Test func aMessageThatNeverLeftSaysSoAndCanGoAgain() async throws {
+        let c = try companion()
+        c.activate()
+        c.send("hello", to: "openclaw")
+        try await until(30) { c.items[0].unsent == true }
+        #expect(c.doing["openclaw"] == nil)
+        c.resend(c.items[0])
+        #expect(c.items[0].unsent == nil)
+        #expect(c.items.count == 1)
+        c.deactivate()
+    }
+
+    @Test func anAgentsQuestionTakesTheNextWords() throws {
+        let c = try companion()
+        let later = Int64.nowMs + 60_000
+        let ask = #"{"questionId":"q1","text":"Send it?","options":["Yes","No"],"allowFreeText":true,"expiresAt":\#(later)}"#
+        c.receive(try message("ask", agent: "mcp:openclaw", ask))
+        #expect(c.items[0].agent == "openclaw", "the agent we already know")
+        #expect(c.items[0].askedBy == "mcp:openclaw")
+        c.send("yes!", to: "openclaw")
+        #expect(c.items.count == 1)
+        #expect(c.items[0].answer == "Yes")
+        #expect(!c.items[0].isOpenQuestion())
+        c.receive(try message("ask", agent: "mcp:notes", ask))
+        #expect(c.contacts.last == Contact(id: "mcp:notes", name: "Notes", online: true))
+    }
+
+    @Test func aRequestIsAnsweredOnceAndOnlyWhenAllOfItCanBeRead() throws {
+        let c = try companion()
+        c.receive(try fixture("approvals-state"))
+        var request = try #require(c.requests.first)
+        c.decide(request, allow: true)
+        #expect(c.deciding == ["plugin:1"])
+        request.canAllow = false
+        request.id = "plugin:2"
+        let state = ApprovalsStateBody(session: "a_1", access: "on", items: [request], modes: [], tools: [])
+        c.receive(try Envelope(MessageType.approvalsState, state, from: Sender.bridge))
+        #expect(c.deciding == [], "the computer said how the first one ended")
+        c.decide(request, allow: true)
+        #expect(c.deciding == [])
+        c.decide(request, allow: false)
+        #expect(c.deciding == ["plugin:2"])
+    }
+
+    @Test func aMessageItCannotReadIsPassedOver() throws {
+        let c = try companion()
+        c.receive(try message("msg.agent", #"{"text":5}"#))
+        c.receive(try message("something.new", "{}"))
+        #expect(c.items == [])
+    }
+
+    @Test func takesOnlyEncryptedCodes() throws {
+        let c = try companion(paired: false)
+        #expect(c.link == .unpaired)
+        #expect(throws: Trouble.notACode) { try c.check("hello") }
+        #expect(throws: Trouble.notEncrypted) { try c.check("opencoms://pair?r=http://192.168.1.2:8787&p=p&c=c&e=1&k=a&s=b") }
+        _ = try c.check("opencoms://pair?r=https://relay.example&p=p&c=c&e=1&k=a&s=b")
+    }
+
+    @Test func readsWhyTheRelayCannotWork() {
+        let now: Int64 = 1_734_650_000_000
+        func of(_ status: Int, _ body: String) -> Trouble? { Trouble.of(status: status, body: Data(body.utf8), now: now) }
+        #expect(of(503, #"{"error":"x","reason":"full","until":1734650000001}"#) == .relayFull(until: 1_734_650_000_001))
+        #expect(of(503, #"{"error":"x","reason":"full","until":5}"#) == .relayFull(until: nil))
+        #expect(of(429, "error code: 1027") == .relayFull(until: 1_734_652_800_000))
+        #expect(of(500, "oops") == .relayDown)
+        #expect(of(403, "{}") == nil)
+    }
+
+    /// Against the real relay and the real computer program: ci/apple-e2e.sh starts both and gives the link.
+    @Test(.enabled(if: realLink != nil, "needs ci/apple-e2e.sh"))
+    func aWholeConversationWithTheRealComputerProgram() async throws {
+        let text = try #require(realLink)
+        let c = Companion(secrets: secrets, chats: chats)
+        c.allowsPlainHttp = true
+        let code = try c.check(text)
+        try await c.pair(code, deviceName: "test")
+        c.activate()
+        try await until(20) { c.link == .online && c.contacts.contains { $0.id == "echo" } }
+        c.send("The café opens at 9.", to: "echo")
+        try await until(20) { c.items.count == 2 }
+        #expect(c.items[1].text.contains("The café opens at 9."), "\(c.items[1].text)")
+        #expect(c.items[1].replyTo == c.items[0].id)
+        #expect(c.doing == [:])
+        let kept = try JSONDecoder().decode(Pairing.self, from: #require(secrets.read()))
+        #expect(kept.proven, "the computer proves its headers, and the app remembers it")
+
+        // Back from the background, with what was kept.
+        c.deactivate()
+        let again = Companion(secrets: secrets, chats: chats)
+        again.activate()
+        again.send("Still there?", to: "echo")
+        try await until(30) { again.items.count == 4 }
+        #expect(again.trouble == nil)
+
+        do {
+            try await again.pair(code, deviceName: "test")
+            Issue.record("a code works once")
+        } catch {
+            #expect(error == .codeUsed)
+        }
+        await again.unpair()
+        #expect(again.link == .unpaired)
+        #expect(secrets.read() == nil)
+        let answer = try await RelayCalls.standard.call("GET", "\(kept.relayUrl)/v0/pairs/\(kept.pair)", token: kept.token)
+        #expect(!answer.ok, "the relay forgot this phone")
+    }
+
+    private func until(_ seconds: Double, _ done: () -> Bool, at place: SourceLocation = #_sourceLocation) async throws {
+        let end = Date().addingTimeInterval(seconds)
+        while !done() {
+            try #require(Date() < end, "took too long", sourceLocation: place)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+}

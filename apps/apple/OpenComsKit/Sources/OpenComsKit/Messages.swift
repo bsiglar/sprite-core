@@ -373,7 +373,7 @@ public struct ApprovalsDoBody: Codable, Equatable, Sendable {
 }
 
 /// Something an agent wants to do that needs the person's OK.
-public struct Approval: Codable, Equatable, Sendable {
+public struct Approval: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var seen: String
     public var agent: String?
@@ -392,6 +392,25 @@ public struct Approval: Codable, Equatable, Sendable {
     public var state: String
 
     public var isOpen: Bool { state == "open" }
+
+    /// Short enough to read whole on a card, so it can be allowed right there.
+    public var fitsOnCard: Bool {
+        let all = text ?? summary
+        return all.count <= 180 && summary.count <= 180 && all.split(separator: "\n", omittingEmptySubsequences: false).count <= 4
+            && to.reduce(0) { $0 + $1.count } <= 80 && (toCount ?? to.count) <= to.count
+    }
+
+    public var recipients: String? {
+        if to.isEmpty { return nil }
+        let more = (toCount ?? 0) - to.count
+        return to.joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
+    }
+
+    /// "4 min", then seconds in the last minute.
+    public func timeLeft(at now: Int64 = .nowMs) -> String {
+        let s = max(0, (expiresAt - now) / 1000)
+        return s >= 60 ? "\((s + 59) / 60) min" : "\(s) s"
+    }
 }
 
 public struct AgentModeInfo: Codable, Equatable, Sendable {
