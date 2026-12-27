@@ -170,7 +170,12 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
         AgentPicker(hub, contacts, contact.id, unread, ::mood, onSelect = { selected = it }, onAdd = onAdd)
 
         ApprovalBanner(elsewhere.filter { it.isOpen }) { reading = it.id }
+        AgentNewsBanner(hub, onAgent, onAdd)
 
+        val say = { text: String, files: List<Attachment> ->
+            hub.sendFromPhone(contact.id, text, files)
+            if (Build.VERSION.SDK_INT >= 33 && !hub.notifier.allowed) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         val thread = items.filter { it.agent == contact.id }
         // the reply shows itself growing, so dots only until its first words arrive
         val doing by hub.doing.collectAsStateWithLifecycle()
@@ -182,12 +187,18 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
             ) {
                 AiBadge(brand, mood(contact.id), Modifier.size(208.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(contact.name, color = Ink, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (contact.kind == "mock") contact.name else "Hi, I'm ${contact.name}", color = Ink, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
                 Text(contact.detail.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = 16.sp, textAlign = TextAlign.Center)
                 if (contact.kind == "mock") {
                     Spacer(Modifier.height(20.dp))
                     QuietButton("Connect an agent", Brand, onSettings)
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                    for (idea in FIRST_WORDS) {
+                        Spacer(Modifier.height(10.dp))
+                        SoftButton(idea) { say(idea, emptyList()) }
+                    }
                 }
             }
         } else {
@@ -220,15 +231,15 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
             hub.tts.stop()
             context.startActivity(Intent(context, TalkActivity::class.java).putExtra(TalkActivity.EXTRA_CONTACT, contact.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        Composer(contact, accent, hub.files, onTalk = talk.takeIf { contact.id != Hub.DEMO }) { text, files ->
-            hub.sendFromPhone(contact.id, text, files)
-            if (Build.VERSION.SDK_INT >= 33 && !hub.notifier.allowed) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        Composer(contact, accent, hub.files, onTalk = talk.takeIf { contact.id != Hub.DEMO }, onSend = say)
     }
     reporting?.let { ReportPage(it, contact.kind, contact.name, onBack = { reporting = null }) }
 }
 
-/** Says so when replies come in Android's own voice, on the phone or the watch. A tap opens the Voice screen. */
+/** For a chat nobody has written in yet: something any agent can answer. */
+private val FIRST_WORDS = listOf("What can you do?", "Give me an idea for dinner", "Explain black holes in one line")
+
+/** Says so when a linked voice stopped working and another one took over. A tap opens the Voice screen. */
 @Composable
 private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix: () -> Unit) {
     val center = VoiceCenter.get(LocalContext.current)
@@ -236,7 +247,8 @@ private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix
     val problem by center.problem.collectAsStateWithLifecycle()
     // conns: a key an AI is connected with also gives it a voice
     val linked = remember(contactId, settings, conns) { center.serviceFor(center.aiFor(contactId)) != null }
-    if (linked && problem == null) return
+    // Never linked is fine. Turned on without a key is left over from a link that no longer works.
+    if (if (linked) problem == null else !settings.elevenOn) return
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(Card)
             .clickable(onClickLabel = "Fix the voice", onClick = onFix).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -245,11 +257,7 @@ private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix
         Column(Modifier.weight(1f)) {
             Text(if (settings.kokoro) "Using Kokoro" else "Using the built-in voice", color = Warn, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(
-                when {
-                    linked -> problem.orEmpty()
-                    else -> "No voice is linked yet."
-                },
-                color = Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                if (linked) problem.orEmpty() else "No voice is linked yet.", color = Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -448,7 +456,10 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
     val reach by hub.computer.reach.collectAsStateWithLifecycle()
     val setup by hub.computer.state.collectAsStateWithLifecycle()
     val trouble by hub.relay.trouble.collectAsStateWithLifecycle()
+    val news by hub.agentNews.news.collectAsStateWithLifecycle()
     val (on, off) = remember(conns, relayState, agents, setup) { Vendors.all.partition { hub.isConnected(it.id) } }
+    // They stay here until they are back or the person lets them go, so nothing just vanishes.
+    val lost = off.filter { news[it.id] == AgentChange.LOST && relayState != RelayState.UNPAIRED }
     val (health, problem) = computerHealth(relayState, reach, trouble)
     KeepAsking(hub, relayState)
     val parts = rememberParts(hub)
@@ -481,13 +492,18 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
             RowDivider()
             ListRow("Recorder", "Experimental", onRecorder, leading = { Tile(Glyph.RECORD) }) { RowStatus(false) }
         }
-        if (on.isNotEmpty()) {
+        if (on.isNotEmpty() || lost.isNotEmpty()) {
             SectionLabel("Your agents")
             CardGroup {
                 on.forEachIndexed { i, v ->
                     if (i > 0) RowDivider()
                     val trouble = problem.takeIf { health == Health.BAD && hub.runsOnComputer(v.id) }
+                        ?: AgentNews.silent(setup?.vendors?.firstOrNull { it.id == v.id }, setup?.computer)?.let { AgentNews.lost(v, setup) }
                     ListRow(v.name, trouble, onClick = { onSetup(v.id) }, leading = { AiBadge(Brands.of(v.id), "idle", Modifier.size(52.dp)) }) { RowStatus(trouble == null) }
+                }
+                lost.forEachIndexed { i, v ->
+                    if (i > 0 || on.isNotEmpty()) RowDivider()
+                    ListRow(v.name, AgentNews.lost(v, setup), onClick = { onSetup(v.id) }, leading = { AiBadge(Brands.of(v.id), "idle", Modifier.size(52.dp)) }) { RowStatus(false) }
                 }
                 if (off.isNotEmpty()) {
                     RowDivider()

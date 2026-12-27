@@ -216,6 +216,12 @@ export function icon(x, name, cx, cy, size, color) {
       x.beginPath(); x.roundRect(7.92, 0, 8.16, 13.92, 4.08); x.fill();
       x.lineWidth = 2.4; x.beginPath(); x.ellipse(12, 10.8, 7.68, 7.44, 0, 0, Math.PI); x.stroke(); line(12, 18.72, 12, 22.56);
     },
+    close: () => { line(5.5, 5.5, 18.5, 18.5); line(18.5, 5.5, 5.5, 18.5); },
+    camera: () => { shut(3, 7.5, 7.5, 7.5, 9, 4.5, 15, 4.5, 16.5, 7.5, 21, 7.5, 21, 19.5, 3, 19.5); circle(12, 13, 3.5); },
+    picture: () => { box(3, 4.5, 18, 15, 2.5); line(4, 17.5, 9, 11.5, 13, 16, 15.5, 13.5, 20, 17.5); circle(15.5, 9, 1.4, true); },
+    file: () => { shut(5.5, 3, 14, 3, 18.5, 7.5, 18.5, 21, 5.5, 21); line(9, 12, 15, 12); line(9, 16, 13, 16); },
+    again: () => { arc(12, 12, 7.5, -60, 300); line(11.5, 2.5, 15.8, 5.6, 11.8, 9); },
+    bars: () => { line(6, 19, 6, 13); line(12, 19, 12, 5); line(18, 19, 18, 9); },
     star: () => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = ((-90 + i * 36) * Math.PI) / 180, r = i % 2 ? 5.4 : 12; x.lineTo(12 + r * Math.cos(a), 12 + r * Math.sin(a)); } x.fill(); },
   })[name]();
   x.restore();

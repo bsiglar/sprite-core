@@ -42,7 +42,7 @@ Nobody is building these yet. Pick one, [open an issue](https://github.com/tyler
 | Muse Code (Meta) | Ask Meta first | Its plan ["only works through the Muse Code CLI"](https://dev.meta.ai/help/subscriptions/what-is-a-muse-code-subscription), and Meta doesn't say if another app may run that. |
 | Any other in the [ACP list](https://agentclientprotocol.com/get-started/registry) | Idea | They connect the same way. Read the company's rules first. |
 
-**Already being added, please don't start:** OpenCode, Kimi Code, Microsoft 365 Copilot and the Gemini plan.
+**Already there or being added, please don't start:** OpenCode, Kimi Code, the Gemini plan and Microsoft 365 Copilot (built, waits for a test with a real account).
 
 **Please don't add:**
 

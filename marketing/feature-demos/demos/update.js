@@ -1,9 +1,9 @@
 import { onPhone, onWatch, pressed, track } from '../stage.js';
-import { dialed, ticks } from '../steps.js';
+import { dialed, strokes, ticks } from '../steps.js';
 
 const [OLD, NEW] = ['0.2.4', '0.2.5'];
-const tap = 2.3, ready = 4.9, done = 5.8, swap = 6.9, tap2 = 9.8, ready2 = 11.6, done2 = 12.4;
-const turns = [[0, 0], [8.1, 1], [8.55, 2]];
+const tap = 2.3, ready = 4.9, done = 5.8, swap = 6.9, tap2 = 10.1, ready2 = 11.6, done2 = 12.4;
+const turns = [[0, 0], [8.1, 1], [8.85, 2]];
 const updates = (t) => {
   const p = t > done;
   return {
@@ -28,7 +28,7 @@ export default {
   make() {
     this.moves = [
       { on: 'phone', t: tap, at: onPhone(updates(0), 'main'), name: 'main' },
-      { on: 'watch', t: 7.9, until: 8.9, turn: true, from: -0.46 },
+      ...strokes(turns, 'watch'),
       { on: 'watch', t: tap2, at: onWatch({ pages: [settings(0)] }, 'update'), name: 'update' },
     ];
   },

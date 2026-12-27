@@ -1,9 +1,9 @@
 import { track } from '../stage.js';
-import { dialed, ticks } from '../steps.js';
+import { dialed, strokes, ticks } from '../steps.js';
 
-const turns = [[0, 0], [2.6, 1], [3.7, 2], [4.8, 3], [7.4, 2], [7.95, 1], [8.5, 0]];
+const turns = [[0, 0], [2.6, 1], [3.7, 2], [4.8, 3], [7.4, 2], [8.15, 1], [8.9, 0]];
 const names = ['Claude', 'ChatGPT', 'Grok', 'OpenClaw'];
-const moves = [{ t: 2.35, until: 5.2, turn: true, from: -0.7 }, { t: 7.15, until: 8.85, turn: true, from: -0.7 }];
+const moves = strokes(turns);
 
 export default {
   id: 'switch', title: 'Switch agents with the dial', duration: 13, end: 10.8, colors: ['#8FE3D0', '#3CBFA6'],

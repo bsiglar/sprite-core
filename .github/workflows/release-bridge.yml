@@ -1,7 +1,6 @@
 name: Release bridge to npm
 # Publishes packages/bridge as `opencoms` on npm when a tag like opencoms-v0.1.0
-# is pushed. Needs the NPM_TOKEN repository secret (an npm granular access
-# token with read and write on the opencoms package). See docs/RELEASING.md.
+# is pushed. npm trusts this workflow (Trusted Publisher), so there is no token. See docs/RELEASING.md.
 on:
   push:
     tags: ["opencoms-v*"]
@@ -35,6 +34,4 @@ jobs:
           OPENCOMS_HOME=/tmp/smoke/home npx opencoms agents
       - name: Publish
         working-directory: packages/bridge
-        run: npm publish opencoms-*.tgz --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npx -y npm@11.21.3 publish opencoms-*.tgz --access public --provenance

@@ -10,7 +10,11 @@ One short video for each feature: this is the screen, the dial turns, this is th
 | `record` | Record, mark, stop, read it on the phone. Says "Experimental" | 18.5 |
 | `update` | One tap on the phone, one on the watch | 16 |
 | `setup` | From Get started to a hello on the watch | 29 |
-| `messages` | Who left something, tap to hear it. Its screen isn't merged yet (`claude/project-thread-2yugxe`) | 14 |
+| `messages` | Who left something, tap to hear it | 14 |
+| `pictures` | Send a picture, get a table back, then a file, and open it | 25 |
+| `modes` | Ask, Auto, Full auto and its warning, on the phone; one request on the watch | 26.4 |
+| `voices` | Pick a voice by ear, then hear three agents. Soft notes stand in for the voices | 25.4 |
+| `models` | Another model, less thinking, a quick question, and back | 25 |
 
 ## Make them
 
@@ -24,7 +28,7 @@ node render.js talk --stills 2,5.5     # only pictures at these seconds, to look
 
 `--sound` puts new sound under videos that are already in the folder, in seconds instead of minutes. `--effects` leaves the music out.
 
-`--logos cleared` (the default) shows a logo only where its owner allows it, `letters` none (contests, stores), `all` every one (drafts only). See app-screens. `--kit file` tries other devices with the same calls.
+`--logos all` (the default) shows every agent's real logo, as the project owner wants. Many owners still have to agree before a video goes public. `letters` shows none, for contests that forbid other companies' marks (Twilio, Nebius), and `cleared` only the allowed ones. `--kit file` tries other devices with the same calls.
 
 ## Change them
 

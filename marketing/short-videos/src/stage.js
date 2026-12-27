@@ -7,6 +7,8 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a,
 /** 0 to 1 while t runs from `at` for `d` seconds. */
 export const part = (t, at, d) => clamp((t - at) / d);
 export const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+/** 0 to 1 and back: arrives at `from` after `d` seconds on the way, and leaves at `to`. */
+export const held = (t, from, to, d = .5, away = d) => ease(part(t, from - d, d)) * (1 - ease(part(t, to, away)));
 export const out = k => 1 - Math.pow(1 - k, 3), into = k => k * k * k;
 export const back = (k, s = 1.4) => k <= 0 ? 0 : 1 + (s + 1) * Math.pow(k - 1, 3) + s * Math.pow(k - 1, 2);
 export const spring = k => k <= 0 ? 0 : k >= 1 ? 1 : Math.pow(2, -9 * k) * Math.sin((k * 8 - .75) * 2 * Math.PI / 3) + 1;
