@@ -42,7 +42,11 @@ export class BodyCrypto {
       if ((b as { h?: string }).h !== undefined) {
         if (!this.proves) {
           this.proves = true;
-          this.onProves?.();
+          try {
+            this.onProves?.();
+          } catch {
+            // It couldn't be saved. The message itself is fine, and the next start learns this again.
+          }
         }
       } else if (this.proves && !NO_AGENT.test(env.type)) throw new Error(`refusing ${env.type}: nothing proves which agent it is for`);
       return { ...env, body };
