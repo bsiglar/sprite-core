@@ -42,6 +42,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 
@@ -64,7 +65,10 @@ data class ChatItem(
     val missed: Boolean = false,
     /** The question in this message, and who asked it: the answer goes back to exactly that agent. */
     val ask: AskBody? = null,
+    /** also who wrote it, or whom the person answered, when [via] is set */
     val askedBy: String? = null,
+    /** Where this AI wrote from, or where the person's reply went, when that isn't the computer: "Duet". */
+    val via: String? = null,
     /** what the person answered */
     val answer: String? = null,
 ) {
@@ -362,9 +366,9 @@ class Hub(private val context: Context) {
     }
 
     fun unpair() {
-        val stop = computer.stopStarting() ?: return forgetComputer()
+        val stop = computer.stopAll().ifEmpty { return forgetComputer() }
         scope.launch {
-            withTimeoutOrNull(3_000) { sendToComputer(Types.SETUP_DO, stop) }
+            withTimeoutOrNull(3_000) { stop.forEach { sendToComputer(Types.SETUP_DO, it) } }
             forgetComputer()
         }
     }
@@ -396,10 +400,25 @@ class Hub(private val context: Context) {
         if (!isConnector(agentId)) return PC + (agentId ?: "agent")
         val who = agentId!!.substringAfter(':', "")
         val known = _agents.value.filter { who.isNotEmpty() && (it.id == who || it.vendor == who || it.kind == who) }
-        return PC + ((known.firstOrNull { it.id == who || it.primary == true } ?: known.firstOrNull())?.id ?: agentId)
+        (known.firstOrNull { it.id == who || it.primary == true } ?: known.firstOrNull())?.let { return PC + it.id }
+        return if (_connections.value.any { it.vendor == who }) who else PC + agentId
     }
 
-    private fun onRelayEnvelope(env: Envelope) {
+    /**
+     * Where this agent wrote from, null when a plain reply in its chat reaches it anyway. That is so for OpenClaw and the
+     * others the person runs: the one that writes through the relay's address is the one on the computer.
+     */
+    private fun viaOf(agentId: String?, said: String?, character: String): String? {
+        if (!isConnector(agentId)) return null
+        val label = said?.trim()?.take(VIA_LENGTH)?.ifEmpty { null }
+        return when {
+            character == PC + agentId -> label
+            Vendors.byId(agentId!!.substringAfter(':', ""))?.style == ApiStyle.COMPUTER -> null
+            else -> label ?: ELSEWHERE
+        }
+    }
+
+    internal fun onRelayEnvelope(env: Envelope) {
         if (env.from == Senders.BRIDGE) computer.onHeard()
         when (env.type) {
             Types.AGENTS_LIST_RESULT -> {
@@ -472,15 +491,22 @@ class Hub(private val context: Context) {
                 inbox.dropPart(ChatItem.PART + body.replyTo)
                 val kind = Inbox.kindOf(body.replyTo)
                 val sent = body.attachments.orEmpty().map { it.copy(thumb = null) }
-                val item = ChatItem(env.id, character, false, body.text, "computer", reply = body.copy(attachments = null), kind = kind, attachments = sent, problem = problem?.let(Problems::tidy))
+                val via = viaOf(env.agent, body.via, character)
+                val item = ChatItem(
+                    env.id, character, false, body.text, "computer", reply = body.copy(attachments = null), kind = kind, attachments = sent, problem = problem?.let(Problems::tidy),
+                    askedBy = env.agent.takeIf { via != null }, via = via,
+                )
                 val why = body.urgent?.trim()?.take(80)?.ifEmpty { null }
                 var rang = false
                 if (!arrived(item, onWatch = p?.fromWatch == true, urgent = why, onRing = { rang = true })) return
                 files.expect(sent)
                 // The watch rings only together with the phone, which knows who may.
-                val out = env.copy(agent = character, from = Senders.PHONE, body = if (rang) content else JsonObject(content - "urgent"))
-                val speaking = parts.hasSpoken(body.replyTo) && body.replyTo !in silent
-                val unspoken = body.replyTo in silent || elsewhere(character)
+                val shown = JsonObject(if (via == null) content - "via" else content + ("via" to JsonPrimitive(via)))
+                val out = env.copy(agent = character, from = Senders.PHONE, body = if (rang) shown else JsonObject(shown - "urgent"))
+                // A message that answers nothing has no replyTo, and this set throws when asked for null.
+                val hushed = body.replyTo?.let { it in silent } == true
+                val speaking = parts.hasSpoken(body.replyTo) && !hushed
+                val unspoken = hushed || elsewhere(character)
                 val quiet = !speaking && nobodyWaits(body.replyTo, character)
                 body.replyTo?.let { silent -= it }
                 val tail = parts.onFinal(body.replyTo, body.spoken)
@@ -500,9 +526,10 @@ class Hub(private val context: Context) {
                 val a = env.bodyAs<AskBody>()
                 val character = characterForAgent(env.agent)
                 val text = a.text + (a.options?.takeIf { it.isNotEmpty() }?.let { " Options: " + it.joinToString(", ") + "." } ?: "")
-                val body = Emotions.reply("<<<surprised>>> $text")
+                val via = viaOf(env.agent, a.via, character)
+                val body = Emotions.reply("<<<surprised>>> $text").copy(via = via)
                 val shown = Emotions.reply("<<<surprised>>> ${a.text}")
-                val item = ChatItem(env.id, character, false, a.text, "computer", reply = shown, kind = InboxKind.QUESTION, ask = a, askedBy = env.agent)
+                val item = ChatItem(env.id, character, false, a.text, "computer", reply = shown, kind = InboxKind.QUESTION, ask = a, askedBy = env.agent, via = via)
                 if (!arrived(item)) return
                 scope.launch {
                     seenHere(item)
@@ -573,11 +600,24 @@ class Hub(private val context: Context) {
         watchSender.send(Envelope.make(Types.FILE_PART, part, from = Senders.PHONE), node, announce = true)
     }
 
-    /** Typed on the phone. */
-    fun sendFromPhone(agentId: String, text: String, attachments: List<Attachment> = emptyList()) {
-        val body = MsgUserBody(text = text, attachments = attachments.ifEmpty { null }, shows = Protocol.SHOWS)
+    /** Typed on the phone. [replyTo]: the message it answers, which decides where it goes when an AI writes from several places. */
+    fun sendFromPhone(agentId: String, text: String, attachments: List<Attachment> = emptyList(), replyTo: String? = null) {
+        val body = MsgUserBody(text = text, replyTo = replyTo, attachments = attachments.ifEmpty { null }, shows = Protocol.SHOWS)
         val env = Envelope.make(Types.MSG_USER, body, from = Senders.PHONE, agent = agentId)
         handle(env, sourceNode = null)
+    }
+
+    /** Rings once, a moment later so that there's time to lock the phone. Not one of the day's calls. */
+    fun tryCall(contact: Contact) {
+        scope.launch {
+            delay(TRY_CALL_MS)
+            val body = Emotions.reply("<<<happy>>> This is a test call.").copy(urgent = "Just a test")
+            val env = Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = contact.id)
+            inbox.add(ChatItem(env.id, contact.id, false, body.text, "phone", reply = body, kind = InboxKind.NOTE), unread = true)
+            urgent.ring(contact, "Just a test")
+            introduce(contact.id)
+            watchSender.send(env, null, announce = true)
+        }
     }
 
     /** Push a sample agent message to the watch, to test notifications without talking. */
@@ -621,7 +661,8 @@ class Hub(private val context: Context) {
         val text = said.text.orEmpty()
         val fromWatch = env.from == Senders.WATCH
         // The agent waits for an answer to its question, so that is what the next words are.
-        val question = items.value.lastOrNull { it.agent == agentId && !it.fromUser && !it.isPart && it.problem == null }?.takeIf { it.isOpenQuestion() }
+        val about = said.replyTo?.let { id -> items.value.lastOrNull { it.id == id && it.agent == agentId && !it.fromUser } }
+        val question = (about ?: items.value.lastOrNull { it.agent == agentId && !it.fromUser && !it.isPart && it.problem == null })?.takeIf { it.isOpenQuestion() }
         if (question != null && text.isNotBlank() && said.attachments.isNullOrEmpty()) {
             _busy.update { it + agentId }
             scope.launch {
@@ -639,18 +680,19 @@ class Hub(private val context: Context) {
             }
             return
         }
-        val history = items.value.filter { it.agent == agentId && it.problem == null }.map { Turn(it.fromUser, it.text) }
-        inbox.add(ChatItem(env.id, agentId, true, text, env.from, attachments = said.attachments.orEmpty()))
+        // Written by the same AI somewhere else, so the one on the computer never hears of it.
+        val away = about?.takeIf { it.via != null && it.askedBy != null }
+        val history = items.value.filter { it.agent == agentId && it.problem == null && it.via == null }.map { Turn(it.fromUser, it.text) }
+        inbox.add(ChatItem(env.id, agentId, true, text, env.from, attachments = said.attachments.orEmpty(), askedBy = away?.askedBy, via = away?.via))
         _busy.update { it + agentId }
         scope.launch {
-            val relayAgent = relayAgentFor(agentId)
+            val relayAgent = if (away != null) null else relayAgentFor(agentId)
             val relayPair = relay.pair
+            val connector = away?.askedBy ?: agentId.removePrefix(PC).takeIf { relayAgent == null && isConnector(it) }
             // It reads this whenever it runs next, so nobody waits for the answer here.
-            if (relayPair != null && relayAgent == null && isConnector(agentId.removePrefix(PC)) &&
-                relay.send(env.copy(pair = relayPair, from = Senders.PHONE, agent = agentId.removePrefix(PC)))
-            ) {
+            if (relayPair != null && connector != null && relay.send(env.copy(pair = relayPair, from = Senders.PHONE, agent = connector))) {
                 _busy.update { it - agentId }
-                if (fromWatch) watchSender.send(status(agentId, StatusStates.DONE, env.id), sourceNode)
+                if (fromWatch) watchSender.send(status(agentId, StatusStates.DONE, env.id, away?.via?.let { "Sent to $it" }), sourceNode)
                 return@launch
             }
             if (relayAgent != null && relayPair != null) {
@@ -674,7 +716,8 @@ class Hub(private val context: Context) {
             var problem: String? = null
             val body = try {
                 // Only the demo makes answers up.
-                if (agentId.startsWith(PC)) (relay.trouble.value ?: Problems.COMPUTER_AWAY).reply(env.id)
+                if (away != null) NOT_SENT.reply(env.id)
+                else if (agentId.startsWith(PC)) (relay.trouble.value ?: Problems.COMPUTER_AWAY).reply(env.id)
                 else Emotions.reply(backendFor(agentId).reply(Cast.byId(agentId), history, text), replyTo = env.id)
             } catch (e: Exception) {
                 Log.w(TAG, "backend failed", e)
@@ -713,8 +756,8 @@ class Hub(private val context: Context) {
         inbox.markAllRead()
     }
 
-    private fun status(agent: String, state: String, ref: String) =
-        Envelope.make(Types.STATUS, StatusBody(state = state, ref = ref), from = Senders.PHONE, agent = agent)
+    private fun status(agent: String, state: String, ref: String, note: String? = null) =
+        Envelope.make(Types.STATUS, StatusBody(state = state, note = note, ref = ref), from = Senders.PHONE, agent = agent)
 
     /** Saves an AI's message, and says so unless the person sees or hears it already. False if it came before. */
     private fun arrived(item: ChatItem, onWatch: Boolean = false, urgent: String? = null, onRing: () -> Unit = {}): Boolean {
@@ -724,10 +767,11 @@ class Hub(private val context: Context) {
         if (!seen) {
             val contact = contacts().firstOrNull { it.id == item.agent }
             val name = contact?.name ?: Brands.of(item.agent.removePrefix(PC)).name
+            val from = named(name, item.via)
             val rings = urgent != null && contact != null && this.urgent.mayRing(item.agent)
-            notifier.notify(item.agent, name, item.reply?.summary?.ifBlank { null } ?: item.text, Notifier.openChat(context, item.agent), silent = rings)
+            notifier.notify(item.agent, from, item.reply?.summary?.ifBlank { null } ?: item.text, Notifier.openChat(context, item.agent), silent = rings)
             if (rings) {
-                this.urgent.ring(contact!!, urgent!!)
+                this.urgent.ring(contact!!.copy(name = from), urgent!!)
                 onRing()
             }
         }
@@ -738,8 +782,22 @@ class Hub(private val context: Context) {
         /** "mcp" or "mcp:<name>": an agent that uses the relay's own address for agents. */
         fun isConnector(agentId: String?) = agentId == "mcp" || agentId?.startsWith("mcp:") == true
 
+        /** Another chat of the same AI, when it didn't say which. */
+        internal const val ELSEWHERE = "another chat"
+        private const val VIA_LENGTH = 24
+        internal const val TRY_CALL_MS = 5_000L
+
+        internal fun named(name: String, via: String?) = if (via == null) name else "$name · $via"
+
+        /** The message a reply answers when the last words in this chat were with the AI somewhere else. Null: the computer's agent is next. */
+        internal fun fromElsewhere(thread: List<ChatItem>): ChatItem? {
+            val last = thread.lastOrNull { !it.isPart && it.problem == null }?.takeIf { it.via != null } ?: return null
+            return if (!last.fromUser) last else thread.lastOrNull { !it.fromUser && it.via != null && it.askedBy == last.askedBy }
+        }
+
         internal fun mayGetRecordings(contactId: String) = contactId != DEMO && !isConnector(contactId.removePrefix(PC))
 
+        private val NOT_SENT = Problem("Your reply wasn't sent.", listOf("Check your phone's internet.", "Then send it again."))
         private val NOT_ANSWERED = Problem("Your answer wasn't sent.", listOf("Check your phone's internet.", "Then answer again."))
 
         const val TAG = "OpenComsHub"

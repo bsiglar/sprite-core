@@ -122,7 +122,7 @@ private sealed interface Screen {
     data object Details : Screen
     data class Voice(val from: Screen) : Screen
     data object Updates : Screen
-    data object Urgent : Screen
+    data class Calls(val from: Screen) : Screen
     data object Privacy : Screen
     data class Recorder(val from: Screen) : Screen
 }
@@ -145,6 +145,8 @@ fun PhoneRoot(
 
     /** the AI tapped in the inbox */
     var picked by remember { mutableStateOf<String?>(null) }
+    /** and the message to answer */
+    var replyTo by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openChat, openAsk) { if ((openChat != null || openAsk != null) && onboarded) screen = Screen.Home }
 
     LaunchedEffect(openRecorder) {
@@ -165,7 +167,8 @@ fun PhoneRoot(
         Screen.Settings, Screen.Inbox -> Screen.Home
         Screen.Details -> Screen.Settings
         is Screen.Voice -> s.from
-        Screen.Updates, Screen.Urgent, Screen.Privacy -> Screen.Settings
+        is Screen.Calls -> s.from
+        Screen.Updates, Screen.Privacy -> Screen.Settings
         is Screen.Recorder -> s.from
     }
     BackHandler(enabled = backFrom(screen) != null) { backFrom(screen)?.let { screen = it } }
@@ -213,20 +216,32 @@ fun PhoneRoot(
                     }
                 }
                 is Screen.Add -> AddAgentScreen(hub, back, onReach = { screen = Screen.Reach(it, s) }) { screen = Screen.Setup(it, s) }
-                is Screen.Reach -> ReachScreen(Reach.byId(s.agent), hub.relay::agentAddress, back)
+                is Screen.Reach -> {
+                    val setup by hub.computer.state.collectAsStateWithLifecycle()
+                    val health by hub.computer.reach.collectAsStateWithLifecycle()
+                    // One that isn't answering, or is too old for this, isn't offered.
+                    val there = setup?.takeIf { it.control == "ok" && health == ComputerReach.READY }
+                    ReachScreen(
+                        Reach.byId(s.agent),
+                        { renew -> hub.relay.agentAddress(renew).onSuccess { if (renew) hub.computer.addressReplaced() } },
+                        back,
+                        onComputer = there?.reach?.let { r -> OnComputer(there.computer ?: "your computer", r.note, hub.computer::openPage) },
+                    )
+                }
                 is Screen.Watch -> WatchScreen(hub, back, onboarding = !onboarded) {
                     hub.setOnboarded(true)
                     screen = if (s.from == Screen.Link) Screen.Home else s.from
                 }
-                Screen.Home -> HomeScreen(hub, openChat ?: picked, { viewing = null; onChatOpened(); picked = null }, onInbox = { screen = Screen.Inbox }, onSettings = { screen = Screen.Settings }, onAdd = { screen = Screen.Add(Screen.Home) }, onWatch = { screen = Screen.Watch(Screen.Home) }, onVoice = { screen = Screen.Voice(Screen.Home) }, onView = { viewing = it }, onAgent = { screen = Screen.Setup(it) }, openAsk = openAsk, onAskOpened = { viewing = null; onAskOpened() }, onRecorder = { screen = Screen.Recorder(Screen.Home) })
-                Screen.Inbox -> InboxScreen(hub, back, onView = { viewing = it }) {
-                    picked = it
+                Screen.Home -> HomeScreen(hub, openChat ?: picked, { viewing = null; onChatOpened(); picked = null }, onInbox = { screen = Screen.Inbox }, onSettings = { screen = Screen.Settings }, onAdd = { screen = Screen.Add(Screen.Home) }, onWatch = { screen = Screen.Watch(Screen.Home) }, onVoice = { screen = Screen.Voice(Screen.Home) }, onCalls = { screen = Screen.Calls(Screen.Home) }, replyTo = replyTo, onReplying = { replyTo = null }, onView = { viewing = it }, onAgent = { screen = Screen.Setup(it) }, openAsk = openAsk, onAskOpened = { viewing = null; onAskOpened() }, onRecorder = { screen = Screen.Recorder(Screen.Home) })
+                Screen.Inbox -> InboxScreen(hub, back, onView = { viewing = it }) { id, message ->
+                    picked = id
+                    replyTo = message
                     screen = Screen.Home
                 }
                 Screen.Details -> ConnectionDetailsScreen(hub, back)
                 is Screen.Voice -> VoiceSettingsScreen(hub, back)
                 Screen.Updates -> UpdateScreen(hub, back)
-                Screen.Urgent -> UrgentSettingsScreen(hub, back)
+                is Screen.Calls -> CallsScreen(hub, back) { screen = Screen.Reach(it, s) }
                 Screen.Privacy -> PrivacyScreen(hub, back)
                 is Screen.Recorder -> RecorderScreen(hub.recorder, linked = hub.recorder.canTranscribe(), agents = hub.askable(), onAsk = { who, question, files ->
                     hub.sendFromPhone(who.id, if (files.isEmpty() || "file" in who.takes) question else question + files.joinToString("") { "\n\n${it.second}" }, if ("file" in who.takes) files.map { (name, text) -> hub.files.offer(name, text) } else emptyList())
@@ -241,7 +256,7 @@ fun PhoneRoot(
                     onWatch = { screen = Screen.Watch(Screen.Settings) },
                     onVoice = { screen = Screen.Voice(Screen.Settings) },
                     onUpdates = { screen = Screen.Updates },
-                    onUrgent = { screen = Screen.Urgent },
+                    onCalls = { screen = Screen.Calls(Screen.Settings) },
                     onPrivacy = { screen = Screen.Privacy },
                     onRecorder = { screen = Screen.Recorder(Screen.Settings) },
                     onRestart = {

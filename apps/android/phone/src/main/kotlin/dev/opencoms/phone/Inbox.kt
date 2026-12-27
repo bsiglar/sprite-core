@@ -35,6 +35,8 @@ data class InboxItem(
     val missed: Boolean = false,
     /** why it couldn't wait */
     val urgent: String? = null,
+    /** where it wrote from, when not from the computer */
+    val via: String? = null,
 ) {
     /** A quick answer the person watched arrive is part of a chat, not mail. */
     val isMail: Boolean get() = missed || kind != InboxKind.REPLY
@@ -219,7 +221,7 @@ class Inbox(private val file: File, private val scope: CoroutineScope) {
 
         private fun listed(chats: List<ChatItem>, unread: Set<String>) =
             chats.filter { !it.fromUser && !it.isPart }
-                .map { InboxItem(it.id, it.agent, it.text, it.reply?.summary?.ifBlank { null } ?: it.text, it.ts, it.id !in unread, it.kind, it.missed, it.reply?.urgent) }
+                .map { InboxItem(it.id, it.agent, it.text, it.reply?.summary?.ifBlank { null } ?: it.text, it.ts, it.id !in unread, it.kind, it.missed, it.reply?.urgent, it.via) }
                 .asReversed()
 
         /** What an AI's message is, from the message it answers, whose id says when it was sent. */
