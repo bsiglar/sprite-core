@@ -2,3 +2,4 @@ packages:
   - "packages/*"
   - "characters"
   - "marketing/website"
+  - "docs/code-map"

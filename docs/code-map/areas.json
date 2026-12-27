@@ -1,0 +1,40 @@
+{
+  "name": "OpenComs",
+  "repo": "https://github.com/tylerwarburton/sprite-core",
+  "areas": [
+    { "id": "watch", "name": "Watch app", "step": 1, "at": ["apps/android/wear/"], "about": "What you hold, tap and hear on the wrist. It sends your words to the phone and shows what comes back.", "start": "apps/android/wear/src/main/kotlin/dev/opencoms/wear/WatchApp.kt" },
+    { "id": "phone", "name": "Phone app", "step": 2, "at": ["apps/android/phone/"], "about": "The middle of everything: it picks who answers, keeps the chats, speaks replies, and sets up the watch and the computer.", "start": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Hub.kt" },
+    { "id": "relay", "name": "Relay", "step": 3, "at": ["packages/relay/"], "about": "A small mailbox on the internet between phone and computer. It passes on encrypted messages and wakes the phone.", "start": "packages/relay/src/hub.ts" },
+    { "id": "bridge", "name": "Bridge", "step": 4, "at": ["packages/bridge/"], "about": "The program on your computer, npx opencoms. It hands each message to the right AI and sends the answer back.", "start": "packages/bridge/src/bridge.ts" },
+    { "id": "protocol", "name": "Messages", "at": ["packages/protocol/", "apps/android/protocol/"], "about": "The language they all speak, once in TypeScript and once in Kotlin. A change here lands first, in its own pull request.", "start": "packages/protocol/src/types.ts" },
+    { "id": "ui", "name": "Shared by phone and watch", "at": ["apps/android/ui/"], "about": "The badges, playing a reply out loud, and the core of the recorder.", "start": "apps/android/ui/src/main/kotlin/dev/opencoms/ui/AiBadge.kt" },
+    { "id": "apple", "name": "iPhone and Apple Watch", "at": ["apps/apple/"], "about": "Just started: the messages in Swift. No app yet.", "start": "apps/apple/README.md" },
+    { "id": "characters", "name": "Logos", "at": ["characters/"], "about": "Each AI's logo, colors and way of answering. Several files in the apps are made from these.", "start": "characters/README.md" },
+    { "id": "guides", "name": "Guides and checks", "at": ["docs/", "ci/", ".github/", "scripts/", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md", "SECURITY.md", "SPEC.md", "biome.json", "package.json", "pnpm-workspace.yaml", "apps/android/build.gradle.kts", "apps/android/settings.gradle.kts"], "about": "How to contribute, the contract between all parts, and what runs on every pull request.", "start": "CONTRIBUTING.md" },
+    { "id": "marketing", "name": "Website and videos", "extra": true, "at": ["marketing/"], "about": "The website, films, posts and press kit.", "start": "marketing/README.md" },
+    { "id": "contests", "name": "Contests", "extra": true, "at": ["contests/"], "about": "Entries for hackathons.", "start": "contests/README.md" }
+  ],
+  "tour": [
+    { "at": "apps/android/wear/src/main/kotlin/dev/opencoms/wear/WatchActivity.kt", "part": "startTalking", "say": "You hold the watch and talk. The microphone opens." },
+    { "at": "apps/android/wear/src/main/kotlin/dev/opencoms/wear/WatchApp.kt", "part": "sendText", "say": "Your words, now text, go to the phone. The watch shows that it is waiting." },
+    { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Hub.kt", "part": "onUserMessage", "say": "The phone keeps the message, works out which AI it is for, and tells the watch it has it." },
+    { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/RelayLink.kt", "part": "send", "say": "It encrypts the message and sends it over the internet." },
+    { "at": "packages/relay/src/hub.ts", "part": "accept", "say": "The relay passes it on, or keeps it until the computer is back. It sees where the message goes, not what it says." },
+    { "at": "packages/bridge/src/link.ts", "part": "onFrame", "say": "The computer receives it and makes sure the same message never runs twice." },
+    { "at": "packages/bridge/src/bridge.ts", "part": "onUserMessage", "say": "The bridge finds the AI and gives it the message with the chat so far." },
+    { "at": "packages/bridge/src/adapters/claude-code.ts", "part": "send", "say": "An adapter talks to the AI itself, here Claude. Every AI has its own adapter next to it." },
+    { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Hub.kt", "part": "onRelayEnvelope", "say": "The answer comes back the same way. The phone keeps it and speaks it if you asked there." },
+    { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/WatchSender.kt", "part": "send", "say": "If you asked on the watch, it goes on to your wrist." }
+  ],
+  "tasks": [
+    { "say": "Add an AI", "at": ["packages/bridge/src/adapters/acp-agents.ts", "packages/bridge/src/adapters/types.ts", "packages/bridge/src/adapters/index.ts", "packages/bridge/src/accounts/index.ts", "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Vendors.kt"] },
+    { "say": "Change a message type", "at": ["SPEC.md", "packages/protocol/src/types.ts", "apps/android/protocol/src/main/kotlin/dev/opencoms/protocol/Protocol.kt"] },
+    { "say": "Change allow and deny", "at": ["packages/bridge/src/approvals.ts", "packages/bridge/src/openclaw-approvals.ts", "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Approvals.kt", "apps/android/wear/src/main/kotlin/dev/opencoms/wear/ApprovalPage.kt"] },
+    { "say": "Change what the watch shows", "at": ["apps/android/wear/src/main/kotlin/dev/opencoms/wear/TalkPage.kt", "apps/android/wear/src/main/kotlin/dev/opencoms/wear/ReplyView.kt", "apps/android/wear/src/main/kotlin/dev/opencoms/wear/Viewer.kt"] },
+    { "say": "Change setup and linking", "at": ["packages/bridge/src/setup.ts", "packages/bridge/src/accounts/index.ts", "apps/android/phone/src/main/kotlin/dev/opencoms/phone/SetupScreens.kt"] },
+    { "say": "Change the voices", "at": ["apps/android/phone/src/main/kotlin/dev/opencoms/phone/Speaker.kt", "apps/android/phone/src/main/kotlin/dev/opencoms/phone/VoiceCenter.kt", "apps/android/ui/src/main/kotlin/dev/opencoms/ui/VoiceAudio.kt"] },
+    { "say": "Change the relay", "at": ["packages/relay/src/hub.ts", "packages/relay/worker/worker.ts", "packages/relay/README.md"] },
+    { "say": "Fix the recorder", "at": ["apps/android/ui/src/main/kotlin/dev/opencoms/ui/RecorderCore.kt", "apps/android/wear/src/main/kotlin/dev/opencoms/wear/Recorder.kt", "apps/android/phone/src/main/kotlin/dev/opencoms/phone/PhoneRecorder.kt"] }
+  ],
+  "tries": ["how does pairing work", "encrypt", "where are replies spoken", "ClaudeCodeAdapter"]
+}

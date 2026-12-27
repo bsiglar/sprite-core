@@ -44,7 +44,7 @@ graphify query "how does pairing work"           # a starting point for a questi
 
 No uv? Windows: `winget install astral-sh.uv`. Mac or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then open a new terminal.
 
-The map lands in `graphify-out/`, which git ignores: it changes with every commit, so build it, don't commit it. `graphify-out/graph.html` is the same map for people. It reads some Kotlin files only partly and warns when it does; search those with grep as well, and trust the code over the map.
+The map lands in `graphify-out/`, which git ignores: it changes with every commit, so build it, don't commit it. For people, `pnpm code-map` makes `graphify-out/code-map.html`, a site to look around in ([docs/code-map](docs/code-map/README.md)). It reads some Kotlin files only partly and warns when it does; search those with grep as well, and trust the code over the map.
 
 ## Check your work
 
