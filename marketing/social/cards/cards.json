@@ -1,7 +1,7 @@
 [
-  {"name": "1-cover", "title": "All your AI agents on your watch.", "art": "faces", "brand": true, "alt": "Three watches side by side, each filled with an agent's letters: GPT for ChatGPT, C for Claude, OC for OpenClaw."},
+  {"name": "1-cover", "title": "All your AI agents on your watch.", "art": "faces", "brand": true, "alt": "Four watches, each filled with an agent's logo: a large one with Claude, and below it ChatGPT, Grok and OpenClaw."},
   {"name": "2-hold", "title": "Hold. Ask.\nLet go.", "sub": "The answer comes back as voice and text.", "art": "answer", "alt": "A watch showing the answer to a question about today's calendar: Two things left today, a dentist visit at 3, and dinner with Sam at 7."},
-  {"name": "3-dial", "title": "Turn the dial\nfor the next one.", "sub": "Claude, ChatGPT, Grok, OpenClaw.", "art": "dial", "alt": "A watch showing Grok's page, with the pages of Claude and ChatGPT to its left and right."},
+  {"name": "3-dial", "title": "Turn the dial\nfor the next one.", "sub": "Claude, ChatGPT, Grok, OpenClaw.", "art": "dial", "alt": "A watch showing Grok's logo, between two smaller ones with Claude's and ChatGPT's."},
   {"name": "4-allow", "title": "They can\nask first.", "sub": "You read it. You say yes or no.", "art": "allow", "alt": "Two watches. One shows an email an agent wants to send, the other the buttons Deny, Allow and Later."},
   {"name": "5-inbox", "title": "They message you\nwhen it's done.", "art": "inbox", "alt": "A phone showing the OpenComs inbox, with messages from Claude, ChatGPT and OpenClaw."},
   {"name": "6-setup", "title": "One command.\nOne scan.", "sub": "Open source. Android and Wear OS, early test version.", "art": "setup", "brand": true, "alt": "The command npx opencoms, and a phone ready to scan the code it prints."},

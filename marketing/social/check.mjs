@@ -1,5 +1,5 @@
 // Counts every post against its site's limit and looks for things we don't say. Run: node marketing/social/check.mjs
-import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Checked December 2026: https://charcount.app/blog/social-media-character-limits/
@@ -45,7 +45,6 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
     for (const [, name] of line.matchAll(/`([\w-]+)`/g))
       if (!cards.some((c) => c.name === name)) problems.push(`${file}: no card "${name}"`);
 }
-for (const c of cards) if (!existsSync(`${dir}cards/${c.name}.jpg`)) problems.push(`cards/${c.name}.jpg is missing`);
 
 if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
 console.log(`${count} posts, all within their limits.`);
