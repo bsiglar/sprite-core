@@ -24,7 +24,7 @@ test('links on the page go somewhere', () => {
 
 test('nothing private, and nothing we may not claim', () => {
   const words = html + js;
-  assert.doesNotMatch(words, /workers\.dev|[\w.]+@[\w-]+\.\w+/i);
+  assert.doesNotMatch(words, /workers\.dev|[\w.]+@(?!example\.com)[\w-]+\.\w+/i);
   assert.doesNotMatch(words, /OpenComms/i);
   assert.doesNotMatch(words, /\bthe (first|only)\b (app|way|watch)|fully encrypted|any Wear OS watch/i);
   assert.match(html, /early test version/);

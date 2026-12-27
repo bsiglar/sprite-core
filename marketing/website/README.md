@@ -7,7 +7,7 @@ One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a 
 | What | Where |
 |---|---|
 | Launch video | `media/launch.mp4` (16:9, up to 4 MB) and its still, `media/launch.webp`. From [`../launch-video`](../launch-video), the version with letters. No video: delete the `<figure>` in `index.html`. |
-| Short films behind the play buttons | `media/approve.mp4`, `messages.mp4`, `record.mp4`, `setup.mp4` (9:16, up to 1.5 MB), from [`../feature-demos`](../feature-demos) (`node render.js approve messages record setup --tall`). They load only when someone plays them. |
+| Short films behind the play buttons | `media/approve.mp4`, `messages.mp4`, `record.mp4`, `setup.mp4` (9:16, up to 1.5 MB), from [`../feature-demos`](../feature-demos) (`node render.js approve messages record setup --tall --logos cleared`). They load only when someone plays them. |
 | Watches | `img/dial-body.webp` and `img/dial-ring.webp` (the big one, its ring turns), `img/slim.webp`, `img/pebble.webp`. `tools/watches.py` draws them with the [3D kit](../kit). |
 | What the watches and phone show | `site.js`. The screens are drawn by the page, so they stay sharp. |
 | Agents and sample conversations | the list at the top of `site.js` |
