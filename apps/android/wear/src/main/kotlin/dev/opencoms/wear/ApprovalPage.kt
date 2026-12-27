@@ -84,11 +84,11 @@ internal fun ApprovalPage(a: Approval, brand: AiBrand, note: String?, onAnswer: 
         val below = 30.dp
         if (reading) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = d * 0.11f).padding(top = d * 0.09f, bottom = buttons + below + 24.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = d * 0.11f).padding(top = d * 0.09f, bottom = buttons + below + 34.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(a.title, color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = d * 0.66f))
-                recipients(a)?.let { Text(it, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
+                recipients(a)?.let { Text(it, color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
                 about(a)?.let { Text(it, color = Muted, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
                 // Before the text: a long one is easier to read there.
                 PhoneButton(onPhone)
@@ -107,7 +107,7 @@ internal fun ApprovalPage(a: Approval, brand: AiBrand, note: String?, onAnswer: 
                     Spacer(Modifier.width(5.dp))
                     Text(a.agentName, color = Amber, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Request(a, d) { cut = true }
+                Request(a, d, cut) { cut = true }
                 val line = note ?: if (!a.canAllow) "Can't show all of it" else if (cut) "Read all" else null
                 if (line != null) Text(
                     line, color = if (note == null && a.canAllow) Accent else Muted, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
@@ -135,23 +135,25 @@ internal fun ApprovalPage(a: Approval, brand: AiBrand, note: String?, onAnswer: 
 
 /** As much of the request as fits above the buttons. [onCut] when that isn't all of it. */
 @Composable
-private fun ColumnScope.Request(a: Approval, d: Dp, onCut: () -> Unit) {
+private fun ColumnScope.Request(a: Approval, d: Dp, cut: Boolean, onCut: () -> Unit) {
+    val small = d < 205.dp
     val whole: (TextLayoutResult) -> Unit = { if (it.hasVisualOverflow) onCut() }
     Column(Modifier.weight(1f).padding(horizontal = d * 0.09f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(a.title, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = whole)
+        Text(a.title, color = Color.White, fontSize = if (small) 16.sp else 18.sp, lineHeight = if (small) 19.sp else 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = whole)
         val others = maxOf(a.toCount ?: 0, a.to.size) - 1
         if (a.to.isNotEmpty()) Row {
-            Text("To: ${a.to.first()}", color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = whole, modifier = Modifier.weight(1f, fill = false))
+            Text("To: ${a.to.first()}", color = Color.White, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = whole, modifier = Modifier.weight(1f, fill = false))
             // Never cut off: one person or thirty is what matters most.
-            if (others > 0) Text(" and $others more", color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1)
+            if (others > 0) Text(" and $others more", color = Color.White, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1)
         }
         val about = about(a)
         // A message needs the room for its own words.
         if (a.to.size > 1 || about != null && a.to.isNotEmpty()) SideEffect(onCut)
-        else if (about != null) Text(about, color = Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = whole)
+        else if (about != null) Text(about, color = Muted, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = whole)
         val text = (a.text ?: a.summary).trim().replace(BLANK_LINES, "\n")
         Text(
-            text, color = Soft, fontSize = 14.sp, lineHeight = 18.sp, textAlign = if ('\n' in text) TextAlign.Start else TextAlign.Center,
+            // Text that is cut off isn't measured with its dots, so in the middle it would run over the edge.
+            text, color = Soft, fontSize = if (small) 13.sp else 14.sp, lineHeight = if (small) 16.sp else 18.sp, textAlign = if (cut || '\n' in text) TextAlign.Start else TextAlign.Center,
             overflow = TextOverflow.Ellipsis, onTextLayout = whole, modifier = Modifier.weight(1f, fill = false),
         )
     }
