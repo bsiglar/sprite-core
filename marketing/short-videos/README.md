@@ -23,6 +23,8 @@ npm run video -- all wide,square,tall         # every video, in out/
 npm run video -- all wide,square,tall --letters
 ```
 
+To change only the music, `npm run sound -- all wide,square,tall --track song.mp3 --from 12.5` puts a track, from its second 12.5, under the finished videos in `out/`. The sound effects stay, and the pictures aren't drawn again. Run it once more with `--letters`. `spin` is a loop: start it on a beat of a track at 120 beats a minute, so the end meets the start. Keep the track's license next to where you got it, not in this folder.
+
 They run at 60 frames a second and take about a minute each to make. `--fps 30` is quicker.
 
 `--letters` shows letters instead of the agents' logos. Use it wherever other companies' logos aren't allowed, such as the Twilio and Nebius contests. Ask before posting the version with logos: most of their owners want to be asked first (`characters/logos/logos.json`).
