@@ -24,9 +24,18 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 **How AI was used:**
 
-> Claude wrote the script, the animation code, the code for the 3D devices and the code that makes the music. The two voices were made with Kokoro, an open speech model. A person set the direction and chose what stayed. No filmed footage and no music samples.
+> Claude wrote the script, the animation code, the code for the 3D devices and the code that makes the sound effects. The two voices were made with Kokoro, an open speech model. A person set the direction and chose what stayed. The music is not AI: "Favorite" by Alexander Nakarada, used under CC BY 4.0. No filmed footage.
 
 **Credits:** [Owner decides which name appears]
+
+**Music credit,** in the form and wherever the video is posted:
+
+> Music: Favorite by Alexander Nakarada (shortened, volume changed)\
+> https://creatorchords.com\
+> Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\
+> https://creativecommons.org/licenses/by/4.0
+
+On YouTube it has to be in the description before the video goes public. The composer's label looks for videos without it and claims them.
 
 ## Does it fit the terms?
 
@@ -35,7 +44,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 | At least one AI tool | Claude and Kokoro |
 | Open about how AI was used | The text above |
 | No other company's brand, logo or character without written permission | Neutral names: Home, Work, News, Mail and Code agent. No Android or Wear OS either |
-| Original, licensed or fully AI-made music | Made by our own program, no samples |
+| Original, licensed or fully AI-made music | "Favorite" by Alexander Nakarada, licensed under CC BY 4.0 on [the composer's page](https://creatorchords.com/music/favorite/). The terms accept licensed music. The credit above has to go with the video. Sound effects made by our own program |
 | No copied voices or faces of real people | Kokoro's stock voices. We know of no real person behind them, but haven't checked beyond the license |
 | Made after February 1, 2026, not in an earlier season | December 2026 |
 | Reachable by link, not private, unlisted or behind a password, plus a download link and a thumbnail | **Not yet. It has to be public to enter** |
@@ -43,6 +52,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 ## What the owner should know
 
+- **The music needs its credit everywhere,** also when ElevenLabs uses the video. The terms make the owner responsible for every permission that use needs. The license allows it with the credit. The composer also sells one without the credit, from $20.
 - **The video becomes public in early January,** before the planned launch. That is the real price of entering.
 - ElevenLabs and its partners may use the video in their promotion forever, free of charge. The owner keeps the rights.
 - Ads are for "an imaginary brand or one you've made professionally". Our own product seems to fit, but nothing says so outright.
@@ -51,7 +61,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 ## Before it goes in
 
-- [ ] The version without company names is finished and watched frame by frame
+- [ ] The version without company names was watched once more, with sound
 - [ ] The page with several waiting messages (about 0:35 to 0:40) is in the app by then. Otherwise cut it
 - [ ] No claim on screen that a real watch hasn't shown yet
 - [ ] Length limit read in the form. The category page names none
