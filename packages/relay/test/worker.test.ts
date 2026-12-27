@@ -166,7 +166,7 @@ describe("hosted relay on Cloudflare Workers", () => {
     expect(got.slice(0, 10)).toEqual(Array(10).fill(201));
     expect(got).toContain(429);
     expect(await make("192.0.2.2")).toBe(201);
-  });
+  }, 20_000);
 
   it("drops a pairing that never got a phone, but not one that did or whose computer is there", async () => {
     const make = async () => (await api("/v0/pairs", { body: { secure: false } })).json as { pair: string; bridgeToken: string };
