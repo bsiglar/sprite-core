@@ -1,7 +1,10 @@
 package dev.opencoms.wear
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
@@ -42,6 +45,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -62,7 +67,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -137,6 +144,7 @@ class WatchActivity : ComponentActivity() {
     /** Goes up when the person opens the app without saying where to: then what waits for them comes first. */
     private val entered = mutableIntStateOf(0)
     private var entering = false
+    private var opened = false
     /** Another screen of our own is on top, so coming back isn't opening the app. */
     private var backSoon = false
 
@@ -215,6 +223,8 @@ class WatchActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // The icon on the watch face or in the list of apps. The app may still count as open since the wrist turned away.
+        if (TARGETS.none(intent::hasExtra)) entering = true
         handleIntent(intent)
     }
 
@@ -222,7 +232,7 @@ class WatchActivity : ComponentActivity() {
     private var sentTo = false
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.hasExtra(EXTRA_AGENT) == true || intent?.hasExtra(EXTRA_ASK) == true) sentTo = true
+        if (intent != null && TARGETS.any(intent::hasExtra)) sentTo = true
         intent?.getStringExtra(EXTRA_ASK)?.let { wanted.value = it to System.currentTimeMillis() }
         intent?.getStringExtra(EXTRA_ASK_ON_PHONE)?.let { hub.opener.ask(it) }
         intent?.getStringExtra(EXTRA_CHAT_ON_PHONE)?.let { hub.opener.chat(it) }
@@ -280,7 +290,8 @@ class WatchActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        entering = !hub.open && !backSoon
+        stopWatchingScreen()
+        if (!hub.open && !backSoon) entering = true
         backSoon = false
         hub.open = true
         StayOpen.start(this)
@@ -289,15 +300,56 @@ class WatchActivity : ComponentActivity() {
     override fun onStop() {
         // With the screen off the person hasn't left. Going home, swiping it away or opening another app is leaving.
         if (!isChangingConfigurations && (isFinishing || getSystemService(PowerManager::class.java).isInteractive)) {
-            hub.open = false
-            StayOpen.stop(this)
+            leave()
+        } else if (!isChangingConfigurations) {
+            StayOpen.start(this, away = true)
+            watchScreen()
         }
         super.onStop()
     }
 
+    private fun leave() {
+        hub.open = false
+        StayOpen.stop(this)
+    }
+
+    private var screenOn: BroadcastReceiver? = null
+    private var leaving: Job? = null
+
+    /**
+     * Some watches go back to the watch face while the wrist is turned away. Once the screen is on and the app
+     * doesn't come back with it, the person has left, and an icon on the watch face would look like news.
+     */
+    private fun watchScreen() {
+        if (screenOn != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                // It was already on its way when the app came back.
+                if (screenOn !== this) return
+                leaving?.cancel()
+                leaving = lifecycleScope.launch {
+                    delay(BACK_MS)
+                    if (getSystemService(PowerManager::class.java).isInteractive) {
+                        stopWatchingScreen()
+                        leave()
+                    }
+                }
+            }
+        }
+        screenOn = receiver
+        ContextCompat.registerReceiver(this, receiver, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private fun stopWatchingScreen() {
+        leaving?.cancel()
+        screenOn?.let(::unregisterReceiver)
+        screenOn = null
+    }
+
     override fun onResume() {
         super.onResume()
-        if (entering && !sentTo) entered.intValue++
+        opened = entering && !sentTo
+        if (opened) entered.intValue++
         entering = false
         sentTo = false
         if (!resting.value) wake()
@@ -314,6 +366,9 @@ class WatchActivity : ComponentActivity() {
         buttons.onQuick = { down -> if (!asking) press(KnownWatches.QUICK, down) }
         buttons.open(this)
         hub.foreground = true
+        // Someone who opens the app gets it on the first page instead.
+        if (!opened) hub.seeShown()
+        opened = false
         hub.lookForPhone()
         hub.updates.check()
     }
@@ -330,11 +385,9 @@ class WatchActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        stopWatchingScreen()
         // Swiped away while the screen was already dark.
-        if (isFinishing) {
-            hub.open = false
-            StayOpen.stop(this)
-        }
+        if (isFinishing) leave()
         voice.cancel()
         super.onDestroy()
     }
@@ -437,6 +490,10 @@ class WatchActivity : ComponentActivity() {
         /** a request to show, even one put off with "Later" */
         const val EXTRA_ASK = "ask"
         const val EXTRA_ASK_ON_PHONE = "ask_on_phone"
+        /** With one of these, whoever started the app said where to go. */
+        private val TARGETS = listOf(EXTRA_AGENT, EXTRA_ASK, EXTRA_ASK_ON_PHONE, EXTRA_CHAT_ON_PHONE)
+        /** The app comes back within this time after the screen goes on, if it comes back at all. */
+        private const val BACK_MS = 2_000L
     }
 }
 
@@ -544,7 +601,11 @@ fun WatchScreen(
     val showHint = hintNeeded && shown != null && !shown.isDemo && ask == null && !listening && playing == null &&
         (states[shown.id] ?: AgentState()).let { !it.thinking && it.last == null && it.status == null }
 
-    LaunchedEffect(entered) { if (entered > 0 && pages.first() == MESSAGES_PAGE) pager.scrollToPage(0) }
+    val first by rememberUpdatedState(pages.first())
+    LaunchedEffect(entered) {
+        // What came while the app was away reaches the pages only a few frames after it's back.
+        if (entered > 0 && withTimeoutOrNull(ENTER_MS) { snapshotFlow { first }.first { it == MESSAGES_PAGE } } != null) pager.scrollToPage(0)
+    }
     LaunchedEffect(requested, contacts) {
         val ix = pages.indexOf(requested?.first)
         if (ix >= 0) pager.scrollToPage(ix)
@@ -761,6 +822,9 @@ fun WatchScreen(
 
 /** A slower answer still comes, with the screen off ([Waiting]). */
 private const val SCREEN_WAIT_MS = 60_000L
+
+/** How long after opening the app the messages page may still come up by itself. */
+private const val ENTER_MS = 1_000L
 
 /** How long the screen says who a new message is from. */
 private const val NEWS_MS = 8_000L
