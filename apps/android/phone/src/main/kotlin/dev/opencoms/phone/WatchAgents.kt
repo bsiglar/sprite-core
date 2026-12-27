@@ -16,9 +16,12 @@ internal object WatchAgents {
         return group.any { agent.id.startsWith("${it.id}:") }
     }
 
-    /** [only]: limit the watch to this one contact. If it isn't there now, the watch keeps the normal list. */
-    fun pick(all: List<Hub.Contact>, only: String? = null): List<Hub.Contact> {
-        val list = all.filterNot { it.helper }
+    /**
+     * [wrote]: agents that wrote while nobody looked. Without a page on the watch it couldn't be opened there.
+     * [only]: limit the watch to this one contact. If it isn't there now, the watch keeps the normal list.
+     */
+    fun pick(all: List<Hub.Contact>, only: String? = null, wrote: Set<String> = emptySet()): List<Hub.Contact> {
+        val list = all.filter { !it.helper || it.id in wrote }
         return list.filter { it.id == only }.ifEmpty { list }
     }
 }

@@ -54,9 +54,11 @@ import java.util.Date
 internal object StayOpen {
     const val ID = 3
     private const val CHANNEL = "open"
+    private const val AWAY_MS = 10 * 60_000L
 
     @SuppressLint("MissingPermission") // areNotificationsEnabled
-    fun start(context: Context) {
+    /** [away]: the app isn't on screen, so Android takes this down by itself after a while, even if it froze or ended the app. */
+    fun start(context: Context, away: Boolean = false) {
         val all = NotificationManagerCompat.from(context)
         if (!all.areNotificationsEnabled()) return
         context.getSystemService(NotificationManager::class.java)
@@ -71,6 +73,7 @@ internal object StayOpen {
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
+            .setTimeoutAfter(if (away) AWAY_MS else 0)
         OngoingActivity.Builder(context, ID, n).setStaticIcon(R.drawable.ic_notification).setTouchIntent(open).build().apply(context)
         all.notify(ID, n.build())
     }
