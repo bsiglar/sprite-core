@@ -12,7 +12,7 @@ export default {
   sounds: [[2, 'buzz'], [4.45, 'tick'], [4.7, 'tick'], [4.95, 'tick'], [6.05, 'tick'], [6.3, 'tick'], [6.55, 'tick'], [allow, 'tap'], [9.6, 'done']],
   make() {
     const at = onWatch({ pages: [{ agent: mail }], ask: { ...ask, scroll: 1 } }, 'allow');
-    this.moves = [{ t: 4.15, until: 6.95, turn: true, from: -0.75 }, { t: allow, at, name: 'allow' }];
+    this.moves = [{ t: 4.3, until: 5.2, turn: true, base: 0, by: 0.675 }, { t: 5.9, until: 6.8, turn: true, base: 0.675, by: 0.825 }, { t: allow, at, name: 'allow' }];
   },
   frame(s, t) {
     const at = track(scroll, t), dial = at * 1.5, buzz = t > 2 && t < 2.5 ? Math.sin(t * 150) * 0.03 : 0;

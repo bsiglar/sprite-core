@@ -1,7 +1,7 @@
 import { onWatch, pressed, track } from '../stage.js';
-import { appear, dialed, ticks } from '../steps.js';
+import { appear, dialed, strokes, ticks } from '../steps.js';
 
-const turns = [[0, 0], [1.9, 1], [2.45, 2]];
+const turns = [[0, 0], [1.9, 1], [2.65, 2]];
 const start = 4.1, star = 6.3, stop = 8.4, sure = 9.5, sent = 11.2;
 const pages = [{ agent: 'claude' }, { agent: 'chatgpt' }, { type: 'recorder' }, { type: 'settings', version: '0.2.5' }];
 const saved = {
@@ -20,10 +20,10 @@ export default {
   make() {
     const rec = { seconds: 1, marks: 0 };
     this.moves = [
-      { t: 1.65, until: 2.8, turn: true, from: -0.46 },
-      { t: start, at: onWatch({ pages, page: 2 }, 'record'), name: 'record' },
+      ...strokes(turns),
+      { t: start, at: onWatch({ pages, page: 2 }, 'record', 0.05), name: 'record' },
       { t: star, at: onWatch({ recording: rec }, 'highlight'), name: 'highlight' },
-      { t: stop, at: onWatch({ recording: rec }, 'stop'), name: 'stop' },
+      { t: stop, at: onWatch({ recording: rec }, 'stop', 0.04), name: 'stop' },
       { t: sure, at: onWatch({ recording: { ...rec, stopping: true } }, 'stopNow'), name: 'stopNow' },
     ];
   },
