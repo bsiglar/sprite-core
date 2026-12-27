@@ -5,6 +5,7 @@ import { CodexAdapter } from "./codex.js";
 import { FakeAdapter } from "./fake.js";
 import { ChatGptAdapter } from "./chatgpt.js";
 import { CopilotAdapter, GrokBuildAdapter } from "./cli-agents.js";
+import { Microsoft365Adapter } from "./microsoft365.js";
 import { ACCOUNTS } from "../accounts/index.js";
 import { CHAT_MODELS, isLocalAgent, LOCAL_AGENTS, localAddress, type LocalAgent } from "../accounts/local.js";
 
@@ -14,6 +15,7 @@ export { ClaudeCodeAdapter } from "./claude-code.js";
 export { CodexAdapter } from "./codex.js";
 export { FakeAdapter } from "./fake.js";
 export { ChatGptAdapter, readResponseStream } from "./chatgpt.js";
+export { Microsoft365Adapter } from "./microsoft365.js";
 export { CopilotAdapter, GrokBuildAdapter } from "./cli-agents.js";
 
 export interface AgentConfig {
@@ -29,13 +31,15 @@ export interface AgentConfig {
   chatgpt?: { model?: string };
   grokBuild?: { cwd?: string; model?: string };
   copilot?: { cwd?: string };
+  /** an app registration of your own at Microsoft, instead of the one that comes with OpenComs */
+  microsoft365?: { clientId?: string; tenant?: string };
   /** include the built-in echo agent (always works, handy for first pairing) */
   echo?: boolean;
 }
 
 /**
  * All adapters in priority order: the person's own subscriptions first
- * (Claude, ChatGPT, Codex, Grok, Copilot), then local agents, then API keys.
+ * (Claude, ChatGPT, Codex, Grok, both Copilots), then local agents, then API keys.
  */
 export function allAdapters(cfg: AgentConfig = {}, workDir?: string, filesDir?: string): Adapter[] {
   const list: Adapter[] = [
@@ -44,6 +48,7 @@ export function allAdapters(cfg: AgentConfig = {}, workDir?: string, filesDir?: 
     new CodexAdapter({ cwd: cfg.codex?.cwd ?? workDir, effort: cfg.codex?.effort }),
     new GrokBuildAdapter({ cwd: cfg.grokBuild?.cwd ?? workDir, model: cfg.grokBuild?.model }),
     new CopilotAdapter({ cwd: cfg.copilot?.cwd ?? workDir }),
+    new Microsoft365Adapter(),
     ...LOCAL_AGENTS.map((id) => localAdapter(id, cfg)),
     openRouter(cfg.openrouter),
     grok(cfg.grok),

@@ -39,7 +39,8 @@ these only over an encrypted pairing whose phone has proved it read the QR.
 | Grok | X Subscription, SuperGrok, Cursor | xAI's Grok Build CLI (`grok login`, headless `grok -p`). | `npx opencoms link grok` |
 | GitHub Copilot | Free, Pro, Pro+ | GitHub's Copilot CLI (`copilot login`, `copilot -p`). | `npx opencoms link copilot` |
 | Gemini | AI Pro, Ultra | **Not possible.** Google's terms forbid other apps from using Gemini/Antigravity CLI sign-in. Use a free AI Studio key in the phone app. | |
-| Microsoft Copilot | M365, Copilot Pro | **Not possible.** No public way for apps to use it. | |
+| Microsoft 365 Copilot | Work or school, with a Microsoft 365 Copilot license | Microsoft's Copilot Chat API (preview). Browser sign-in, tokens stay in `~/.opencoms/microsoft365.json` (0600). **Not tested with a real account, and off until there is an app registration**: [how to add one](../../docs/subscriptions.md#microsoft-365-copilot). | `npx opencoms link microsoft365` |
+| Personal Copilot | personal Microsoft account | **Not possible.** Microsoft gives other apps no way to use it. | |
 
 Agents that already run on this computer can be linked too, in the phone app or
 with `npx opencoms link <name>`. Nothing gets installed or signed in: OpenComs
@@ -134,6 +135,7 @@ system sets it for every program. Not available with `--local` or `--tunnel`.
 | Codex | `codex` | your plan | `codex` on PATH and signed in with ChatGPT. What it may do on this computer is chosen on the phone, see [Allow or deny from the phone](#modes). `codex app-server` stays open between messages, so replies are quick and streamed (`codex exec --json` if that can't start). Quick questions get brief thinking (`low`); when Codex says a message is real work, it does the job with your own Codex setting. `"codex": { "effort": "config" }` in the config always uses your setting, `"high"` and so on always that. |
 | Grok | `grok-build` | your plan | `grok` (Grok Build) on PATH and signed in. `GROK_BUILD_MODEL` to pin a model. |
 | Copilot | `copilot` | your plan | `copilot` on PATH and signed in. One Copilot session per thread (`--session-id`). |
+| Microsoft 365 Copilot | `microsoft365` | your work or school plan | an app registration and `npx opencoms link microsoft365`. One Microsoft conversation per thread. Words only: it does nothing on this computer. |
 | OpenClaw | `openclaw` | local | gateway at `OPENCLAW_GATEWAY_URL` (default `http://127.0.0.1:18789`) with `gateway.http.endpoints.chatCompletions.enabled: true`; `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_AGENT`. Its other agents show up too. The names, the main agent and each one's model and thinking come from OpenClaw itself; `OPENCLAW_AGENT` picks another main one. |
 | OpenRouter | `openrouter` | API key | `OPENROUTER_API_KEY` (`OPENROUTER_MODEL`, default `openrouter/auto`) |
 | Grok (API key) | `grok` | API key | `XAI_API_KEY` (`XAI_MODEL`, default `grok-4.7`) |
@@ -207,7 +209,7 @@ npx opencoms                        run it; pair with the phone the first time
 npx opencoms [--relay URL | --local] [--agent id] [--new]
 
 Without the phone:
-npx opencoms link <account>         claude | chatgpt [--codex] | grok | copilot
+npx opencoms link <account>         claude | chatgpt [--codex] | grok | copilot | microsoft365
 npx opencoms accounts               which subscriptions are linked
 npx opencoms unlink <account>       stop using that subscription
 npx opencoms setup                  show a new pairing code, then run

@@ -187,6 +187,7 @@
   },
   "none": {
     "ms-copilot": "Not connectable (no API), so no mark is shown.",
+    "microsoft365": "No mark until Microsoft's own file and rules are recorded here; shows letters.",
     "ollama": "No mark until its maker's own file and rules are recorded here; shows letters.",
     "lmstudio": "No mark until its maker's own file and rules are recorded here; shows letters."
   }
