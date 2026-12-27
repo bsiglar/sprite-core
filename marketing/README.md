@@ -9,6 +9,7 @@ Words, pictures and video for OpenComs, to reuse in posts, store listings and co
 | [video.md](video.md) | Script for the filmed demo |
 | [works-with/](works-with/README.md) | Everything OpenComs connects to, as a list and a picture |
 | [agent-videos/](agent-videos/README.md) | A 20 second video for each agent |
+| [audience-videos/](audience-videos/README.md) | Nine videos, each for one kind of person: coders, cooks, students and more |
 | [store/](store/README.md) | Makes the store pictures from the app's real screens |
 
 Each other folder here belongs to one kind of content and has its own README. Finished videos are too big for the repo. Link them from here.
