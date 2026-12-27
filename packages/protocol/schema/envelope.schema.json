@@ -1034,6 +1034,9 @@
             "chatgpt",
             "grok",
             "copilot",
+            "opencode",
+            "kimi",
+            "microsoft365",
             "openclaw",
             "hermes",
             "ollama",
@@ -1163,6 +1166,9 @@
                   "chatgpt",
                   "grok",
                   "copilot",
+                  "opencode",
+                  "kimi",
+                  "microsoft365",
                   "openclaw",
                   "hermes",
                   "ollama",
@@ -1193,6 +1199,25 @@
               },
               "canSwitch": {
                 "const": true
+              },
+              "runs": {
+                "type": "object",
+                "required": [
+                  "on"
+                ],
+                "properties": {
+                  "on": {
+                    "enum": [
+                      "here",
+                      "elsewhere"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                }
               },
               "usage": {
                 "type": "object",
@@ -1262,6 +1287,9 @@
                 "chatgpt",
                 "grok",
                 "copilot",
+                "opencode",
+                "kimi",
+                "microsoft365",
                 "openclaw",
                 "hermes",
                 "ollama",
