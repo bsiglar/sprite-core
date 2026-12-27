@@ -6,7 +6,7 @@ tags: ai, typescript, opensource, agents
 cover_image: images/cover-agents.jpg
 ---
 
-Claude Code, Codex, Grok Build, GitHub Copilot and OpenClaw can all do roughly the same thing: take a task in plain words, use tools and report back. From the outside they look interchangeable.
+Claude Code, Codex, Grok Build, Gemini, GitHub Copilot and OpenClaw can all do roughly the same thing: take a task in plain words, use tools and report back. From the outside they look interchangeable.
 
 Then you try to write one program that talks to all of them.
 
@@ -26,14 +26,15 @@ For most of them, that means running the vendor's own command line tool, unmodif
 | Grok | Grok Build, `grok -p` | Your Grok plan |
 | GitHub Copilot | `copilot --acp` | Your Copilot plan |
 | Gemini | Google's Antigravity CLI, `agy acp` | Your Google AI plan |
+| OpenCode, Kimi Code | `opencode acp`, `kimi acp` | Whatever you use in them |
 | OpenClaw, Hermes, Ollama, LM Studio | The local server each one offers | Whatever you set up there |
 | OpenRouter | Its API | An API key |
 
 ![Four ways in: command line tools, local servers and web APIs through the bridge, and agents that run elsewhere through the relay.](images/adapters.jpg)
 
-One big name is missing from the plan rows. Microsoft offers no public way for apps to use Microsoft Copilot.
+One big name is missing. Microsoft gives other apps no way to use a personal Copilot, and its terms forbid programs. There is an interface for the work and school version, but ours isn't tested, so it's switched off.
 
-Claude, ChatGPT, Grok and OpenClaw have answered on real devices. Copilot's sign-in works, but it hasn't given a real answer yet, because the test account has no Copilot plan. Hermes, Ollama and LM Studio are built but haven't been tried with the real programs.
+Claude, ChatGPT, Codex, Grok and OpenClaw have answered on real devices. The others are built, but nobody has confirmed a real answer on a phone or watch yet.
 
 ## The interface
 
@@ -69,6 +70,14 @@ Everything else is optional: streaming, listing models, taking pictures, asking 
 
 That keeps the phone and watch simple. They don't know what a Codex sandbox is. They know that this agent can take pictures and that one can't.
 
+## Some of them already share a language
+
+GitHub Copilot, Gemini, OpenCode and Kimi Code all speak the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). It was made so that code editors can talk to any coding agent. A watch turns out to be a very small editor.
+
+So these four share one piece of code that starts the tool, sends a message and passes on its questions. What's left for each is a short block: the command, the names of its permission modes and how to sign in.
+
+A shared protocol doesn't make them behave the same, though. OpenCode does everything without asking, unless its settings say otherwise, and those settings can sit in several files. So OpenComs starts it with a profile of its own that asks, and checks before each message that this profile is in use. If it isn't, the message isn't sent.
+
 ## Permission is where they differ most
 
 Here is the question that matters when an agent works on your computer while you're out: what may it do without asking?
@@ -79,11 +88,15 @@ Every tool has its own answer, under its own names. OpenComs shows three choices
 |---|---|---|---|
 | **Ask** | Its default mode, and questions go to the phone | Read-only sandbox, and the rest goes to the phone | Manual |
 | **Auto** | Its auto mode, with Anthropic's safety check | Works in its folder, and OpenAI's automatic review decides the rest | Assisted |
-| **Full auto** | Nothing is checked | No sandbox, no questions | Allow All |
+| **Full auto** | Nothing is checked, except as below | No sandbox, no questions | Allow All |
+
+Not every tool offers all three. OpenCode has no safety check of its own, so there is no Auto. Google's tool can only be told to stop asking when it starts, so there is no Full auto for Gemini.
 
 The names match, but the behavior underneath doesn't quite. When Claude's safety check stops a step in Auto, you get to decide on your phone. When OpenAI's review refuses one, it stays refused. It's better to say so than to pretend that the word "Auto" makes them equal.
 
 One rule holds for all of them: **if anything goes wrong, fall back to asking, never to something freer.** No answer counts as no.
+
+There is one exception to Full auto: your mail and calendar. If you connected them to your Claude or ChatGPT account, those agents can use them here too (tested with a pretend mailbox so far). Reading goes ahead. Sending, changing or deleting asks you first, in every mode, unless you allowed that app in Codex's own settings. Running a build unattended is one thing. Sending mail as you is another.
 
 ### The one that couldn't ask
 
@@ -111,7 +124,7 @@ The bridge takes the block out of the reply, waits five minutes and puts the que
 
 It isn't elegant, but it works with anything that can follow an instruction.
 
-Agents that run elsewhere have another way in. The relay speaks the Model Context Protocol, with tools such as `notify_me`, `ask_me` and `check_inbox`. You give such an agent your personal address. That path has a privacy cost: the relay handles those messages in readable form, unlike the ones between your phone and computer. [The relay article](encrypted-relay.md) has the details.
+Agents that run elsewhere have another way in. The relay speaks the Model Context Protocol, with tools such as `notify_me`, `ask_me` and `check_inbox`. You give such an agent your personal address. That path has a privacy cost: the relay handles those messages in readable form, unlike the ones between your phone and computer. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
 
 ## Speed was a design problem, not a network problem
 
@@ -137,10 +150,10 @@ Without that thought, "be brief" easily becomes "do less". The work should be as
 
 ## Add yours
 
-If your agent has a command line or an HTTP address, it can be an adapter. An OpenAI-style chat endpoint is mostly configuration, because the adapter for those already exists.
+If your agent has a command line or an HTTP address, it can be an adapter. An agent that speaks ACP needs only its short block, and an OpenAI-style chat endpoint is mostly configuration, because the code for both exists.
 
 Start in [`packages/bridge/src/adapters`](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/bridge/src/adapters). [AGENTS.md](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/AGENTS.md) lists every place a new agent touches. It's written for AI agents, so you can also point yours at it and let it add itself.
 
 ---
 
-*Drafted with AI and checked against the code of OpenComs 0.1.14 on December 26, 2026. Product names belong to their owners. OpenComs is MIT licensed and isn't affiliated with any of them.*
+*Drafted with AI and checked against the code of OpenComs 0.1.17 on December 27, 2026. Product names belong to their owners. OpenComs is MIT licensed and isn't affiliated with any of them.*
