@@ -14,7 +14,7 @@ const strong = (size, o = {}) => type(size, { weight: 600, spacing: -0.01 * size
  * `state.screen` names the screen; `state.from` and `state.k` (0..1) show the change from another one.
  * Returns where things to tap are, as { name: [u, v] } with 0..1 from the top left.
  */
-export function drawPhone(ctx, state, { logos = true, size = ctx.canvas.width } = {}) {
+export function drawPhone(ctx, state, { logos = 'cleared', size = ctx.canvas.width } = {}) {
   const env = { x: ctx, logos, t: state.t ?? 0, hits: {}, press: state.press ?? {}, dy: 0 };
   ctx.save();
   ctx.scale(size / W, size / W);
@@ -48,9 +48,9 @@ function topBar(env, title, { back = true, menu, right = [], rename } = {}) {
   if (menu) { icon(env.x, 'menu', L + 24, y + 28, 22, Ink); hit(env, 'menu', L + 24, y + 28); if (menu.dot) dot(env, L + 24 + 9, y + 28 - 9, Brand); from = L + 52; }
   else if (back) { icon(env.x, 'back', 28, y + 28, 30, Ink); hit(env, 'back', 28, y + 28); from = 60; }
   if (title) {
-    const o = strong(22, { line: 27 });
-    say(env, title, y + 14.5, { ...o, lines: 1 }, R - from - right.length * 48, from);
-    if (rename) icon(env.x, 'pencil', from + widthOf(env.x, title, o) + 16, y + 28, 16, Muted);
+    const o = strong(22, { line: 27 }), room = R - from - right.length * 48 - (rename ? 28 : 0);
+    say(env, title, y + 14.5, { ...o, lines: 1 }, room, from);
+    if (rename) icon(env.x, 'pencil', from + Math.min(room, widthOf(env.x, title, o)) + 16, y + 28, 16, Muted);
   }
   right.forEach((r, i) => {
     const cx = R - 24 - (right.length - 1 - i) * 48;

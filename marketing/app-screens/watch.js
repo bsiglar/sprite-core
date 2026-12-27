@@ -10,7 +10,7 @@ const wear = (size, o = {}) => ({ size, spacing: 0.18, color: '#fff', ...o });
  * Draws one moment of the watch. The same state always gives the same picture. See README.md for every field.
  * Returns where things to tap are, as { name: [u, v] } with 0..1 from the top left, so a finger can find them.
  */
-export function drawWatch(ctx, state, { logos = true, size = ctx.canvas.width } = {}) {
+export function drawWatch(ctx, state, { logos = 'cleared', size = ctx.canvas.width } = {}) {
   const s = { page: 0, t: 0, ...state };
   const env = { x: ctx, logos, t: s.t, hits: {}, press: s.press ?? {}, dy: 0 };
   ctx.save();

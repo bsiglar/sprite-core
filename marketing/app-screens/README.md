@@ -8,11 +8,17 @@ import { drawWatch } from '../app-screens/watch.js';
 import { drawPhone } from '../app-screens/phone.js';
 
 await loadScreens({ root: '/' });          // where the repository's root is served; needs fonts.css on the page
-const spots = drawWatch(ctx, state, { logos: true });   // a square canvas
-drawPhone(ctx, state, { logos: false });                // 360 x 780, such as 1080 x 2340. The top 34 of 780 is for the status bar
+const spots = drawWatch(ctx, state, { logos: 'all' });   // a square canvas
+drawPhone(ctx, state, { logos: 'letters' });                // 360 x 780, such as 1080 x 2340. The top 34 of 780 is for the status bar
 ```
 
-`logos: false` shows letters instead of the agents' logos. Use it wherever other companies' marks aren't allowed (the Twilio and Nebius contests).
+`logos` says whose logo is shown. Agents without one get letters.
+
+- `'cleared'` (the default): only logos whose owners allow it (`cleared` in `characters/logos/logos.json`). For anything public.
+- `'letters'`: none. For the contests that forbid other companies' marks (Twilio, Nebius) and for store pictures.
+- `'all'`: every logo. For drafts the project owner looks at, until the owners said yes.
+
+Keep logos flat on the screen: don't tilt, animate or recolour one by itself. Moving the whole device is fine.
 
 Both return where things to tap are, as `{ allow: [u, v] }` with 0 to 1 from the top left. That's what a finger needs. `press: { allow: 1 }` in any state lights a button up. `t` is the time in seconds, for what moves by itself.
 

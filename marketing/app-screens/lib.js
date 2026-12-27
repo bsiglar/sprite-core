@@ -2,7 +2,7 @@
 export const FONT = '"Roboto Variable", Roboto, sans-serif';
 export const MONO = '"Roboto Mono", monospace';
 
-/** Same table as Brands.kt. `mark` is the logo's file; `ink` and `surface` are its `face` in characters/logos/logos.json. */
+/** Same table as Brands.kt. `mark` is the logo's file; `ink`, `surface` and `cleared` are its `face` and `cleared` in characters/logos/logos.json. */
 export const AGENTS = {
   claude: { name: 'Claude', accent: '#E07A5F', mark: 'claude', surface: '#F5F4ED', ink: '#A8482A', letters: 'C' },
   chatgpt: { name: 'ChatGPT', accent: '#10A37F', mark: 'chatgpt', surface: '#0D0D0D', ink: '#FFFFFF', letters: 'GPT' },
@@ -10,13 +10,20 @@ export const AGENTS = {
   gemini: { name: 'Gemini', accent: '#4F8EF7', mark: 'gemini', surface: '#1E1F20', ink: '#8AB4F8', letters: 'Ge' },
   grok: { name: 'Grok', accent: '#D0D3D8', mark: 'grok', surface: '#050505', ink: '#FFFFFF', letters: 'Gr' },
   copilot: { name: 'GitHub Copilot', accent: '#3FA9F5', mark: 'github', surface: '#24292F', ink: '#FFFFFF', letters: 'C' },
-  openrouter: { name: 'OpenRouter', accent: '#7C7FF2', mark: 'openrouter', surface: '#FFFFFF', ink: '#6420E0', letters: 'OR' },
+  openrouter: { name: 'OpenRouter', accent: '#7C7FF2', mark: 'openrouter', surface: '#FFFFFF', ink: '#6420E0', letters: 'OR', cleared: true },
   openclaw: { name: 'OpenClaw', accent: '#F2545B', mark: 'openclaw', surface: '#1A1A1F', ink: '#FF7A7A', letters: 'OC' },
   hermes: { name: 'Hermes Agent', accent: '#C9A227', mark: 'hermes', surface: '#0D1117', ink: '#FFFFFF', letters: 'H' },
   ollama: { name: 'Ollama', accent: '#B9C2CF', letters: 'Ol' },
   lmstudio: { name: 'LM Studio', accent: '#8B7CF6', letters: 'LM' },
 };
 export const agentOf = (a) => (typeof a === 'string' ? AGENTS[a] ?? { name: a, accent: '#7DD3FC', letters: a[0].toUpperCase() } : { ...AGENTS[a.kind], ...a });
+
+/** Whether [a] is drawn with its logo. [logos]: 'letters' = never, 'cleared' = where its owner allows it, 'all' = always (drafts only). true and false are 'all' and 'letters'. */
+export const hasLogo = (a, logos) => {
+  if (typeof logos === 'boolean') logos = logos ? 'all' : 'letters';
+  if (!['letters', 'cleared', 'all'].includes(logos)) throw new Error(`logos is 'letters', 'cleared' or 'all', not ${logos}`);
+  return !!a.mark && (logos === 'all' || (logos === 'cleared' && !!a.cleared));
+};
 
 const pictures = {};
 /** Call once before drawing. [root] = where the repository is served, with a slash at the end. */
@@ -215,13 +222,13 @@ export function icon(x, name, cx, cy, size, color) {
 }
 
 // ---------------------------------------------------------------- agents
-export const inkOf = (a, logos) => (logos && a.mark ? a.ink : light(a.accent) > 0.35 ? '#15161A' : '#FFFFFF');
+export const inkOf = (a, logos) => (hasLogo(a, logos) ? a.ink : light(a.accent) > 0.35 ? '#15161A' : '#FFFFFF');
 
 /** LogoFace.kt: the logo, or the letters, fills a whole round of [d]. */
 export function logoFace(x, a, cx, cy, d, logos) {
   const r = d / 2;
   clipped(x, (p) => p.arc(cx, cy, r, 0, 7), () => {
-    const face = logos && a.mark && pictures[`face_${a.mark}`];
+    const face = hasLogo(a, logos) && pictures[`face_${a.mark}`];
     if (face) {
       x.fillStyle = a.surface;
       x.fillRect(cx - r, cy - r, d, d);
@@ -255,7 +262,7 @@ export function badge(x, a, cx, cy, s, state, t, logos) {
     g.addColorStop(1, alpha(a.accent, 0));
     disc(x, 0, 0, r * 1.25, g);
   }
-  const logo = logos && a.mark && pictures[`logo_${a.mark}`];
+  const logo = hasLogo(a, logos) && pictures[`logo_${a.mark}`];
   if (logo) clipped(x, (p) => p.arc(0, 0, r, 0, 7), () => x.drawImage(logo, -r, -r, 2 * r, 2 * r));
   else {
     const g = x.createLinearGradient(-r, -r, r, r);
