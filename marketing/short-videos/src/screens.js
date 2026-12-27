@@ -2,9 +2,14 @@
 import { loadScreens as load, MONO } from '../../app-screens/lib.js';
 import { drawPhone } from '../../app-screens/phone.js';
 import { drawWatch } from '../../app-screens/watch.js';
+import { drawButton, drawCover, drawCoverTalk, drawModels, drawViewer } from './more-screens.js';
 import { INK, WHT, YEL, mix, rnd } from './stage.js';
 
-export const AGENTS = ['claude', 'chatgpt', 'grok', 'gemini', 'copilot', 'openclaw'];
+// Only agents that have really answered through OpenComs (`works` in marketing/works-with/list.json).
+export const AGENTS = ['claude', 'chatgpt', 'grok', 'codex', 'openclaw'];
+export const NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', codex: 'Codex', openclaw: 'OpenClaw' };
+/** Each agent's slide. */
+export const SLIDES = { claude: '#D9684A', chatgpt: '#0E8F6E', grok: '#4A5568', codex: '#3E6FE0', openclaw: '#C9343B' };
 const MAIL = { from: 'Claude', title: 'Send an email', to: 'sam@example.com', about: "Email about Saturday's drive", text: "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map." };
 let show = { logos: true };
 export const loadScreens = o => { show = o; return load({ root: '/' }); };
@@ -25,6 +30,9 @@ export const screens = ctx => {
   const watch = s => drawWatch(ctx, s, show), phone = s => drawPhone(ctx, s, show);
   const one = (a, p, more) => watch({ pages: AGENTS.map(agent => agent === a ? { agent, ...p } : { agent }), page: AGENTS.indexOf(a), ...more });
   return {
+    /** Any moment, as marketing/app-screens describes it. */
+    watch, phone,
+    viewer: s => drawViewer(ctx, s), models: s => drawModels(ctx, s), button: s => drawButton(ctx, s), cover: s => drawCover(ctx, { logos: show.logos, ...s }), coverTalk: s => drawCoverTalk(ctx, { logos: show.logos, ...s }),
     /** From one agent's page to the next: `k` 0 to 1. */
     face: (from, to = from, k = 1) => one(to, {}, { page: mix(AGENTS.indexOf(from), AGENTS.indexOf(to), k) }),
     listening: (a, level) => one(a, { listening: true, level }),

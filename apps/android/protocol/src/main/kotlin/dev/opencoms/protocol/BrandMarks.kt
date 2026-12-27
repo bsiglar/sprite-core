@@ -8,6 +8,8 @@ object BrandMarks {
     val claude = BrandMark("claude", surface = 0xFFF5F4ED, cleared = false, face = BrandFace(0xFFF5F4ED, ink = 0xFFA8482A))
     /** OpenAI: https://openai.com/brand/ */
     val codex = BrandMark("codex", surface = 0xFFFFFFFF, cleared = false, face = BrandFace(0xFFFFFFFF, ink = 0xFF0D0D0D))
+    /** Microsoft: https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks */
+    val copilot_studio = BrandMark("copilot-studio", surface = 0xFFFFFFFF, cleared = false, face = BrandFace(0xFFFFFFFF, ink = 0xFF5B3FD0))
     /** ElevenLabs: https://elevenlabs.io/brand */
     val elevenlabs = BrandMark("elevenlabs", surface = 0xFFFFFFFF, cleared = false)
     /** Google: https://partnermarketinghub.withgoogle.com/brands/google/use-cases/product-co-branding/ */
@@ -18,8 +20,18 @@ object BrandMarks {
     val grok = BrandMark("grok", surface = 0xFF000000, cleared = false, face = BrandFace(0xFF050505, ink = 0xFFFFFFFF))
     /** Nous Research: https://github.com/NousResearch/hermes-agent */
     val hermes = BrandMark("hermes", surface = 0xFF000000, cleared = false, face = BrandFace(0xFF0D1117, ink = 0xFFFFFFFF))
+    /** Moonshot AI: https://www.kimi.com/policies/logo-usage-terms */
+    val kimi = BrandMark("kimi", surface = 0xFF000000, cleared = false, face = BrandFace(0xFF000000, ink = 0xFFFFFFFF))
+    /** LM Studio: https://lmstudio.ai/brand */
+    val lmstudio = BrandMark("lmstudio", surface = 0xFFFFFFFF, cleared = true, face = BrandFace(0xFFFFFFFF, ink = 0xFF4F13BE))
+    /** Microsoft: https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks */
+    val microsoft_copilot = BrandMark("microsoft-copilot", surface = 0xFFFFFFFF, cleared = false, face = BrandFace(0xFFFFFFFF, ink = 0xFF5B3FD0))
+    /** Ollama: https://ollama.com/terms */
+    val ollama = BrandMark("ollama", surface = 0xFFFFFFFF, cleared = false, face = BrandFace(0xFFFFFFFF, ink = 0xFF0D0D0D))
     /** OpenClaw: https://openclaw.ai */
     val openclaw = BrandMark("openclaw", surface = 0xFF1A1A1F, cleared = false, face = BrandFace(0xFF1A1A1F, ink = 0xFFFF7A7A))
+    /** Anomaly: https://opencode.ai/brand */
+    val opencode = BrandMark("opencode", surface = 0xFF000000, cleared = false, face = BrandFace(0xFF000000, ink = 0xFFEEEEEE))
     /** OpenRouter: https://openrouter.ai/brand */
     val openrouter = BrandMark("openrouter", surface = 0xFFFFFFFF, cleared = true, face = BrandFace(0xFFFFFFFF, ink = 0xFF6420E0))
 
@@ -30,13 +42,21 @@ object BrandMarks {
         "claude-code" to claude,
         "codex" to codex,
         "copilot" to github,
+        "copilot-studio" to copilot_studio,
+        "copilots" to microsoft_copilot,
         "elevenlabs" to elevenlabs,
         "gemini" to gemini,
         "google" to gemini,
         "grok" to grok,
         "hermes" to hermes,
+        "kimi" to kimi,
+        "lmstudio" to lmstudio,
+        "microsoft365" to microsoft_copilot,
+        "ms-copilot" to microsoft_copilot,
+        "ollama" to ollama,
         "openai" to chatgpt,
         "openclaw" to openclaw,
+        "opencode" to opencode,
         "openrouter" to openrouter,
         "xai" to grok,
     )

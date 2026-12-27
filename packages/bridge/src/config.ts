@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AgentConfig } from "./adapters/index.js";
@@ -55,7 +55,25 @@ export function loadConfig(): BridgeConfig {
 
 export function saveConfig(c: BridgeConfig) {
   mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  writeFileSync(configPath(), JSON.stringify(c, null, 2), { mode: 0o600 });
+  // `opencoms say` and `ask` read this while the running copy saves it, so it is put in place whole.
+  const text = JSON.stringify(c, null, 2);
+  const path = existsSync(configPath()) ? realpathSync(configPath()) : configPath();
+  const tmp = `${path}.${process.pid}.tmp`;
+  try {
+    // A full disk stops it here, with the old file still whole.
+    writeFileSync(tmp, text, { mode: 0o600 });
+    for (let tries = 1; ; tries++) {
+      try {
+        return renameSync(tmp, path);
+      } catch {
+        // Windows refuses while someone has the file open, which is over in a moment.
+        if (tries === 10) return writeFileSync(path, text, { mode: 0o600 });
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
+    }
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
 
 /** Change the saved config without losing what another part of the program saved meanwhile. */

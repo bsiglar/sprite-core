@@ -128,6 +128,41 @@ function vendorRow(env, id, end, light) {
   };
 }
 
+const section = (env, y, words) => { say(env, words, y + 20, type(14, { weight: 500, color: Muted }), IN, L + 4); return y + 52; };
+function lead(env, y, words) { return y + 4 + say(env, words, y + 4, type(16, { line: 23, color: Muted })) + 20; }
+const tile = (env, name, color = Ink) => (cx, cy) => { round(env.x, cx - 20, cy - 20, 40, 40, 12, color === Ink ? Hairline : alpha(color, 0.16)); icon(env.x, name, cx, cy, 20, color); };
+const face = (env, id) => (cx, cy) => badge(env.x, agentOf(id), cx, cy, 52, 'idle', env.t, env.logos);
+/** ListRow: `lead(cx, cy)` on the left, `end(cx, cy)` on the right, `tag` = [words, colour] under the detail */
+function listRow(env, title, { detail, lead: left, end, tag, name, light } = {}) {
+  const inner = 22 + (detail ? 20 : 0) + (tag ? 29 : 0), h = Math.max(72, inner + 24);
+  return {
+    h, name, light,
+    draw(y) {
+      const at = y + (h - inner) / 2;
+      left?.(L + 38, y + h / 2);
+      text(env.x, title, L + 72, at, 206, type(17, { line: 22, weight: 500, lines: 1 }));
+      if (detail) text(env.x, detail, L + 72, at + 22, 216, type(14, { line: 20, color: Muted, lines: 1 }));
+      if (tag) smallPill(env, tag[0], L + 72, at + (detail ? 47 : 27), tag[1]);
+      end?.(R - 28, y + h / 2);
+    },
+  };
+}
+function smallPill(env, s, l, t, color) {
+  const o = type(12, { weight: 500, color, line: 16 }), w = widthOf(env.x, s, o) + 20;
+  round(env.x, l, t, w, 24, 12, alpha(color, 0.14));
+  text(env.x, s, l + 10, t + 4, 300, o);
+  return w;
+}
+const arrow = (env) => (cx, cy) => icon(env.x, 'next', cx + 3, cy, 18, Muted);
+const good = (env) => (cx, cy) => icon(env.x, 'check', cx + 3, cy, 18, Good);
+/** A page that scrolls between the top bar and `end`. `draw(y)` returns where it stops; `scroll` in dp, or 'end'. */
+function scrolling(env, y0, end, scroll, draw) {
+  const run = (dy) => { let stop; clipped(env.x, (p) => p.rect(0, y0, W, end - y0), () => { env.x.save(); env.dy = -dy; env.x.translate(0, -dy); stop = draw(y0); env.dy = 0; env.x.restore(); }); return stop; };
+  if (scroll !== 'end') return run(scroll ?? 0);
+  env.x.save(); env.x.globalAlpha = 0; const stop = run(0); env.x.restore();
+  return run(Math.max(0, stop - end));
+}
+
 // ---------------------------------------------------------------- Illustrations.kt
 const Line = '#3A4250', Screen = '#0B0E13';
 function picture(env, y, scene, color, p) {
@@ -298,6 +333,122 @@ const SCREENS = {
     icon(env.x, 'check', W / 2 + 46, cy + 46, 20, Bg);
     heading(env, cy + 86, `${a.name} connected`, s.how ?? `Your ${a.name} plan`);
   },
+  /** HomeScreen.kt, SettingsScreen. `agents`, `scroll` in dp */
+  settings(env, s) {
+    const y0 = topBar(env, 'Settings');
+    scrolling(env, y0, END, s.scroll, (top) => {
+      let y = group(env, top + 12, [listRow(env, 'Your watch', { detail: 'Connected nearby', lead: tile(env, 'watch'), end: good(env) }), listRow(env, 'Your computer', { detail: 'Connected to this phone', lead: tile(env, 'computer'), end: good(env) })]);
+      y = group(env, y + 16, [listRow(env, 'Voice', { lead: tile(env, 'play'), end: arrow(env), name: 'voice' }), listRow(env, 'Recorder', { detail: 'Experimental', lead: tile(env, 'record'), end: arrow(env) })]);
+      y = section(env, y, 'Your agents');
+      y = group(env, y, [...(s.agents ?? ['claude', 'chatgpt', 'grok']).map((id) => listRow(env, agentOf(id).name, { lead: face(env, id), end: good(env), name: id })), listRow(env, 'Add an agent', { lead: tile(env, 'plus', Brand), end: arrow(env) })]);
+      y = group(env, y + 16, [listRow(env, 'Urgent calls', { detail: 'Who may ring you', lead: tile(env, 'phone'), end: arrow(env) }), listRow(env, 'Connection details', { detail: 'Where each agent runs, and usage', lead: tile(env, 'bars'), end: arrow(env) })]);
+      return y + 24;
+    });
+  },
+  /**
+   * SetupScreens.kt, a linked agent's page. `model`, `thinking` = ModelCard; `mode` = ask, auto or full and `name` for ModeCard
+   * ("Before Codex acts"); `slide` = [from mode, 0..1] while the choice changes, `confirm` 0..1 = the question before Full auto.
+   */
+  agent(env, s) {
+    const a = agentOf(s.agent ?? 'claude'), { x } = env;
+    const top = topBar(env, ''), end = bottom(env, 'Done', `Unlink ${a.name}`, { color: Bad });
+    scrolling(env, top, end, s.scroll ?? 'end', (y0) => {
+      const cy = y0 + 74;
+      badge(x, a, W / 2, cy, 148, 'idle', env.t, env.logos);
+      disc(x, W / 2 + 46, cy + 46, 22, Bg); disc(x, W / 2 + 46, cy + 46, 18, Good); icon(x, 'check', W / 2 + 46, cy + 46, 20, Bg);
+      let y = heading(env, cy + 86, `${a.name} connected`, `Your ${a.name} plan`);
+      if (s.model) {
+        y += 24;
+        round(x, L, y, IN, 152, 20, Card);
+        say(env, `How ${a.name} answers`, y + 16, type(16, { weight: 500 }), IN, L + 16);
+        [['model', 'Model', s.model], ['thinking', 'Thinking', s.thinking]].forEach(([name, label, value], i) => {
+          const t = y + 48 + i * 48;
+          touched(env, name, L, t, IN, 48, 0);
+          say(env, label, t + 12, type(15, { color: Muted }), 100, L + 16);
+          say(env, value, t + 12, type(15, { align: 'right' }), IN - 40 - 78, L + 78);
+          icon(x, 'next', R - 24, t + 24, 16, Muted);
+        });
+        y += 152;
+      }
+      if (s.mode) {
+        y += 24;
+        const k = s.confirm ?? 0, who = s.name ?? a.name, note = type(14, { line: 19 });
+        const lines = { ask: 'You decide each time', auto: 'You decide only what its safety check stops', full: 'Nothing is checked' };
+        const warn = `Nothing is checked. A bad email or web page could make ${who} delete or send your files.`;
+        const more = heightOf(x, warn, note, IN - 32) + 12 + 44, h = 32 + 24 + 12 + 52 + 12 + lerp(heightOf(x, lines[s.mode], note, IN - 32), more, k);
+        round(x, L, y, IN, h, 20, Card);
+        say(env, `Before ${who} acts`, y + 16, type(16, { weight: 500 }), IN, L + 16);
+        const t = y + 52, w = (IN - 32 - 8) / 3, all = ['ask', 'auto', 'full'], names = ['Ask', 'Auto', 'Full auto'];
+        round(x, L + 16, t, IN - 32, 52, 26, Hairline);
+        all.forEach((id, i) => {
+          const on = s.mode === id, l = L + 20 + i * w;
+          if (on) round(x, l, t + 4, w, 44, 22, Brand);
+          touched(env, id, l, t + 4, w, 44, 22);
+          text(x, names[i], l, t + 14, w, type(15, { weight: 600, align: 'center', color: on ? Bg : Ink }));
+        });
+        layer(x, 1 - k, 1, 0, 0, () => say(env, lines[s.mode], t + 64, { ...note, color: s.mode === 'full' ? Warn : Muted }, IN - 32, L + 16));
+        layer(x, k, 1, 0, 0, () => {
+          const b = t + 64 + say(env, warn, t + 64, { ...note, color: Warn }, IN - 32, L + 16) + 12, half = (IN - 44) / 2;
+          round(x, L + 16, b, half, 44, 22, Hairline); round(x, L + 28 + half, b, half, 44, 22, Warn);
+          if (k > 0.9) { touched(env, 'cancel', L + 16, b, half, 44, 22); touched(env, 'turnOn', L + 28 + half, b, half, 44, 22); }
+          text(x, 'Cancel', L + 16, b + 10, half, type(15, { weight: 600, align: 'center' }));
+          text(x, 'Turn on', L + 28 + half, b + 10, half, type(15, { weight: 600, align: 'center', color: Bg }));
+        });
+        y += h;
+      }
+      return y + 12;
+    });
+  },
+  /** ModelScreens.kt, TunePage. `title` = Model or Thinking, `hint`, `list` = [{ id, name, about, best }], `on` = the chosen id, `was` and `turn` 0..1 while it changes */
+  tune(env, s) {
+    const y = lead(env, topBar(env, s.title), s.hint);
+    group(env, y, s.list.map((c) => {
+      const about = type(14, { line: 20, color: Muted }), h = Math.max(60, 20 + 21 + (c.about ? 20 : 0));
+      const k = s.on === c.id ? s.turn ?? 1 : s.was === c.id ? 1 - (s.turn ?? 1) : 0;
+      return { h, name: c.id, draw(t) {
+        const at = t + (h - (c.about ? 41 : 21)) / 2;
+        text(env.x, c.name, L + 16, at, 230, type(16, { line: 21, weight: 500 }));
+        if (c.about) text(env.x, c.about, L + 16, at + 21, c.best ? 160 : 250, { ...about, lines: 1 });
+        if (c.best) { const o = type(12, { weight: 500 }); smallPill(env, 'Recommended', R - 28 - 24 - widthOf(env.x, 'Recommended', o) - 20, t + h / 2 - 12, Brand); }
+        tick(env, R - 28, t + h / 2, k);
+      } };
+    }), 0);
+  },
+  /** VoiceSettings.kt, VoiceMain. `voices` = [{ agent, detail, tag: [words, good] }] */
+  voice(env, s) {
+    let y = topBar(env, 'Voice');
+    y = section(env, y, 'Who sounds like what');
+    y = group(env, y, s.voices.map((v) => listRow(env, agentOf(v.agent).name, { detail: v.detail, tag: [v.tag[0], v.tag[1] ? Good : Muted], lead: face(env, v.agent), end: arrow(env), name: v.agent, light: v.light })));
+    y = section(env, y, 'Listening');
+    y = group(env, y, [listRow(env, 'Speech to text', { detail: `With ${agentOf(s.hears ?? 'chatgpt').name}`, lead: face(env, s.hears ?? 'chatgpt'), end: arrow(env) })]);
+    y = section(env, y, 'Extra');
+    group(env, y, [listRow(env, 'Kokoro', { detail: 'On this phone', lead: heart(env), end: arrow(env), name: 'kokoro' })]);
+  },
+  /** VoiceSettings.kt, VoicePick for an agent without its own voice. `with` = the chosen service, `services` = its choices, `voices` = [{ id, name, note }], `on`, `playing` */
+  voicePick(env, s) {
+    const a = agentOf(s.agent), local = s.with === 'kokoro', { x } = env;
+    const y0 = topBar(env, `${a.name}'s voice`);
+    scrolling(env, y0, END, s.scroll, (top) => {
+      let y = top + 12;
+      const h = local ? 164 : 196;
+      round(x, L, y, IN, h, 20, Card);
+      say(env, `${a.name} has no voice for other apps`, y + 16, type(16, { line: 22, weight: 500 }), IN - 32, L + 16);
+      say(env, local ? 'Kokoro speaks, ChatGPT listens for it.' : 'ChatGPT speaks and listens for it.', y + 38, type(14, { line: 20, color: Muted }), IN - 32, L + 16);
+      ['Talking', ...(local ? [] : ['Listening'])].forEach((n, i) => {
+        const t = y + 68 + i * 32;
+        say(env, n, t + 4, type(16), 200, L + 16);
+        smallPill(env, 'Works', R - 16 - widthOf(x, 'Works', type(12, { weight: 500 })) - 20, t + 4, Good);
+      });
+      say(env, 'Test again', y + h - 16 - 36, type(15, { weight: 500, color: Brand, spacing: 0.1 }), 200, L + 28);
+      y = section(env, y + h, 'Speak with');
+      y = group(env, y, [
+        listRow(env, 'ChatGPT', { detail: 'Borrowed', lead: face(env, 'chatgpt'), end: (cx, cy) => tick(env, cx, cy, local ? 0 : 1), name: 'chatgpt' }),
+        listRow(env, 'Kokoro', { detail: 'On this phone', lead: heart(env), end: (cx, cy) => tick(env, cx, cy, local ? 1 : 0), name: 'kokoro' }),
+      ]);
+      y = section(env, y, `${local ? 'Kokoro' : 'ChatGPT'} voices`);
+      return group(env, y, s.voices.map((v) => listRow(env, v.name, { detail: v.note, lead: tile(env, 'play'), end: (cx, cy) => tick(env, cx, cy, s.on === v.id ? 1 : 0), name: v.id }))) + 24;
+    });
+  },
   /** ApprovalScreens.kt, ModeStep. `mode` = auto, ask or full */
   mode(env, s) {
     const a = agentOf(s.agent ?? 'claude'), mode = s.mode ?? 'auto';
@@ -352,32 +503,68 @@ const SCREENS = {
       hit(env, id, cx, y + 36);
     });
     y += 100;
-    const foot = END - 12 - 56;
-    round(x, L, foot, IN, 56, 28, Card);
-    say(env, s.draft || `Message ${now.name}`, foot + 17, type(16, { line: 22, color: s.draft ? Ink : Muted }), IN - 80, L + 20);
-    disc(x, R - 28, foot + 28, 22, s.draft ? now.accent : Hairline);
-    icon(x, s.draft ? 'send' : 'mic', R - 28, foot + 28, 22, s.draft ? Bg : Ink);
-    hit(env, 'talk', R - 28, foot + 28);
+    // InputBar: `files` = this agent takes them; `add` 0..1 = Camera, Photos, Files; `picture(ctx, w, h)` = a picked one, `tile` 0..1
+    const tray = 92 * (s.add ?? 0), pick = s.picture ? 84 * (s.tile ?? 1) : 0, tall = 56 + tray + pick, foot = END - 12 - tall, line = END - 12 - 56, at = s.files ? 54 : 20;
+    round(x, L, foot, IN, tall, 28, Card);
+    clipped(x, (p) => p.roundRect(L, foot, IN, tall, 28), () => {
+      if (pick > 1) layer(x, s.tile ?? 1, 1, 0, 0, () => {
+        clipped(x, (p) => p.roundRect(L + 16, foot + 16, 68, 68, 14), () => { x.translate(L + 16 - 14, foot + 16); s.picture(x, 96, 68); });
+        disc(x, L + 78, foot + 22, 12, Card); disc(x, L + 78, foot + 22, 10, Muted); icon(x, 'close', L + 78, foot + 22, 11, Bg);
+      });
+      if (tray > 1) layer(x, s.add, 1, 0, 0, () => [['camera', 'Camera'], ['picture', 'Photos'], ['file', 'Files']].forEach(([n, name], i) => {
+        const w = (IN - 24 - 16) / 3, l = L + 12 + i * (w + 8), t = foot + pick + 12;
+        round(x, l, t, w, 80, 18, Hairline);
+        touched(env, name, l, t, w, 80, 18);
+        icon(x, n, l + w / 2, t + 26, 24, Ink);
+        text(x, name, l, t + 44, w, type(14, { weight: 500, align: 'center' }));
+      }));
+    });
+    if (s.files) { const open = (s.add ?? 0) > 0.5; icon(x, open ? 'close' : 'plus', L + 28, line + 28, open ? 16 : 22, open ? Muted : Ink); hit(env, 'add', L + 28, line + 28); }
+    const ready = s.draft || s.picture;
+    say(env, s.draft || `Message ${now.name}`, line + 17, type(16, { line: 22, color: s.draft ? Ink : Muted, lines: 1 }), IN - 60 - at, L + at);
+    disc(x, R - 28, line + 28, 22, ready ? now.accent : Hairline);
+    icon(x, ready ? 'send' : 'mic', R - 28, line + 28, 22, ready ? Bg : Ink);
+    hit(env, 'talk', R - 28, line + 28);
     // the chat, from the bottom up
     clipped(x, (p) => p.rect(0, y, W, foot - 8 - y), () => {
       let b = foot - 20;
       if (s.ask) b = approvalCard(env, b, s.ask) - 10;
       if (s.typing) { round(x, L, b - 40, 74, 40, [20, 20, 20, 6], Card); for (let i = 0; i < 3; i++) disc(x, L + 23 + i * 14, b - 20, 4, alpha(now.accent, 0.35 + 0.5 * Math.max(0, Math.sin(env.t * 6 - i)))); b -= 50; }
       for (const m of [...(s.chat ?? [])].reverse()) {
-        const o = type(16, { line: 22 }), max = (m.me ? 300 : 340) - 32 > IN - 32 ? IN - 32 : m.me ? 268 : 300;
-        const th = heightOf(x, m.text, o, max), tw = Math.min(max, Math.max(...m.text.split('\n').map((l) => widthOf(x, l, o))) + 1);
-        const h = th + 22 + (m.me ? 0 : 28), w = tw + 32, k = m.shown ?? 1;
-        const tag = m.watch ? 20 : 0;
+        const max = Math.min(IN, m.me ? 300 : 340) - 32, k = m.shown ?? 1, only = { title: m.title, text: m.text, table: m.table, rows: m.rows };
+        const o = type(16, { line: 22 }), tw = m.table ? max : Math.min(max, Math.max(...(m.text ?? '').split('\n').map((l) => widthOf(x, l, o))) + 1);
+        const th = rich(env, only, 0, 0, max, now.accent, false), h = th + 22 + (m.me ? 0 : 28), w = Math.max(tw, m.me ? 0 : 120) + 32;
+        const tag = m.watch ? 20 : 0, pic = m.picture ? 270 / 1.5 + 4 : 0, doc = m.file ? 65 + 4 : 0;
         if (tag) { layer(x, k, 1, 0, 0, () => { const q = type(12, { line: 16, color: Muted }), qw = widthOf(x, 'From watch', q); text(x, 'From watch', R - 4 - qw, b - 16, 100, q); icon(x, 'watch', R - 14 - qw, b - 8, 12, Muted); }); }
-        const t = b - tag - h, l = m.me ? R - w : L;
+        const t = b - tag - doc - h, l = m.me ? R - w : L;
         layer(x, k, lerp(0.92, 1, k), m.me ? R : L, t + h, () => {
           round(x, l, t, w, h, m.me ? [20, 20, 6, 20] : [20, 20, 20, 6], m.me ? '#2A3342' : Card);
-          text(x, m.text, l + 16, t + 11, max, o);
-          if (!m.me) { icon(x, 'play', l + 22, t + h - 21, 12, now.accent); text(x, 'Play', l + 34, t + h - 33, 80, type(13, { weight: 500, color: now.accent })); }
+          rich(env, only, l + 16, t + 11, max, now.accent);
+          if (!m.me) {
+            icon(x, 'play', l + 22, t + h - 21, 12, now.accent); text(x, 'Play', l + 34, t + h - 33, 80, type(14, { weight: 500, color: now.accent }));
+            text(x, 'Report', l + 82, t + h - 33, 80, type(14, { color: Muted }));
+          }
+          if (pic) clipped(x, (p) => p.roundRect(R - 270, t - pic, 270, 180, 16), () => { x.translate(R - 270, t - pic); m.picture(x, 270, 180); });
+          if (doc) {
+            const name = type(15, { line: 20, weight: 500 }), fw = widthOf(x, m.file.name, name) + 66, ft = t + h + 4;
+            round(x, L, ft, fw, 61, 16, Card);
+            touched(env, 'file', L, ft, fw, 61, 16);
+            icon(x, 'file', L + 27, ft + 30.5, 24, Brand);
+            text(x, m.file.name, L + 52, ft + 12, 220, name);
+            text(x, m.file.size, L + 52, ft + 32, 220, type(13, { line: 17, color: Muted }));
+          }
         });
-        b = lerp(b, t - 10, k);
+        b = lerp(b, t - pic - 10, k);
       }
     });
+  },
+  /** FileViews.kt, Viewer: a text file opened in the app. `name`, `title`, `text`, `list` = [[bold, rest], …], `table` */
+  document(env, s) {
+    const { x } = env;
+    icon(x, 'close', L + 16, TOP + 34, 22, Ink); hit(env, 'close', L + 16, TOP + 34);
+    say(env, s.name, TOP + 20.5, strong(22, { line: 27, lines: 1 }), IN - 100, L + 44);
+    icon(x, 'share', R - 24, TOP + 34, 22, Ink);
+    rich(env, s, L, TOP + 80, IN, Brand);
   },
   /** InboxScreen.kt. `days` = [{ day, mail: [{ agent, text, time, read, ask, shown }] }], `shown` 0..1 lets a row slide in */
   inbox(env, s) {
@@ -500,6 +687,35 @@ const SCREENS = {
     });
   },
 };
+
+/** Kokoro has no logo: its name, the Japanese word for heart. */
+const heart = (env) => (cx, cy) => { env.x.fillStyle = Ink; env.x.textAlign = 'center'; env.x.textBaseline = 'middle'; env.x.letterSpacing = '0px'; env.x.font = '700 20px "Noto Sans CJK JP", "Noto Sans JP", "WenQuanYi Zen Hei", sans-serif'; env.x.fillText('心', cx, cy); env.x.textAlign = 'left'; };
+
+/** RichText.kt: a heading, words and a table, as { title, text, table: [[cell, …], …], list }. Returns its height; draws when `on`. */
+function rich(env, m, l, t, max, accent, on = true) {
+  const { x } = env;
+  let y = t;
+  const words = (s, o, gap) => { if (y > t) y += gap; if (on) text(x, s, l, y, max, o); y += heightOf(x, s, o, max); };
+  if (m.title) words(m.title, type(19, { line: 26, weight: 600 }), 14);
+  if (m.text) words(m.text, type(16, { line: 22 }), 8);
+  for (const [name, rest] of m.list ?? []) {
+    y += y > t ? 8 : 0;
+    if (on) { text(x, '•', l, y, 20, type(16, { line: 22, color: Muted })); const o = type(16, { line: 22, weight: 600 }), w = text(x, name, l + 20, y, max, o) && widthOf(x, name, o); text(x, rest, l + 20 + w, y, max, type(16, { line: 22 })); }
+    y += 22;
+  }
+  if (m.table) {
+    if (y > t) y += 8;
+    const wide = m.table[0].map((_, c) => Math.min(190, Math.max(44, Math.max(...m.table.map((r) => r[c].length)) * 8 + 20)));
+    m.table.forEach((row, i) => {
+      const k = m.rows == null ? 1 : clamp(m.rows - i);
+      if (i) { if (on) { x.fillStyle = alpha(Hairline, k); x.fillRect(l, y, Math.min(max, wide.reduce((a, b) => a + b)), 1); } y += 1; }
+      let cl = l;
+      row.forEach((cell, c) => { if (on) layer(x, k, 1, 0, 0, () => text(x, cell, cl, y + 7, wide[c] - 12, type(14, { line: 19.25, weight: i ? 400 : 600, color: i ? Ink : Muted }))); cl += wide[c]; });
+      y += 33.25;
+    });
+  }
+  return y - t;
+}
 
 /** ApprovalScreens.kt, ApprovalCard, with its lower edge at [b]. Returns its upper edge. */
 function approvalCard(env, b, q) {

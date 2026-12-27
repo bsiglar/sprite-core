@@ -1,21 +1,19 @@
 // A loop: the watch keeps spinning and comes back with another agent. The last frame leads into the first.
 import { WHT, ease, part } from '../stage.js';
-import { AGENTS } from '../screens.js';
-const STEP = 1, START = .4;
-const BG = { claude: '#D9684A', chatgpt: '#0E8F6E', grok: '#4A5568', openclaw: '#C9343B', gemini: '#3E6FE0', copilot: '#5B4BC4' };
-const NAME = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', openclaw: 'OpenClaw', gemini: 'Gemini', copilot: 'Copilot' };
+import { AGENTS, NAMES as NAME, SLIDES as BG } from '../screens.js';
+const STEP = 1, START = .4, N = AGENTS.length;
 export default {
-  id: 'spin', dur: 6, loop: true,
+  id: 'spin', dur: AGENTS.length * STEP, loop: true,
   sounds: AGENTS.map((_, i) => [i + STEP - START, 'click', i]),
   draw(t, S, D) {
     // It starts with a watch that faces us, so the first frame is a good cover.
-    const at = t / STEP + START, i = Math.floor(at) % 6, u = at % 1, a = AGENTS[i], prev = AGENTS[(i + 5) % 6];
+    const at = t / STEP + START, i = Math.floor(at) % N, u = at % 1, a = AGENTS[i], prev = AGENTS[(i + N - 1) % N];
     // The back of the watch faces us around the change, so nobody sees the screen switch.
     const spin = (u < .5 ? ease(.5 + u) - 1 : ease(u - .5)) * 2 * Math.PI;
     S.flood(BG[prev], BG[a], part(u, 0, .32)); S.glow(S.cx, S.cy, S.d * 1.1, '#FFFFFF33');
     S.shadow(S.cx, S.cy + S.d * .66, S.d * .46, .34);
     const kind = ['dial', 'talk', 'allow'][i % 3], w = D.watch(kind);
-    w.place(S.cx, S.cy - Math.sin(u * Math.PI) * S.d * .02, S.d, .08, spin - .12, 0); w.dial(t * Math.PI / 3); w.screen(A => A.face(a));
+    w.place(S.cx, S.cy - Math.sin(u * Math.PI) * S.d * .02, S.d, .08, spin - .12, 0); w.dial(t * 2 * Math.PI / (N * STEP)); w.screen(A => A.face(a));
     return () => {
       const o = { size: S.name === 'wide' ? 1.15 : 1.3, col: WHT };
       S.lines([[NAME[a], .02, { ...o, out: .86 }]], u, { step: 0 });

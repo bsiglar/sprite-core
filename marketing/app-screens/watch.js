@@ -78,7 +78,7 @@ function agentPage(env, p) {
     ring(x, C, C, C - w / 2, w, alpha(stage === 'logo' ? ink : a.accent, 0.45 + 0.5 * l));
   }
   const grow = (name) => (name === stage ? lerp(0.8, 1, easeOut(k)) : lerp(1, 0.7, k));
-  const letGo = p.released ? 'Sending…' : 'Let go to send';
+  const letGo = p.released ? 'Sending…' : p.byButton ? 'Press again to send' : 'Let go to send';
   for (const name of new Set([from, stage])) {
     if (name === 'logo') {
       const line = p.listening ? letGo : `Hold to talk to ${p.name ?? a.name}`;

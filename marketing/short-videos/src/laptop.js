@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const std = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 function outline(w, h, r) { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, 1.5 * Math.PI); return s; }
-function slab(w, h, d, r, mat, b = .05) { const e = new THREE.ExtrudeGeometry(outline(w - 2 * b, h - 2 * b, Math.max(.01, r - b)), { depth: d - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 6, curveSegments: 24 }); e.translate(0, 0, -d / 2 + b); return new THREE.Mesh(e, mat); }
+export function slab(w, h, d, r, mat, b = .05) { const e = new THREE.ExtrudeGeometry(outline(w - 2 * b, h - 2 * b, Math.max(.01, r - b)), { depth: d - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 6, curveSegments: 24 }); e.translate(0, 0, -d / 2 + b); return new THREE.Mesh(e, mat); }
 
 /** `width` in centimetres. The middle of the whole thing is at 0. */
 export function makeLaptop(width) {

@@ -1,7 +1,7 @@
 // What people do again and again in the demos: turn the dial, talk, tap. Times are seconds.
 import { clamp, easeInOut, part } from './stage.js';
 
-export const CLICK = 0.46; // how far the dial turns for one page, in radians
+export const CLICK = 0.6; // how far the dial turns for one page, in radians
 
 /** Turning the dial: [[second, page], …]. The dial leads, the page follows with the app's 0.3 s slide. */
 export function dialed(turns, t) {
@@ -12,6 +12,16 @@ export function dialed(turns, t) {
     was = to;
   }
   return { page, dial };
+}
+
+/** The finger for those turns: it pushes the dial for each page, lifts, and goes back for the next push. */
+export function strokes(turns, on) {
+  let base = 0;
+  return turns.slice(1).map(([at, to], i) => {
+    const by = (to - turns[i][1]) * CLICK, m = { t: at - 0.12, until: at + 0.22, turn: true, base, by, on };
+    base += by;
+    return m;
+  });
 }
 
 /** Only whole words appear while someone speaks. */
