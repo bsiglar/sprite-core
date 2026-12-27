@@ -33,6 +33,9 @@ object Problems {
 
     val COMPUTER_AWAY = Problem("Your computer isn't answering.", listOf("Check that it's on and online.", "Run ${command()} there, then send your message again."))
 
+    /** It went back to a version from before the phone could tell who a message is really from (X1.lacksProof). */
+    val COMPUTER_OLD = Problem("Your computer needs an update.", listOf("OpenComs there went back to an older version.", "Open Settings, then Updates."))
+
     /** Everyone shares one relay, and it has a limit. [again]: the time it works again, if it said so. */
     fun relayFull(again: String? = null) =
         if (again != null) Problem("OpenComs has reached its limit for today.", listOf("Your phone and computer are fine.", "It works again at $again."))

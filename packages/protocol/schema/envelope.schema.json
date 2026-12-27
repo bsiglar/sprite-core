@@ -521,6 +521,9 @@
             },
             "c": {
               "type": "string"
+            },
+            "h": {
+              "type": "string"
             }
           }
         },

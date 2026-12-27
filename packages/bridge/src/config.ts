@@ -15,6 +15,8 @@ export interface PairState {
   deviceName?: string;
   /** the phone proved it read our QR, so it may run setup here */
   verified?: boolean;
+  /** the phone proves which agent each message is for, so one without that proof is refused */
+  proves?: boolean;
   /** the code being shown now, until a phone uses it */
   claim?: Claim;
 }

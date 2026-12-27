@@ -579,6 +579,14 @@ class RelayLink(private val context: Context, private val scope: CoroutineScope,
             Log.w(TAG, "dropping ${raw.type} ${raw.id}: ${e.message}")
             return raw.id
         }
+        if (X1.proves(raw)) {
+            if (!prefs.getBoolean(K_PROVEN, false)) prefs.edit().putBoolean(K_PROVEN, true).apply()
+            if (_trouble.value == Problems.COMPUTER_OLD) _trouble.value = null
+        } else if (X1.lacksProof(raw, prefs.getBoolean(K_PROVEN, false))) {
+            Log.w(TAG, "refusing ${raw.type}: nothing proves which agent it is from")
+            _trouble.value = Problems.COMPUTER_OLD
+            return raw.id
+        }
         try {
             onEnvelope(env)
         } catch (e: Exception) {
@@ -633,6 +641,8 @@ class RelayLink(private val context: Context, private val scope: CoroutineScope,
         private const val K_PRIV = "priv"
         private const val K_PEER = "peer"
         private const val K_PUSH = "push"
+        /** the computer proves which agent each message is from */
+        private const val K_PROVEN = "proven"
         private const val K_LEFT = "left"
     }
 }
