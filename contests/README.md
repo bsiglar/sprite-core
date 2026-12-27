@@ -1,0 +1,23 @@
+# Contests
+
+Entries for OpenComs: what each contest wants, the text we submit, and what has to be built first. The pitch, the pictures and the list of things we may claim are in `marketing/README.md`.
+
+Times are US Eastern. Rules were read from December 25 to 27, 2026. Read them again before you submit.
+
+| Due | Contest | Existing software allowed? | What we add | State |
+|---|---|---|---|---|
+| Jan 18, 2027, 2:59 AM | [ContextCon](contextcon/entry.md) | Not stated, to be asked | [Notes your agents share](contextcon/plan.md) | Not built. Go only with the organizer's yes by January 6 |
+| Jan 25, 2027, 8:00 PM | [Twilio Voice AI Hackathon](twilio/entry.md) | [Yes](https://twilio.devpost.com/rules), if significantly modified after December 1 | [Call your agents](twilio/plan.md), shown in [one call](twilio/video.md) | Text and video script drafted, not built |
+| Feb 11, 2027, 1:00 PM | [DeveloperWeek 2027](developerweek/entry.md) | Doubtful: its instructions say "build apps from scratch". To be asked | Something new during the event, because progress is judged | Text drafted, waiting for the answer |
+| Feb 28, 2027, 9:00 AM | [Hack-Nation 8](hack-nation/entry.md) | Not stated, to be asked | A [weekend build](hack-nation/prepare.md) on their challenges | Application drafted |
+| Mar 11, 2027, 3:00 PM | [Nebius AI Builder Hackathon](nebius/entry.md) | [Yes](https://nebiusaibuilderhackathon.devpost.com/rules), if significantly updated after December 18 | [Second look](nebius/plan.md): three open models check a request before you allow it ([why](nebius/ideas.md)) | Text drafted, not built |
+
+## Before an entry goes in
+
+- The feature it describes works, and the text says nothing that isn't in the "What we can claim" list.
+- The video shows the real app, is public on YouTube and stays under the contest's limit. Twilio and Nebius forbid other companies' trademarks and copyrighted music without permission, so film the version with letters instead of logos.
+- Someone who has never seen OpenComs can try it with the steps we give.
+- The text says what changed since the contest began.
+- The owner has read it and submits it. Nobody else signs up, submits or writes to an organizer.
+
+This repository is public. Keep phone numbers, accounts, keys, email addresses and private messages out of this folder.
