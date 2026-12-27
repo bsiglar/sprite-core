@@ -12,6 +12,7 @@ import dev.opencoms.protocol.Types
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -28,6 +29,9 @@ class ApprovalsTest {
         Approval(id, "seen-$id", "openclaw:ronnie", "Ronnie", "Send an email", "An email", listOf("sam@example.com"), 1, text, 60_000, canAllow, state)
     private fun state(vararg items: Approval) = ApprovalsStateBody("a_1", "on", items = items.toList())
     private fun answers() = sent.filter { it.first == Types.APPROVALS_DO }.map { Protocol.json.decodeFromJsonElement(ApprovalsDoBody.serializer(), it.second) }
+
+    /** The question goes out just after the switch is back, on another thread, so wait for it. */
+    private suspend fun asksAgain() = withTimeout(5_000) { while (sent.last().first != Types.APPROVALS_GET) delay(5) }
 
     @Test fun answersOnceWithExactlyWhatWasShown() {
         val a = link()
@@ -70,7 +74,7 @@ class ApprovalsTest {
         assertTrue(a.choosing.value.isEmpty())
         a.choose("claude-code", AgentModes.AUTO)
         withTimeout(5_000) { a.choosing.first { it.isEmpty() } }
-        assertEquals(Types.APPROVALS_GET, sent.last().first)
+        asksAgain()
         // The watch can answer requests, never change the mode.
         a.fromWatch(ApprovalsDoBody("a_1", "mode", agent = "claude-code", mode = "auto"))
         assertEquals(2, answers().size)
@@ -99,7 +103,7 @@ class ApprovalsTest {
         a.onState(tools(true, false))
         assertEquals(mapOf(("grok-build" to "kb__drop") to true), a.switching.value)
         withTimeout(5_000) { a.switching.first { it.isEmpty() } }
-        assertEquals(Types.APPROVALS_GET, sent.last().first)
+        asksAgain()
         // The watch neither sees the list nor switches anything.
         assertTrue(Approvals.forWatch(tools(true, true)).tools.isEmpty())
         a.fromWatch(ApprovalsDoBody("a_1", "tool", agent = "grok-build", tool = "kb__get", to = "on"))
@@ -124,7 +128,7 @@ class ApprovalsTest {
         // No answer: back to what the computer said.
         a.letAct("grok-build", false)
         withTimeout(5_000) { a.acting.first { it.isEmpty() } }
-        assertEquals(Types.APPROVALS_GET, sent.last().first)
+        asksAgain()
         a.fromWatch(ApprovalsDoBody("a_1", "acts", agent = "grok-build", to = "on"))
         assertEquals(2, answers().size)
     }
@@ -134,7 +138,7 @@ class ApprovalsTest {
         a.onState(state(ask()))
         a.answer(ask(), allow = true)
         withTimeout(5_000) { a.sending.first { it.isEmpty() } }
-        assertEquals(Types.APPROVALS_GET, sent.last().first)
+        asksAgain()
     }
 
     @Test fun theWatchGetsOpenRequestsThatFitInOneMessage() {
