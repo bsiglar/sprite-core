@@ -30,7 +30,12 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 **Music credit,** in the form and wherever the video is posted:
 
-> Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+> Music: Favorite by Alexander Nakarada (shortened, volume changed)\
+> https://creatorchords.com\
+> Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)\
+> https://creativecommons.org/licenses/by/4.0
+
+On YouTube it has to be in the description before the video goes public. The composer's label looks for videos without it and claims them.
 
 ## Does it fit the terms?
 
