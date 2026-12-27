@@ -15,12 +15,18 @@ test('every file the page asks for is here', () => {
   for (const f of files) assert.ok(existsSync(at(f)), f);
 });
 
+test('shared links show a picture', () => {
+  const [, url] = html.match(/property="og:image" content="([^"]+)"/);
+  assert.ok(url.startsWith('https://opencoms.app/'));
+  assert.ok(existsSync(at(url.replace('https://opencoms.app/', ''))));
+});
+
 test('links on the page go somewhere', () => {
   const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
   for (const [, id] of html.matchAll(/ href="#([^"]+)"/g)) assert.ok(ids.has(id), id);
   for (const [, path] of html.matchAll(/blob\/claude\/project-thread-wgjjcl\/([^"]+)"/g)) assert.ok(existsSync(at('../../' + path)), path);
   for (const app of ['phone', 'watch']) assert.ok(html.includes(`${repo}releases/download/opencoms-dev/opencoms-${app}.apk`), app); // fixed names, see docs/INSTALL.md
-  for (const [, url] of html.matchAll(/ href="(https:[^"]+)"/g)) assert.ok(url.startsWith(repo) || ['https://nodejs.org', 'https://creatorchords.com', 'https://creativecommons.org/licenses/by/4.0/'].includes(url), url);
+  for (const [, url] of html.matchAll(/ href="(https:[^"]+)"/g)) assert.ok(url.startsWith(repo) || ['https://opencoms.app/', 'https://nodejs.org', 'https://creatorchords.com', 'https://creativecommons.org/licenses/by/4.0/'].includes(url), url);
 });
 
 test('the dial can be stopped, and holds still for people who ask for less motion', () => {

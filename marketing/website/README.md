@@ -2,7 +2,7 @@
 
 Keep it short: big words and pictures, no small text that says the same again.
 
-One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a browser. It isn't online yet: the owner decides when and where.
+One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a browser. It belongs at https://opencoms.app. Serve `index.html`, `site.css`, `site.js`, `fonts/`, `img/`, `logos/` and `media/`, nothing else. From `logos/` only the files marked `ok:1` in `site.js` are needed.
 
 ## Swap things
 
@@ -22,10 +22,10 @@ One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a 
 ffmpeg -i big.mp4 -vf scale=1280:-2 -r 30 -crf 28 -preset slow -pix_fmt yuv420p -c:a aac -b:a 80k -movflags +faststart media/launch.mp4   # short films: scale=540:-2, -crf 27
 ```
 
-## Before it goes online
+## Rules for the public site
 
 - Leave `LOGOS` on `cleared`. The version with every logo, videos included, is a private preview and stays out of this repository until the logo owners agree. When a vendor says yes, set `cleared: true` in `characters/logos/logos.json`, add `ok:1` to its line in `site.js`, make its videos again, and run `tools/share.mjs` for a new preview picture.
-- Put the site's full address in front of `img/share.jpg` in `index.html`, or link previews stay empty.
+- If the address changes, change it in the head of `index.html`, or link previews stay empty.
 - If the repository or its branch has moved, change the GitHub links in `index.html`.
 - Try the claims again on a real watch, above all Allow and Deny.
 
