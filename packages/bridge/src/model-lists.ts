@@ -1,5 +1,5 @@
 import type { ModelInfo } from "./adapters/types.js";
-import { onPath, start } from "./adapters/spawn.js";
+import { byLine, onPath, start } from "./adapters/spawn.js";
 import { model, recommend } from "./models.js";
 import { askCopilotModels } from "./usage.js";
 
@@ -24,24 +24,17 @@ export async function askGrokModels(bin = "grok", timeoutMs = 15_000): Promise<M
     const state = await new Promise<any>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("no answer")), timeoutMs);
       const stop = (e: Error) => (clearTimeout(timer), reject(e));
-      let buf = "";
-      child.stdout.setEncoding("utf8").on("data", (d: string) => {
-        buf += d;
-        let i;
-        while ((i = buf.indexOf("\n")) >= 0) {
-          const line = buf.slice(0, i);
-          buf = buf.slice(i + 1);
-          let m: any;
-          try {
-            m = JSON.parse(line);
-          } catch {
-            continue;
-          }
-          if (m.id !== 1 || m.method) continue; // it also announces things nobody asked for
-          clearTimeout(timer);
-          resolve(m.result?._meta?.modelState);
+      child.stdout.setEncoding("utf8").on("data", byLine((line) => {
+        let m: any;
+        try {
+          m = JSON.parse(line);
+        } catch {
+          return;
         }
-      });
+        if (m.id !== 1 || m.method) return; // it also announces things nobody asked for
+        clearTimeout(timer);
+        resolve(m.result?._meta?.modelState);
+      }));
       child.stderr.resume();
       child.stdin.on("error", () => {});
       child.on("error", stop);

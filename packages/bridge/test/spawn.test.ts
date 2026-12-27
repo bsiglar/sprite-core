@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { escapeCmdArg, resolveLaunch, run, which, type ResolveEnv } from "../src/adapters/spawn.js";
+import { InOrder } from "../src/adapters/in-order.js";
+import { byLine, escapeCmdArg, resolveLaunch, run, which, type ResolveEnv } from "../src/adapters/spawn.js";
 
 const NPM_SHIM = `@ECHO off
 GOTO start
@@ -42,6 +43,31 @@ it("keeps a letter whole that arrives in two halves", async () => {
   const lines: string[] = [];
   const r = await run(process.execPath, ["-e", code], { onLine: (l) => lines.push(l) });
   expect([r.stdout, r.stderr, lines]).toEqual(["é👍\n", "é👍\n", ["é👍"]]);
+});
+
+it("reads whole lines, however they are cut", () => {
+  const text = 'one\n\n{"t":"a\u2028b"}\r\nunfinished';
+  for (let n = 1; n < text.length; n++) {
+    const got: string[] = [];
+    const read = byLine((l) => got.push(l));
+    for (let i = 0; i < text.length; i += n) read(text.slice(i, i + n));
+    expect(got).toEqual(["one", "", '{"t":"a\u2028b"}\r']);
+  }
+});
+
+it("answers one conversation in order, also after a failure, and others at the same time", async () => {
+  const line = new InOrder();
+  const did: string[] = [];
+  const work = (name: string, ms: number, fail = false) => async () => {
+    did.push(`${name} starts`);
+    await new Promise((r) => setTimeout(r, ms));
+    did.push(`${name} ends`);
+    if (fail) throw new Error(name);
+    return name;
+  };
+  const all = [line.run("a", work("a1", 60, true)), line.run("a", work("a2", 0)), line.run("b", work("b", 0))];
+  expect((await Promise.allSettled(all)).map((r) => (r.status === "fulfilled" ? r.value : "failed"))).toEqual(["failed", "a2", "b"]);
+  expect(did).toEqual(["a1 starts", "b starts", "b ends", "a1 ends", "a2 starts", "a2 ends"]);
 });
 
 describe("resolveLaunch", () => {
