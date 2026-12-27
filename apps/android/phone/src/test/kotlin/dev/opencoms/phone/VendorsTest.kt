@@ -30,7 +30,7 @@ class VendorsTest {
 
     /** One Copilot to tap, and the separate products behind it. */
     @Test fun copilotIsOneChoice() {
-        assertEquals(listOf("claude", "chatgpt", "gemini", "grok", "copilots", "openrouter", "openclaw", "hermes", "ollama", "lmstudio"), Vendors.choices.map { it.id })
+        assertEquals(listOf("claude", "chatgpt", "gemini", "grok", "copilots", "opencode", "kimi", "openrouter", "openclaw", "hermes", "ollama", "lmstudio"), Vendors.choices.map { it.id })
         assertEquals(listOf(Way.PLAN), Vendors.copilots.ways)
         assertEquals("copilots", Vendors.familyOf("copilot")?.id)
         assertEquals(null, Vendors.familyOf("claude"))
