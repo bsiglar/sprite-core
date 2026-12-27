@@ -110,10 +110,10 @@ export const REELS = [
   reel({
     id: 'deny', dur: 8.5, slides: [[0, NIGHT], [4, ROSE]],
     words: [[.1, 1.9, 'An agent wants', ['to delete files.', YEL]], [2, 3.95, 'Not today?'], [4.1, 8, 'Tap Deny.', 'Nothing happens.']],
-    sounds: [[.2, 'buzz'], [.55, 'buzz'], [1.7, 'scroll'], [4.1, 'tone']],
+    sounds: [[.2, 'buzz'], [.55, 'buzz'], [4.1, 'tone']],
     shots: [{
-      from: 0, on: 'allow', taps: [{ at: 3.9, spot: 'deny' }],
-      screen: (A, t, press) => A.watch({ ...one('claude'), press: { deny: press('deny') }, ask: { from: 'Claude', title: 'Run a command', about: 'Delete old photos', text: 'rm -r photos/2019', scroll: ease(part(t, 1.7, .9)), shown: 1 - part(t, 4.35, .3) } }),
+      from: 0, on: 'allow', taps: [{ at: 3.9, spot: 'deny', beside: [.1, .03] }],
+      screen: (A, t, press) => A.watch({ ...one('claude'), press: { deny: press('deny') }, ask: { from: 'Claude', title: 'Run a command', about: 'Delete old photos', text: 'rm -r photos/2019', shown: 1 - part(t, 4.35, .3) } }),
     }],
   }),
 
@@ -196,7 +196,7 @@ export const REELS = [
     sounds: [[2.9, 'release'], [6, 'buzz'], [8.3, 'pop'], [8.5, 'pop'], [8.7, 'pop'], [11.4, 'tone']],
     shots: [
       { from: 0, on: 'dial', clicks: [3.6], taps: [{ at: 1.9, until: 2.8, spot: [.62, .76] }], screen: (A, t) => { const Q = 'Any rain today?'; return t >= 1.9 && t < 2.8 ? A.you('claude', Q, heard(t, Q, 2, 2.6), .7, part(t, 1.9, .3)) : t >= 2.8 && t < 3.5 ? A.reply('claude', 'Not before six.', Q, part(t, 2.8, .3)) : A.watch({ pages, page: paged(t, [3.6]) }); } },
-      { from: 5.5, on: 'allow', taps: [{ at: 7.1, spot: 'allow' }], screen: (A, t, press) => A.approval(1, press('allow'), 1 - part(t, 7.4, .25)) },
+      { from: 5.5, on: 'allow', taps: [{ at: 7.1, spot: 'allow', beside: [.1, .03] }], screen: (A, t, press) => A.approval(press('allow'), 1 - part(t, 7.4, .25)) },
       { from: 8, on: 'talk', screen: (A, t) => A.watch({ pages: [{ type: 'messages', from: [['claude', 2], ['chatgpt', 1], ['openclaw', 1]].map(([agent, count], i) => ({ agent, count, shown: appear(t, 8.25 + i * .2) })) }], page: 0 }) },
       { from: 10.3, on: 'record', taps: [{ at: 11.4, spot: [.58, .44], name: 'record' }], screen: (A, t, press) => t < 11.5 ? A.record(press('record')) : A.recording(t - 11.5, 0, 0, 0) },
     ],
