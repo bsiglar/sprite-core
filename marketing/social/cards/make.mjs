@@ -33,40 +33,42 @@ const inbox = [
     { agent: "grok", text: "The report is ready. I checked all 14 pages.", time: "8:05 AM", read: true }] }];
 
 const ART = {
-  faces: () => watch(face("claude"), 480, 540, 680) + watch(face("chatgpt"), 310, 200, 1110) + watch(face("grok"), 310, 540, 1110) + watch(face("openclaw"), 310, 880, 1110),
+  faces: () => watch(face("claude"), 480, 540, 680) + watch(face("chatgpt"), 310, 200, 1095) + watch(face("grok"), 310, 540, 1095) + watch(face("openclaw"), 310, 880, 1095),
   answer: () => watch({ pages: [{ agent: "claude", stage: "reply", reply: "Two things left today: a dentist visit at 3, and dinner with Sam at 7.", phone: true }] }, 720, 540, 890),
   dial: () => watch(face("claude"), 250, 145, 880) + watch(face("chatgpt"), 250, 935, 880) + watch(face("grok"), 520, 540, 880),
   allow: () => watch({ ask: mail }, 490, 290, 800) + watch({ ask: { ...mail, scroll: 1 } }, 490, 790, 960),
   inbox: () => phone({ screen: "inbox", days: inbox }, 640, 220, 420),
-  setup: () => `<div class="term"><b>&gt;</b> npx opencoms</div>` + phone({ screen: "scan", agent: "claude" }, 440, 320, 690),
+  setup: () => `<div class="term"><b>&gt;</b> npx opencoms</div>` + phone({ screen: "scan", agent: "claude" }, 440, 320, 625),
 };
 
 const page = (c) => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/marketing/app-screens/fonts.css"><style>
 *{box-sizing:border-box;margin:0}
-body{width:1080px;height:1350px;position:relative;overflow:hidden;color:#fff;font-family:"Inter Display",Inter,sans-serif;
-  background:radial-gradient(900px 700px at 50% 68%,#1c2a40,#0d1117 75%)}
+body{width:1080px;height:1350px;position:relative;overflow:hidden;color:#0d1117;font-family:"Inter Display",Inter,sans-serif;
+  background:${c.color}}
 h1{font-size:92px;line-height:1.06;font-weight:700;letter-spacing:-.022em}
 .top{position:absolute;left:80px;right:80px;top:84px}
-.sub{font-size:38px;line-height:1.35;color:#a9b4c4;margin-top:24px;font-family:Inter,sans-serif}
+.sub{font-size:38px;line-height:1.35;color:#0d1117d9;margin-top:24px;font-family:Inter,sans-serif}
 .brand{display:flex;align-items:center;gap:20px;font-size:42px;font-weight:600;margin-bottom:36px}
 .brand img{width:68px;border-radius:16px}
-.watch{position:absolute;border-radius:50%;overflow:hidden;background:#000;padding:14px;border:7px solid #46505f;box-shadow:0 40px 90px #000a}
+.watch{position:absolute;border-radius:50%;overflow:hidden;background:#000;padding:14px;border:7px solid #232a35;box-shadow:0 36px 70px #0006}
 .watch canvas{width:100%;height:100%;border-radius:50%;display:block}
-.phone{position:absolute;border-radius:58px;overflow:hidden;border:9px solid #46505f;background:#0d1117;box-shadow:0 40px 90px #000a}
+.phone{position:absolute;border-radius:58px;overflow:hidden;border:9px solid #232a35;background:#0d1117;box-shadow:0 36px 70px #0006}
 .phone canvas{width:100%;display:block}
-.term{position:absolute;left:80px;right:80px;top:530px;padding:30px 40px;border-radius:24px;background:#05080c;border:2px solid #2c3645;
+.term{position:absolute;left:80px;right:80px;top:470px;padding:30px 40px;border-radius:24px;background:#05080c;color:#fff;
   font:500 46px "JetBrains Mono","DejaVu Sans Mono",monospace}
-.term b,.kicker,.answer{color:#ffca25}
+.term b{color:#ffca25}
+.kicker{color:#0d1117cc}
+.small{position:absolute;left:0;right:0;bottom:0;padding:18px 0;white-space:nowrap;text-align:center;font:500 20px Inter,sans-serif;background:${c.color}}
 .story{position:absolute;inset:84px 80px 190px;display:flex;flex-direction:column;justify-content:center}
 .kicker{font-size:40px;font-weight:600;margin-bottom:22px}
-.story .was{color:#8b97a8}
+.story .was{color:#0d11178c}
 .second{margin-top:96px}
 .big{font-size:250px;font-weight:700;line-height:1;letter-spacing:-.04em}
 .big.was{font-size:170px;text-decoration:line-through;text-decoration-thickness:10px}
 .foot{position:absolute;left:80px;bottom:80px;display:flex;align-items:center;gap:18px;font-size:36px;font-weight:600}
 .foot img{width:58px;border-radius:14px}
 </style>${c.art
-  ? `${ART[c.art]()}<div class="top">${c.brand ? `<div class="brand"><img src="${icon}">OpenComs</div>` : ""}<h1>${text(c.title)}</h1>${c.sub ? `<p class="sub">${text(c.sub)}</p>` : ""}</div>`
+  ? `${ART[c.art]()}<div class="top">${c.brand ? `<div class="brand"><img src="${icon}">OpenComs</div>` : ""}<h1>${text(c.title)}</h1>${c.sub ? `<p class="sub">${text(c.sub)}</p>` : ""}</div>${c.logos && logos !== "letters" ? `<div class="small">Product names and logos belong to their owners. OpenComs is not affiliated with or endorsed by them.</div>` : ""}`
   : `<div class="story"><div class="kicker">${text(c.kicker)}</div>${c.big
       ? `<div class="big was">${c.big[0]}</div><div class="big answer" style="margin-top:36px">${c.big[1]}</div><p class="sub" style="margin-top:60px">${text(c.sub)}</p>`
       : `<h1 class="was">${text(c.title)}</h1><div class="second">${c.kicker2 ? `<div class="kicker">${text(c.kicker2)}</div>` : ""}<h1 ${c.kicker2 ? "" : 'class="answer"'}>${text(c.answer)}</h1></div>`}</div>
