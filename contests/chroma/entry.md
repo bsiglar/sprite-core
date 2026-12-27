@@ -39,7 +39,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 | At least one AI tool | Claude and Kokoro |
 | Open about how AI was used | The text above |
 | No other company's brand, logo or character without written permission | Neutral names: Home, Work, News, Mail and Code agent. No Android or Wear OS either |
-| Original, licensed or fully AI-made music | "Favorite" by Alexander Nakarada, licensed under CC BY 4.0 on [the composer's page](https://creatorchords.com/music/favorite/). The terms accept licensed music. The credit below has to go with the video. Sound effects made by our own program |
+| Original, licensed or fully AI-made music | "Favorite" by Alexander Nakarada, licensed under CC BY 4.0 on [the composer's page](https://creatorchords.com/music/favorite/). The terms accept licensed music. The credit above has to go with the video. Sound effects made by our own program |
 | No copied voices or faces of real people | Kokoro's stock voices. We know of no real person behind them, but haven't checked beyond the license |
 | Made after February 1, 2026, not in an earlier season | December 2026 |
 | Reachable by link, not private, unlisted or behind a password, plus a download link and a thumbnail | **Not yet. It has to be public to enter** |
@@ -47,7 +47,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 ## What the owner should know
 
-- **The music needs its credit everywhere,** also when ElevenLabs uses the video. The composer sells a license without the credit, from $20.
+- **The music needs its credit everywhere,** also when ElevenLabs uses the video. The terms make the owner responsible for every permission that use needs. The license allows it with the credit. The composer also sells one without the credit, from $20.
 - **The video becomes public in early January,** before the planned launch. That is the real price of entering.
 - ElevenLabs and its partners may use the video in their promotion forever, free of charge. The owner keeps the rights.
 - Ads are for "an imaginary brand or one you've made professionally". Our own product seems to fit, but nothing says so outright.
