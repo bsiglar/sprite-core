@@ -63,6 +63,15 @@ internal class LinkRun {
     /** null until the person picks one: then nothing is changed */
     var mode by mutableStateOf<String?>(null)
 
+    /** "Check again" was tapped, and the computer is still looking */
+    var checking by mutableStateOf(false)
+
+    /** It has looked: try again whatever is there now. What isn't would only ask to be installed again. */
+    fun looked(s: SetupStateBody) {
+        checking = false
+        tried = s.vendors.filter { it.state == "not_installed" }.mapTo(HashSet()) { "${s.session} ${it.id}" }.intersect(tried)
+    }
+
     fun triedOn(s: SetupStateBody?): Set<String> = if (s == null) emptySet() else tried.filter { it.startsWith(s.session + " ") }.mapTo(HashSet()) { it.substringAfter(' ') }
     fun trying(s: SetupStateBody, id: String) { tried = tried + "${s.session} $id" }
 }
@@ -99,7 +108,7 @@ internal fun linkStep(v: Vendor, connected: Boolean, setup: SetupStateBody?, tri
 
 /** The computer does one at a time. Those it calls linked come last: they usually turn up by themselves. */
 internal fun nextToLink(steps: List<Pair<Vendor, LinkStep>>, setup: SetupStateBody): String? {
-    if (setup.control != "ok" || setup.job?.let { it.step in RUNNING } == true) return null
+    if (setup.control != "ok" || setup.looking == true || setup.job?.let { it.step in RUNNING } == true) return null
     return steps.filter { it.second == LinkStep.NEXT }.map { it.first.id }.minByOrNull { id -> if (setup.vendors.any { it.id == id && it.state == "linked" }) 1 else 0 }
 }
 
@@ -138,6 +147,7 @@ private fun LinkList(
         hub.computer.link(next)
         run.trying(setup, next)
     }
+    LaunchedEffect(run.checking, setup?.looking) { if (run.checking && setup != null && setup.looking != true) run.looked(setup) }
     LaunchedEffect(setup?.job) { if (setup?.job?.step == "done") hub.refreshAgents() }
 
     val moving = steps.any { it.second.moving }
@@ -197,7 +207,10 @@ private fun LinkList(
         if (!moving && setup != null && steps.any { it.second == LinkStep.STOPPED || it.second == LinkStep.INSTALL }) {
             Spacer(Modifier.height(16.dp))
             // Something may have been installed or signed in there meanwhile.
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SoftButton("Check again", glyph = Glyph.AGAIN) { run.tried = emptySet() } }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (setup.looking == true) CircularProgressIndicator(color = Brand, trackColor = Hairline, strokeWidth = 3.dp, modifier = Modifier.padding(8.dp).size(24.dp))
+                else SoftButton("Check again", glyph = Glyph.AGAIN) { hub.computer.look(); run.checking = true }
+            }
         }
         if (!moving && ready > 0 && modes.isNotEmpty()) BeforeThey(if (modes.size == 1) agents.firstOrNull { it.id == modes[0].agent }?.let { a -> list.firstOrNull { it.id == a.vendor }?.name ?: a.name } else null, modes, run)
         Spacer(Modifier.height(24.dp))

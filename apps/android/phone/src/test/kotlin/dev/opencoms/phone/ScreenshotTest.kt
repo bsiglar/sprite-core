@@ -270,6 +270,11 @@ class ScreenshotTest {
         rule.onNodeWithText("Almost there").assertExists()
         rule.onNodeWithText("Choose").assertExists()
         rule.onNodeWithText("Next: your watch").assertExists()
+        // The computer looks for what was installed there meanwhile.
+        tap("Check again"); assertEquals(true, hub.computer.state.value?.looking)
+        rule.onNodeWithText("Check again").assertDoesNotExist(); shot("9-linking-checking")
+        now(); rule.onNodeWithText("Check again").assertExists()
+        assertEquals("still not there, so it isn't asked for again", null, asked())
         tap("Install"); assertEquals("grok", asked())
         now(SetupJob("grok", "confirm_install", installs = "irm https://x.ai/cli/install.ps1 | iex"))
         rule.onNodeWithText("Install Grok on DESKTOP-1?").assertExists()
