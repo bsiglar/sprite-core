@@ -104,6 +104,9 @@ final class ProtocolTests: XCTestCase {
 
         let urgent = try Envelope.decode(Shared.fixture("msg-agent-urgent")).body(as: MsgAgentBody.self)
         XCTAssertEqual(urgent.urgent, "The server is down")
+        XCTAssertNil(urgent.via)
+        XCTAssertEqual(try Envelope.decode(Shared.fixture("msg-agent-via")).body(as: MsgAgentBody.self).via, "Duet")
+        XCTAssertEqual(try Envelope.decode(Shared.fixture("ask-via")).body(as: AskBody.self).via, "Duet")
     }
 
     func testANewerVersionsFieldsAndWordsDoNotLoseTheMessage() throws {

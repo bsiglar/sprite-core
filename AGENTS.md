@@ -44,7 +44,15 @@ graphify query "how does pairing work"           # a starting point for a questi
 
 No uv? Windows: `winget install astral-sh.uv`. Mac or Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then open a new terminal.
 
-The map lands in `graphify-out/`, which git ignores: it changes with every commit, so build it, don't commit it. `graphify-out/graph.html` is the same map for people. It reads some Kotlin files only partly and warns when it does; search those with grep as well, and trust the code over the map.
+The map lands in `graphify-out/`, which git ignores: it changes with every commit, so build it, don't commit it. For people, `pnpm code-map` makes `graphify-out/code-map.html`, a site to look around in ([docs/code-map](docs/code-map/README.md)). It reads some Kotlin files only partly and warns when it does; search those with grep as well, and trust the code over the map.
+
+## Before you write code
+
+- Look for it first: in this repo, then in Node, Kotlin or Android itself, then in a package we already use. A new package needs a reason in the pull request. In the bridge, save private files with `writeWhole` (`config.ts`) and run a tool with `run`, or `start` and `byLine` if it stays open (`adapters/spawn.ts`).
+- Fix a bug where it starts. Look at every caller, then fix the shared code once.
+- Write the least that works, but never save on checking what comes from outside, keeping people's data safe, security or accessibility.
+- Code you move or merge keeps its error handling and its checks.
+- Say in the pull request what you left out and what you couldn't check.
 
 ## Check your work
 

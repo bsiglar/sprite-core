@@ -1,4 +1,5 @@
 Inter: Copyright 2016-2023 The Inter Project Authors (https://github.com/rsms/inter)
+Archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
 The files here are cut down to Latin letters.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

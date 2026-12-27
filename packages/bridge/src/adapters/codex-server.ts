@@ -1,5 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { start } from "./spawn.js";
+import { byLine, start } from "./spawn.js";
 
 /** The server stopped or never got going, so nothing is known about the request. */
 export class ServerLost extends Error {}
@@ -19,20 +19,11 @@ export class CodexServer {
   private child: ChildProcessWithoutNullStreams;
   private nextId = 0;
   private waiting = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
-  private buf = "";
   private stderr = "";
 
   constructor(bin: string, cwd: string | undefined, private onEvent: (e: ServerEvent) => void, private onLost: (e: ServerLost) => void, private onRequest: OnRequest = async () => undefined, args: string[] = []) {
     this.child = start(bin, ["app-server", ...args], { cwd });
-    this.child.stdout.setEncoding("utf8").on("data", (d: string) => {
-      this.buf += d;
-      let i;
-      while ((i = this.buf.indexOf("\n")) >= 0) {
-        const line = this.buf.slice(0, i);
-        this.buf = this.buf.slice(i + 1);
-        this.onLine(line);
-      }
-    });
+    this.child.stdout.setEncoding("utf8").on("data", byLine((line) => this.onLine(line)));
     this.child.stderr.setEncoding("utf8").on("data", (d: string) => (this.stderr = (this.stderr + d).slice(-2000)));
     this.child.stdin.on("error", () => {}); // the close handler reports it
     this.child.on("error", (e) => this.lost(e.message));

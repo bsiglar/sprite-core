@@ -102,6 +102,20 @@ export function escapeCmdArg(arg: string): string {
 
 export interface RunResult { code: number; stdout: string; stderr: string }
 
+/** Gives each whole line to `onLine`, however the text is cut. Not node:readline: that also ends a line at U+2028, which JSON may contain. */
+export function byLine(onLine: (line: string) => void) {
+  let buf = "";
+  return (text: string) => {
+    buf += text;
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      onLine(line);
+    }
+  };
+}
+
 /** Run a CLI with no shell, stdin closed, line callback for stdout, and a timeout: an hour, because these agents do whole tasks. */
 export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record<string, string>; timeoutMs?: number; signal?: AbortSignal; onLine?: (l: string) => void } = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
@@ -109,29 +123,21 @@ export function run(cmd: string, args: string[], o: { cwd?: string; env?: Record
     const child = spawn(l.file, l.args, { cwd: o.cwd, env: { ...process.env, ...o.env }, stdio: ["ignore", "pipe", "pipe"], windowsVerbatimArguments: l.verbatim, windowsHide: true });
     let stdout = "";
     let stderr = "";
-    let buf = "";
+    const read = o.onLine && byLine(o.onLine);
     const timer = setTimeout(() => child.kill("SIGTERM"), o.timeoutMs ?? 3_600_000);
     o.signal?.addEventListener("abort", () => child.kill("SIGTERM"));
-    child.stdout.on("data", (d: Buffer) => {
-      const s = d.toString();
+    child.stdout.setEncoding("utf8").on("data", (s: string) => {
       stdout += s;
-      if (o.onLine) {
-        buf += s;
-        let i;
-        while ((i = buf.indexOf("\n")) >= 0) {
-          o.onLine(buf.slice(0, i));
-          buf = buf.slice(i + 1);
-        }
-      }
+      read?.(s);
     });
-    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
+    child.stderr.setEncoding("utf8").on("data", (s: string) => (stderr += s));
     child.on("error", (e) => {
       clearTimeout(timer);
       reject(e);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (o.onLine && buf) o.onLine(buf);
+      if (stdout && !stdout.endsWith("\n")) read?.("\n"); // the last line may come without an end
       resolve({ code: code ?? -1, stdout, stderr });
     });
   });
