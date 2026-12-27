@@ -8,6 +8,7 @@ const LIMITS = {
   instagram: 2200, tiktok: 2200, "youtube-title": 100, youtube: 5000,
   "reddit-title": 300, reddit: 40000, discord: 2000,
 };
+const CREDIT = 'Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/';
 const MAX_HASHTAGS = { instagram: 5, tiktok: 5 };
 const NEVER = [
   [/open\s?comms/i, "the name has one m"],
@@ -41,6 +42,10 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
     if (FINE.some((ok) => ok.test(post))) continue;
     for (const [bad, why] of NEVER) if (bad.test(post)) problems.push(`${where}: ${why}`);
   }
+  // A post with a finished video has to credit its music, somewhere before the next heading.
+  for (const part of text.split(/^#{2,3} /m))
+    if (/^(\d+ · )?.*(video|clip): `/m.test(part) && !part.startsWith("Pictures and videos") && !part.includes(CREDIT))
+      problems.push(`${file}: "${part.split("\n")[0]}" has a finished video but no music credit`);
   for (const [line] of text.matchAll(/^.*\bcards?: `.*$/gm))
     for (const [, name] of line.matchAll(/`([\w-]+)`/g))
       if (!cards.some((c) => c.name === name)) problems.push(`${file}: no card "${name}"`);

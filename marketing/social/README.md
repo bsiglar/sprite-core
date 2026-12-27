@@ -30,10 +30,17 @@ When to post what is decided in the launch plan, not here.
 |---|---|
 | `card: ...` | 1080 x 1350, fits every feed. Made by [cards/make.mjs](cards/make.mjs), see below |
 | `picture: ...` | The marketing pictures `1-hero` to `6-how-it-works`, `social-wide`, `social-square` |
-| `video: tour` | The 28-second animated video (1920 x 1080). Use the launch video instead once it's finished |
+| `video: launch` | The finished launch video, `opencoms-launch.mp4`, made in [launch-video/](../launch-video/README.md). It shows Allow and the inbox, so hold it until both have worked on your real watch and phone |
+| `clip: ...` | A finished short clip, made in [short-videos/](../short-videos/README.md), in wide, square and tall |
 | `film: ...` | Something to film on your own wrist. The post says what |
 
 A real wrist beats an animation wherever people can ask "does it work?": Reddit, Hacker News, X replies. The animations fit Instagram, LinkedIn and YouTube.
+
+**Music credit.** The finished videos and clips use music that asks for a credit wherever they're posted. Every post with one of them has this line in it, or right under it where the post has no room:
+
+> Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
+
+Videos you film yourself don't need it, unless you put that music under them.
 
 Always add the picture description (alt text). Each card's text is in [cards/cards.json](cards/cards.json), together with its description.
 

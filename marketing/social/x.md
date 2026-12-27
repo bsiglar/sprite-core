@@ -6,7 +6,7 @@
 
 ### The launch post
 
-video: `tour`, or better film: 15 seconds of you asking your watch something, uncut
+video: `launch`, or better film: 15 seconds of you asking your watch something, uncut
 
 Hold until you've pressed Allow on your wrist once.
 
@@ -28,6 +28,12 @@ OpenComs is an early test version for Android phones and Wear OS watches. Things
 Code and install steps: {link}
 
 Tell me what breaks for you.
+```
+
+Second reply, needed with the launch video:
+
+```x
+Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
 ```
 
 ### The same, calmer
@@ -80,9 +86,9 @@ Read what it wants to run and say yes from your wrist.
 
 ## Launch thread
 
-Eight posts. Hold until you've pressed Allow on your wrist once, and a finished job has landed in your inbox.
+Nine posts. Hold until you've pressed Allow on your wrist once, and a finished job has landed in your inbox.
 
-1 · video: `tour`
+1 · video: `launch`
 
 ```x
 My AI agents do an hour of work, then stop to ask me one question.
@@ -153,6 +159,12 @@ Setup on the computer is one command: npx opencoms
 Then scan the code with your phone.
 
 It's an early test version. If you try it, I'd love to hear what breaks: {link}
+```
+
+9 · needed with the launch video
+
+```x
+Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
 ```
 
 ## Features, one per post
@@ -255,7 +267,7 @@ I need testers for OpenComs. Install it, use it for two weeks, tell me what anno
 
 ### Version 1
 
-Hold until v1 is out. video: launch video
+Hold until v1 is out. video: `launch`
 
 ```x
 OpenComs 1.0 is out.
@@ -263,4 +275,10 @@ OpenComs 1.0 is out.
 All your AI agents on your watch and phone. Talk to them, and let them reach you.
 
 {link}
+```
+
+First reply:
+
+```x
+Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
 ```

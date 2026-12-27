@@ -4,7 +4,7 @@ LinkedIn allows 3,000 characters and shows the first two or three lines before "
 
 ## 1. Launch
 
-video: `tour`. Hold until you've pressed Allow on your wrist once, and a finished job has landed in your inbox.
+video: `launch`. Hold until you've pressed Allow on your wrist once, and a finished job has landed in your inbox.
 
 ```linkedin
 AI agents can work on their own for an hour. Then they stop to ask one question, and wait until you're back at your desk.
@@ -18,6 +18,8 @@ It works with Claude, ChatGPT, Grok and OpenClaw, through the plans you already 
 It's open source, and it's early: an Android phone and a Wear OS watch, some assembly required.
 
 If you have both and like trying unfinished things, I'd be glad to hear what breaks for you. The link is in the first comment.
+
+Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
 
 #AIAgents #WearOS #OpenSource
 ```
@@ -107,7 +109,7 @@ Comment or message me and I'll send you the details.
 
 For your own profile, where people know you and may not know what an agent is.
 
-video: `tour`
+video: `launch`
 
 ```facebook
 Some of you have asked what I've been building.
@@ -115,4 +117,6 @@ Some of you have asked what I've been building.
 It's an app called OpenComs. I press on my watch, ask a question, and an AI on my computer at home answers me out loud. It works a bit like a walkie-talkie. I can pick which AI I'm talking to by turning the dial.
 
 The code is open, and it's still an early test version for Android phones and watches. If you have both and like to tinker, tell me and I'll help you set it up.
+
+Music: "Favorite" by Alexander Nakarada (creatorchords.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (shortened, volume changed)
 ```
