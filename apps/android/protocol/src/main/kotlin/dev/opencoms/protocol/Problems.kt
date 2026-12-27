@@ -12,6 +12,13 @@ data class Problem(
 ) {
     val line: String get() = (listOf(title) + steps).joinToString(" ")
 
+    /** With the name of the computer it's about, once that is known. */
+    fun on(computer: String?): Problem {
+        if (computer == null) return this
+        fun String.named() = replace("Your computer", computer).replace("your computer", computer)
+        return copy(title = title.named(), steps = steps.map { it.named() })
+    }
+
     /** As an answer in a chat: the steps to read, the same words to hear, and only the title in a notification. */
     fun reply(replyTo: String? = null): MsgAgentBody {
         val list = if (steps.size == 1) steps[0] else steps.withIndex().joinToString("\n") { (i, s) -> "${i + 1}. $s" }
@@ -62,6 +69,9 @@ object Problems {
         return when {
             vendor == "copilot" && has("policy settings", "denied by policy", "denied by copilot", "copilot settings", "not authorized to use this copilot") ->
                 Problem("GitHub is blocking Copilot for this account.", listOf("Check that your GitHub plan includes Copilot.", "Turn on Copilot CLI in your Copilot settings.", again), WebLink("https://github.com/settings/copilot", "Open Copilot settings"))
+            // It asks which AI to use in a terminal, so the phone can't do this part.
+            vendor == "opencode" && has("opencode auth login") ->
+                Problem("OpenCode has no AI to use yet.", listOf("On your computer, open a terminal and run opencode auth login.", again))
             has("isn't running on this computer") -> Problem("$name isn't running on your computer.", start(vendor, name) + again)
             has("isn't answering at http") -> Problem("$name isn't answering.", listOf("Check that it's running on its computer, and that yours can reach it.", again))
             vendor == "hermes" && has("needs a key") -> Problem("Hermes needs a key.", listOf("Add an API_SERVER_KEY to Hermes' .env file on your computer.", "Restart hermes gateway.", again))
@@ -121,11 +131,11 @@ object Problems {
     /** Agents that run on the computer by themselves. */
     private val RUNS_THERE = setOf("openclaw", "hermes", "ollama", "lmstudio")
 
-    private fun start(vendor: String, name: String): List<String> = when (vendor) {
-        "openclaw" -> listOf(
-            "Start OpenClaw there, with its chat address on: openclaw config set gateway.http.endpoints.chatCompletions.enabled true",
-            "Is it on another computer? Run this on yours: ${command(" link openclaw --url <its address>")}",
-        )
+    private fun start(vendor: String, name: String): List<String> = begin(vendor, name) +
+        if (vendor in RUNS_THERE) listOf("Is it on another computer? Run this on your computer: ${command(" link $vendor --url <its address>")}") else emptyList()
+
+    private fun begin(vendor: String, name: String): List<String> = when (vendor) {
+        "openclaw" -> listOf("Start OpenClaw there, with its chat address on: openclaw config set gateway.http.endpoints.chatCompletions.enabled true")
         "hermes" -> listOf("Add API_SERVER_ENABLED=true and an API_SERVER_KEY to Hermes' .env file.", "Run hermes gateway.")
         "lmstudio" -> listOf("Run lms server start.")
         else -> listOf("Open $name there.")

@@ -29,6 +29,7 @@ import { isLocalAgent, localAddress } from "./accounts/local.js";
 import { canUpdate, connectLauncher, type LauncherLink } from "./update/worker.js";
 import { launch, LAUNCHED } from "./update/launcher.js";
 import { Updater } from "./update/updater.js";
+import { unlinkMicrosoft } from "./accounts/microsoft365-auth.js";
 import { unlinkChatGpt } from "./accounts/chatgpt-auth.js";
 
 const HELP = `OpenComs bridge: your AI agents on your watch.
@@ -38,7 +39,8 @@ Usage
                                 Keep it running while you use the AIs on this computer.
 
 Without the phone
-  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot,
+  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot |
+                                opencode | kimi | microsoft365,
                                 or an agent here: openclaw | hermes | ollama | lmstudio
   npx opencoms accounts         Which subscriptions are linked on this computer
   npx opencoms unlink <account> Stop using that subscription
@@ -81,6 +83,8 @@ Your subscriptions (no API keys, uses the plan you already pay for):
   ChatGPT      Plus/Pro        Sign in with ChatGPT (plan usage), or Codex CLI (\`codex login\`)
   Grok         X, SuperGrok or Cursor  Grok Build CLI (\`grok login\`)
   Copilot      GitHub Copilot  Copilot CLI (\`copilot login\`)
+  OpenCode     what you set up in it   OpenCode (\`opencode auth login\`)
+  Kimi Code    Kimi membership Kimi Code (\`kimi login\`)
   Gemini       not possible: Google forbids other apps using its subscription sign-in; use an AI Studio key
 
 Agents that run on this computer (link them in the phone app or with \`link\`):
@@ -197,9 +201,13 @@ async function main() {
         unlinkChatGpt();
         return console.log("ChatGPT sign-in removed from this computer. To fully revoke it: ChatGPT > Settings > Security and login > Login connections > OpenComs > Disconnect.");
       }
+      if (a?.id === "microsoft365") {
+        unlinkMicrosoft();
+        return console.log("Microsoft 365 sign-in removed from this computer. To revoke it at Microsoft too: myapps.microsoft.com > OpenComs > Manage your application.");
+      }
       if (a?.login) return console.log(`OpenComs won't use ${a.name} any more. You're still signed in to ${a.name}'s own app on this computer.`);
       if (a?.local) return console.log(`OpenComs won't use ${a.name} any more. ${a.name} itself is unchanged.`);
-      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|openclaw|hermes|ollama|lmstudio>");
+      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|opencode|kimi|microsoft365|openclaw|hermes|ollama|lmstudio>");
     }
     case "agents": {
       const found = await detectAdapters(allAdapters(cfg.agents, workDir()));

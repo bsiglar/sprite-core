@@ -15,6 +15,9 @@ class VendorsTest {
                 "gemini" to listOf(Way.FREE_KEY),
                 "grok" to listOf(Way.PLAN, Way.KEY),
                 "copilot" to listOf(Way.PLAN),
+                "opencode" to listOf(Way.PLAN),
+                "kimi" to listOf(Way.PLAN),
+                "microsoft365" to listOf(Way.PLAN),
                 "openrouter" to listOf(Way.KEY),
                 "openclaw" to listOf(Way.COMPUTER),
                 "hermes" to listOf(Way.COMPUTER),
@@ -23,6 +26,15 @@ class VendorsTest {
             ),
             Vendors.all.associate { it.id to it.ways },
         )
+    }
+
+    /** One Copilot to tap, and the separate products behind it. */
+    @Test fun copilotIsOneChoice() {
+        assertEquals(listOf("claude", "chatgpt", "gemini", "grok", "copilots", "opencode", "kimi", "openrouter", "openclaw", "hermes", "ollama", "lmstudio"), Vendors.choices.map { it.id })
+        assertEquals(listOf(Way.PLAN), Vendors.copilots.ways)
+        assertEquals("copilots", Vendors.familyOf("copilot")?.id)
+        assertEquals(null, Vendors.familyOf("claude"))
+        for (m in Vendors.copilots.members) assertEquals(m, Vendors.byId(m.id))
     }
 
     @Test fun knowsTheCompanyBehindAnAgent() {
@@ -72,7 +84,7 @@ class VendorsTest {
     /** Only these sites may be opened to sign a computer in. */
     @Test fun signInSites() {
         assertEquals(
-            mapOf("grok" to listOf("x.ai", "grok.com", "cursor.com"), "copilot" to listOf("github.com")),
+            mapOf("grok" to listOf("x.ai", "grok.com", "cursor.com"), "copilot" to listOf("github.com"), "kimi" to listOf("kimi.com", "kimi.ai")),
             Vendors.all.filter { it.signInHosts.isNotEmpty() }.associate { it.id to it.signInHosts },
         )
     }

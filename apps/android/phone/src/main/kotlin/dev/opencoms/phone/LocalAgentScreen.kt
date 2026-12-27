@@ -52,7 +52,7 @@ private fun Linked(hub: Hub, v: Vendor, mine: List<AgentInfo>, setup: SetupState
         hub.models.choose(agent, model, effort)
         tuning = null
     }
-    Connected(v, "Through ${setup?.computer ?: "your computer"}", if (one) "Unlink ${v.name}" else "Unlink my computer", onBack, onDone, extra = {
+    Connected(v, Places.line(Places.of(setup, v.id), setup?.computer ?: "your computer"), if (one) "Unlink ${v.name}" else "Unlink my computer", onBack, onDone, extra = {
         if (v.id == Vendors.openclaw.id) {
             ApprovalSwitch(hub)
             OpenClawAgents(hub)
@@ -66,7 +66,7 @@ private fun Linked(hub: Hub, v: Vendor, mine: List<AgentInfo>, setup: SetupState
 }
 
 @Composable
-private fun UpdateFirst(hub: Hub, v: Vendor, setup: SetupStateBody, onBack: () -> Unit) {
+internal fun UpdateFirst(hub: Hub, v: Vendor, setup: SetupStateBody, onBack: () -> Unit) {
     val update = setup.update
     val updating = update?.state == "updating"
     Step(v, Scene.TERMINAL, 1, 3, "Update your computer", if (update == null) "Close the running command, then run this." else "${v.name} needs a newer OpenComs there.", onBack, bottom = {
