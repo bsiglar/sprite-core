@@ -686,10 +686,10 @@ class WatchScreenshotTest {
     @Config(qualifiers = "w192dp-h192dp-small-notlong-notround-watch-xhdpi")
     @Test fun squareHint() { hintSeen(false); show(); hint().assertIsDisplayed(); shot("14-hint-square") }
 
-    /** Light and dark logos, one without a logo, and a long name. */
+    /** Light and dark logos, three that need a tag, one without a logo, and a long name. */
     @Test fun faces() {
         val all = listOf("claude" to "Claude", "chatgpt" to "ChatGPT", "codex" to "Codex", "gemini" to "Gemini", "grok" to "Grok", "hermes" to "Hermes",
-            "openclaw" to "OpenClaw", "openrouter" to "OpenRouter", "copilot" to "Copilot", "computer" to "My computer")
+            "openclaw" to "OpenClaw", "openrouter" to "OpenRouter", "copilot" to "Copilot", "microsoft365" to "Microsoft 365", "computer" to "My computer")
         force("_contacts", all.map { (kind, name) -> Contact("pc:$kind", name, kind) })
         show()
         for ((kind, name) in all) { sees("Hold to talk to $name"); shot("face-$kind"); next() }
