@@ -100,6 +100,10 @@ internal fun TalkPage(
     onPhone: (() -> Unit)? = null,
     /** Whether the logo fills the screen, for what is drawn on top of it. */
     onFace: (Boolean) -> Unit = {},
+    /** Whether an answer is on screen. */
+    onAnswer: (Boolean) -> Unit = {},
+    /** Who hears the words, when that isn't the agent on the computer. */
+    to: String? = null,
     /** Covered by the resting screen, so nothing may move. */
     still: Boolean = false,
 ) {
@@ -193,7 +197,8 @@ internal fun TalkPage(
     LaunchedEffect(stage, listening) { if (stage != Stage.LOGO) chatting = true else if (!listening) chatting = false }
     LaunchedEffect(stage == Stage.LOGO) { onFace(stage == Stage.LOGO) }
     val ink = faceInk(brand)
-    val letGo = if (released) "Sending…" else if (byButton) "Press again to send" else "Let go to send"
+    LaunchedEffect(stage == Stage.REPLY) { onAnswer(stage == Stage.REPLY) }
+    val letGo = if (released) "Sending…" else if (to != null) "To $to" else if (byButton) "Press again to send" else "Let go to send"
 
     val body = st.last.takeIf { stage == Stage.REPLY && (open || pictures.isNotEmpty()) }
     viewing = body != null
@@ -227,6 +232,7 @@ internal fun TalkPage(
                         val n = st.last?.segments?.size ?: 0
                         val at = playing?.takeIf { n > 1 }?.let { it.segment.toFloat() / (n - 1) }
                         Box(Modifier.fillMaxSize().padding(bottom = if (choices.isNotEmpty()) d * 0.25f else if (more || onPhone != null) d * 0.045f else 0.dp), contentAlignment = Alignment.Center) {
+                            st.last?.via?.let { Box(Modifier.align(Alignment.TopCenter).padding(top = d * 0.1f).widthIn(max = d * 0.5f)) { Footer(it.replaceFirstChar(Char::uppercase), accent, d) } }
                             Words(AnnotatedString(spoken), Color.White, d, follow = at?.coerceIn(0f, 1f), small = choices.isNotEmpty())
                         }
                     }

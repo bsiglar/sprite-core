@@ -66,6 +66,7 @@ open class StorePicturesTest {
         force(VoiceCenter.get(app), "_settings", VoiceSettings(keys = mapOf("elevenlabs" to "sk_test"), elevenOn = true, elevenVoices = listOf(ElevenVoice("a", "Darian"))))
         force(hub.relay, "_state", RelayState.ONLINE)
         force(hub, "_onboarded", true)
+        hub.urgent.questionSeen()
         force(hub.watches, "_all", listOf(Watch("w", "My watch", WatchLink.NEARBY, WatchVersion.Is(AboutBody(versionLabel, BuildConfig.BUILD)))))
         force(hub, "_agents", listOf(
             AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription", takes = listOf("image", "file")),

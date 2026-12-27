@@ -1036,7 +1036,9 @@
             "cancel",
             "update",
             "startup",
-            "look"
+            "look",
+            "reach",
+            "page"
           ]
         },
         "vendor": {
@@ -1072,7 +1074,8 @@
               "action": {
                 "enum": [
                   "link",
-                  "unlink"
+                  "unlink",
+                  "page"
                 ]
               }
             }
@@ -1087,7 +1090,10 @@
           "if": {
             "properties": {
               "action": {
-                "const": "startup"
+                "enum": [
+                  "startup",
+                  "reach"
+                ]
               }
             }
           },
@@ -1120,6 +1126,28 @@
           "then": {
             "properties": {
               "vendor": false,
+              "install": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "page"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "vendor": {
+                "enum": [
+                  "claude",
+                  "chatgpt",
+                  "grok",
+                  "gemini"
+                ]
+              },
               "install": false
             }
           }
@@ -1369,6 +1397,30 @@
         },
         "looking": {
           "const": true
+        },
+        "reach": {
+          "type": "object",
+          "required": [
+            "on"
+          ],
+          "properties": {
+            "on": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              }
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
         },
         "startup": {
           "type": "object",

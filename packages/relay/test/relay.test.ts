@@ -316,6 +316,24 @@ describe("remote MCP", () => {
     await c.close();
   });
 
+  it("says where an agent wrote from, and keeps replies for the agent they are for", async () => {
+    const p = await pairUp();
+    const d = openWs(p.deviceToken);
+    await d.ready;
+    const c = await mcpClient(p.mcpUrl);
+    const sent = parse(await c.callTool({ name: "notify_me", arguments: { text: "Two meetings clash.", character: "claude", via: "Duet" } }));
+    const env = await d.next((m) => m.type === "msg.agent");
+    expect(env).toMatchObject({ agent: "mcp:claude", body: { via: "Duet" } });
+    for (const [agent, text] of [["mcp:claude", "Move the first"], ["mcp:grok", "Thanks"]]) {
+      await api(`/v0/pairs/${p.pair}/envelopes`, { token: p.deviceToken, body: makeEnvelope({ pair: p.pair, from: "phone", type: "msg.user", agent, body: { text, ...(agent === "mcp:claude" ? { replyTo: sent.messageId } : {}) } }) });
+    }
+    expect(parse(await c.callTool({ name: "check_inbox", arguments: { character: "claude" } })).messages).toMatchObject([{ text: "Move the first", replyTo: sent.messageId }]);
+    expect(parse(await c.callTool({ name: "check_inbox", arguments: { character: "claude" } })).messages).toEqual([]);
+    expect(parse(await c.callTool({ name: "check_inbox", arguments: {} })).messages.map((m: any) => m.text)).toEqual(["Thanks"]);
+    await c.close();
+    d.ws.close();
+  });
+
   it("enforces the daily budget", async () => {
     const p = await pairUp();
     relay.store.pairs.get(p.pair)!.budget.limit = 1;

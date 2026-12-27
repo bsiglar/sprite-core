@@ -59,6 +59,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -68,6 +69,8 @@ data class AgentState(
     val status: String? = null,
     val thinking: Boolean = false,
     val last: MsgAgentBody? = null,
+    /** what the phone knows [last] by */
+    val lastId: String? = null,
     val kind: String? = null,
     /** emotion driven by the latest status (received→listening, thinking, working→focused, done→happy, error→sad) */
     val mood: String? = null,
@@ -332,13 +335,33 @@ class WatchHub(private val context: Context) {
     /** Where to reach the phone right now, or null. */
     suspend fun phoneNode(): String? = finder.node()
 
-    fun hint(agentId: String, text: String) = setState(agentId) { it.copy(status = text, thinking = false, last = null) }
+    /** The agent whose answer is on screen now, so that the next words are about it. */
+    @Volatile var reading: String? = null
+
+    /** What the next words answer: a message the same AI wrote somewhere else, on screen when the person began to talk. */
+    data class ReplyTo(val agent: String, val id: String, val via: String)
+    private val _replying = MutableStateFlow<ReplyTo?>(null)
+    val replying: StateFlow<ReplyTo?> = _replying.asStateFlow()
+
+    fun startReply(agent: String) {
+        val st = _states.value[agent]?.takeIf { reading == agent }
+        val via = st?.last?.via
+        _replying.value = if (via != null && st.lastId != null) ReplyTo(agent, st.lastId, via) else null
+    }
+
+    fun hint(agentId: String, text: String) {
+        _replying.value = null
+        setState(agentId) { it.copy(status = text, thinking = false, last = null) }
+    }
 
     /** A button in an answer. What no app on the watch can do opens on the phone. */
     fun press(agentId: String, b: AnswerButton, context: Context) {
         speaker.stop()
         when {
-            b is AnswerButton.Reply -> sendText(agentId, b.label)
+            b is AnswerButton.Reply -> {
+                startReply(agentId)
+                sendText(agentId, b.label)
+            }
             b.open(context) -> Unit
             b is AnswerButton.Place -> opener.link("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(b.place))
             else -> opener.chat(agentId)
@@ -347,11 +370,12 @@ class WatchHub(private val context: Context) {
 
     fun sendText(agentId: String, text: String) {
         val clean = text.trim()
+        val replyTo = _replying.getAndUpdate { null }?.takeIf { it.agent == agentId }?.id
         if (clean.isEmpty()) {
             setState(agentId) { it.copy(status = "Didn't catch that. Hold and talk.", thinking = false) }
             return
         }
-        val env = Envelope.make(Types.MSG_USER, MsgUserBody(text = clean, shows = Protocol.SHOWS), from = Senders.WATCH, agent = agentId)
+        val env = Envelope.make(Types.MSG_USER, MsgUserBody(text = clean, replyTo = replyTo, shows = Protocol.SHOWS), from = Senders.WATCH, agent = agentId)
         setState(agentId) { it.copy(status = "“${clean.take(60)}”", thinking = true, asked = SystemClock.elapsedRealtime()) }
         waiting.asked(env.id)
         scope.launch {
@@ -406,7 +430,8 @@ class WatchHub(private val context: Context) {
                     StatusStates.RECEIVED -> "Got it"
                     StatusStates.THINKING -> "Thinking…"
                     StatusStates.WORKING -> s.note ?: "Working…"
-                    StatusStates.DONE -> null
+                    // "Sent to Duet": no answer follows, for now
+                    StatusStates.DONE -> s.note
                     else -> s.note ?: "Something went wrong"
                 }
                 val mood = when (s.state) {
@@ -416,8 +441,10 @@ class WatchHub(private val context: Context) {
                     StatusStates.DONE -> "happy"
                     else -> "sad"
                 }
+                val sent = s.state == StatusStates.DONE && s.note != null
+                if (sent) waiting.over(s.about)
                 setState(agent) {
-                    it.copy(status = label, mood = mood, thinking = s.state in setOf(StatusStates.RECEIVED, StatusStates.THINKING, StatusStates.WORKING))
+                    it.copy(status = label, mood = mood, last = it.last.takeUnless { sent }, thinking = s.state in setOf(StatusStates.RECEIVED, StatusStates.THINKING, StatusStates.WORKING))
                 }
             }
             Types.MSG_AGENT_PART -> {
@@ -481,7 +508,7 @@ class WatchHub(private val context: Context) {
     /** tail = what streamed parts haven't said yet (null or the full text = nothing was streamed). */
     private fun deliver(agent: String, body: MsgAgentBody, note: String?, tail: String? = null, id: String? = null) {
         val streamed = tail != null && tail != body.spoken
-        setState(agent) { it.copy(last = body, status = note, thinking = false, mood = null) }
+        setState(agent) { it.copy(last = body, lastId = id, status = note, thinking = false, mood = null) }
         val here = isHere(agent, body.replyTo)
         val known = !here && id != null && synchronized(readOnPhone) { id in readOnPhone }
         if (!streamed && !known) buzz()
@@ -518,7 +545,7 @@ class WatchHub(private val context: Context) {
         encoded?.let { runCatching { Protocol.json.decodeFromString(MsgAgentBody.serializer(), it) }.getOrNull() }?.let { showMessage(agent, it) } ?: openMessage(agent)
 
     private fun showMessage(agent: String, body: MsgAgentBody?) {
-        if (body != null) setState(agent) { it.copy(last = body, status = null, mood = null, opened = SystemClock.elapsedRealtime()) }
+        if (body != null) setState(agent) { it.copy(last = body, lastId = _messages.value.lastOrNull { m -> m.agent == agent && m.body == body }?.id, status = null, mood = null, opened = SystemClock.elapsedRealtime()) }
         play(agent)
     }
 
@@ -557,7 +584,7 @@ class WatchHub(private val context: Context) {
         val contact = _contacts.value.firstOrNull { it.id == agent }
         val open = Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_PLAY, true)
             .putExtra(WatchActivity.EXTRA_MESSAGE, Protocol.json.encodeToString(MsgAgentBody.serializer(), body))
-        post(agent.hashCode(), contact?.name ?: "OpenComs", body.summary, body.spoken.ifBlank { body.summary }, contact?.kind, open, Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_CHAT_ON_PHONE, agent), silent = silent)
+        post(agent.hashCode(), listOfNotNull(contact?.name ?: "OpenComs", body.via).joinToString(" · "), body.summary, body.spoken.ifBlank { body.summary }, contact?.kind, open, Intent(context, WatchActivity::class.java).putExtra(WatchActivity.EXTRA_AGENT, agent).putExtra(WatchActivity.EXTRA_CHAT_ON_PHONE, agent), silent = silent)
     }
 
     /** Vibrates like a call for up to a minute. Wear OS has no full-screen notifications, so this is a normal one that insists. */

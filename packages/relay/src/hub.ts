@@ -334,10 +334,12 @@ export class Hub {
     return [this.store.pending(pairId, "bridge"), this.store.pending(pairId, "device"), inbox].some((l) => l.length > 0);
   }
 
-  drainMcpInbox(pairId: string): Envelope[] {
+  /** With [agent], what is for others stays for them. */
+  drainMcpInbox(pairId: string, agent?: string): Envelope[] {
     const box = this.state.getInbox(pairId);
-    this.state.setInbox(pairId, []);
-    return box;
+    const mine = (e: Envelope) => !agent || e.agent === agent || e.agent === "mcp";
+    this.state.setInbox(pairId, box.filter((e) => !mine(e)));
+    return box.filter(mine);
   }
 
   closeAll() {

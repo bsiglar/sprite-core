@@ -14,6 +14,7 @@ import { ApprovalDesk } from "./approvals.js";
 import { OpenClawApprovals } from "./openclaw-approvals.js";
 import { Bridge, type BridgeOptions } from "./bridge.js";
 import { addInstallDirs, SetupHost } from "./setup.js";
+import { openPage, setReach } from "./reach.js";
 import { isRunning, takeOver } from "./single.js";
 import { findStartup } from "./startup.js";
 import { assignCharacters, defaultCharactersDir, loadCharacters } from "./characters.js";
@@ -51,11 +52,13 @@ Without the phone
                                 \`tools allow commands\` lets it run commands and change files
   npx opencoms say "text"       Send a message to your phone and watch, from any script or agent.
                                 --agent <id> says who it's from. --urgent "why" can ring the phone
-                                like a call, if you allowed that agent to in Settings > Urgent calls
+                                like a call, if you allowed that agent to in Settings > Calls
   npx opencoms ask "question" [--options "Yes,No"]
   npx opencoms simulate <opencoms://pair?...>   Terminal stand-in for the phone app
   npx opencoms relay            Run a standalone relay (self-hosting)
   npx opencoms mcp-url          Print your personal MCP connector URL (--new replaces it)
+  npx opencoms reach on|off     Let your other chats with agents (Claude Code, Codex, Grok...) on this
+                                computer message you too. Run it again after replacing the address
   npx opencoms reset            Forget the pairing
 
 Options
@@ -262,6 +265,18 @@ async function main() {
       if (url.startsWith("http://")) console.log("(This is a LAN URL; Claude/ChatGPT connectors need a hosted https relay.)");
       return;
     }
+    case "reach": {
+      const act = positionals[1];
+      if (act !== "on" && act !== "off") return console.log("npx opencoms reach on    lets your other chats on this computer message you\nnpx opencoms reach off   takes that back");
+      if (act === "on" && !cfg.pairing) return console.log("Not paired yet. Run `npx opencoms` first.");
+      await addInstallDirs();
+      const lines = await connectChats(act === "on");
+      for (const l of lines) console.log(l.line);
+      if (!lines.length) console.log("Found no agents here that can do this.");
+      else if (act === "on") console.log("Start a new chat there and ask it: send me a test message with OpenComs.");
+      if (lines.some((l) => !l.ok)) process.exitCode = 1;
+      return;
+    }
     case "startup": {
       const act = positionals[1];
       const s = findStartup(PACKAGE);
@@ -293,6 +308,22 @@ function startArgs(): string[] {
     ...(flags.characters ? ["--characters", resolve(flags.characters)] : []),
     ...(flags["no-update"] || process.env.OPENCOMS_NO_UPDATE ? ["--no-update"] : []),
   ];
+}
+
+/** Connects the person's other chats on this computer, or takes that back, and remembers which. */
+async function connectChats(on: boolean) {
+  const p = loadConfig().pairing;
+  const lines = await setReach(on && p ? await agentAddress(p) : undefined);
+  // Connected now, or not taken out.
+  const agents = lines.filter((l) => l.ok === on).map((l) => l.name);
+  updateConfig((c) => (p && agents.length ? (c.reach = { pair: p.pair, agents }) : delete c.reach));
+  return lines;
+}
+
+/** An address from an earlier pairing is dead, so those don't count. */
+function connectedChats(): string[] | undefined {
+  const { reach, pairing } = loadConfig();
+  return reach && reach.pair === pairing?.pair ? reach.agents : undefined;
 }
 
 /** For a local agent that isn't at its usual place. The key is typed in, so it doesn't stay in the terminal's history. */
@@ -366,7 +397,7 @@ async function start(cfg: BridgeConfig) {
     log("OpenComs was already running in another window. That one has stopped; this one takes over.");
     cfg = loadConfig(); // it may have saved something since we started
   }
-  let choice = keepRelay(chooseRelay(flags, cfg.relayUrl), cfg.pairing);
+  let choice = keepRelay(chooseRelay(flags, cfg.relayUrl), flags.new ? undefined : cfg.pairing);
   if (choice.mode !== "local" && !(await relayReachable(choice.url))) {
     if (cfg.pairing?.deviceName && cfg.pairing.relayUrl === choice.url) {
       // Another relay would mean pairing the phone again, over what may be a minute without internet.
@@ -458,6 +489,16 @@ async function start(cfg: BridgeConfig) {
   const starter = local ? undefined : findStartup(PACKAGE);
   const setup = new SetupHost({
     updater,
+    reach: {
+      agents: connectedChats,
+      set: async (on) => {
+        await addInstallDirs();
+        const failed = (await connectChats(on)).filter((l) => !l.ok).map((l) => l.line);
+        if (failed.length) return failed.join(". ");
+        return on && !connectedChats() ? "Found no agents there that can do this." : undefined;
+      },
+      page: async (vendor) => openPage(vendor, await agentAddress(loadConfig().pairing!)),
+    },
     startup: starter && { isOn: () => starter.isOn(), set: (on) => (on ? starter.turnOn(startArgs()) : starter.turnOff(background)) },
     allowed: () => secure && !!loadConfig().pairing?.verified,
     choices: () => loadConfig().accounts ?? {},

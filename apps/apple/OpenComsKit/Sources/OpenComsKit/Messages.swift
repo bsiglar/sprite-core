@@ -238,7 +238,7 @@ public struct PairAcceptBody: Codable, Equatable, Sendable {
 
 /// Everything the phone may ask of the computer: no command, path or argument, on purpose.
 public struct SetupDoBody: Codable, Equatable, Sendable {
-    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup, look }
+    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup, look, reach, page }
 
     public var session: String
     public var action: Action
@@ -246,7 +246,8 @@ public struct SetupDoBody: Codable, Equatable, Sendable {
     public var install: Bool?
     /// link: sign in again with another account
     public var `switch`: Bool?
-    /// startup: start OpenComs when the person signs in to the computer, or stop doing that
+    /// startup: start OpenComs when the person signs in to the computer, or stop doing that.
+    /// reach: let their other chats on that computer message the phone, or stop that
     public var on: Bool?
 
     public init(session: String, action: Action, vendor: String? = nil, install: Bool? = nil, switch: Bool? = nil, on: Bool? = nil) {
@@ -326,6 +327,8 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
     public var update: SetupUpdate?
     /// nil when the computer can't start OpenComs by itself
     public var startup: SetupStartup?
+    /// nil when the computer can't connect other chats or open a vendor's page
+    public var reach: SetupReach?
     /// true while it does what `look` asked for: find agents that were added or removed since
     public var looking: Bool?
 }
@@ -334,6 +337,15 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
 public struct SetupStartup: Codable, Equatable, Sendable {
     public var on: Bool
     /// why the last change didn't work
+    public var note: String?
+}
+
+/// May the person's other chats on that computer message the phone?
+public struct SetupReach: Codable, Equatable, Sendable {
+    public var on: Bool
+    /// the connected tools, by name
+    public var agents: [String]?
+    /// what didn't work last time
     public var note: String?
 }
 
@@ -373,7 +385,7 @@ public struct ApprovalsDoBody: Codable, Equatable, Sendable {
 }
 
 /// Something an agent wants to do that needs the person's OK.
-public struct Approval: Codable, Equatable, Sendable {
+public struct Approval: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var seen: String
     public var agent: String?
@@ -392,6 +404,25 @@ public struct Approval: Codable, Equatable, Sendable {
     public var state: String
 
     public var isOpen: Bool { state == "open" }
+
+    /// Short enough to read whole on a card, so it can be allowed right there.
+    public var fitsOnCard: Bool {
+        let all = text ?? summary
+        return all.count <= 180 && summary.count <= 180 && all.split(separator: "\n", omittingEmptySubsequences: false).count <= 4
+            && to.reduce(0) { $0 + $1.count } <= 80 && (toCount ?? to.count) <= to.count
+    }
+
+    public var recipients: String? {
+        if to.isEmpty { return nil }
+        let more = (toCount ?? 0) - to.count
+        return to.joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
+    }
+
+    /// "4 min", then seconds in the last minute.
+    public func timeLeft(at now: Int64 = .nowMs) -> String {
+        let s = max(0, (expiresAt - now) / 1000)
+        return s >= 60 ? "\((s + 59) / 60) min" : "\(s) s"
+    }
 }
 
 public struct AgentModeInfo: Codable, Equatable, Sendable {
