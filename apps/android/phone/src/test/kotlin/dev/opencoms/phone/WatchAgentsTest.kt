@@ -25,6 +25,11 @@ class WatchAgentsTest {
     }
 
     @Test
+    fun `one that wrote gets a page too, or its message couldn't be opened`() {
+        assertEquals(listOf("claude-code", "ginger", "boss", "openrouter"), WatchAgents.pick(all, wrote = setOf("ginger")).map { it.id })
+    }
+
+    @Test
     fun `an older computer that marks no main agent still gives the watch only that one`() {
         val old = contacts(agent("claude-code", "claude"), agent("claw", "openclaw"), agent("claw:ginger", "openclaw"), agent("claw:1337", "openclaw"))
         assertEquals(listOf("claude-code", "claw"), WatchAgents.pick(old).map { it.id })
