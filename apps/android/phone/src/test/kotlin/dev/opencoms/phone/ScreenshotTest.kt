@@ -453,11 +453,12 @@ class ScreenshotTest {
         rule.onNodeWithText("To: sam@example.com").assertExists()
         rule.onNodeWithText("Email about Saturday's drive").assertExists()
         rule.onNodeWithText("Allow").assertIsEnabled()
-        // A long one can't be allowed until its end has been on screen.
+        // A long one is cut short, and still answered right there.
         asks(request((1..40).joinToString("\n") { "Line $it of the email Mail wants to send." })); shot("32-approval-long-card")
-        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Allow").assertIsEnabled()
+        rule.onNodeWithText("Deny").assertIsEnabled()
         tap("Read all"); shot("33-approval-page")
-        rule.onNodeWithText("Allow").assertIsNotEnabled()
+        rule.onNodeWithText("Allow").assertIsEnabled()
         // performScrollTo never returns while the test holds the clock.
         repeat(5) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.15f) }; settle() }
         shot("34-approval-page-end")
