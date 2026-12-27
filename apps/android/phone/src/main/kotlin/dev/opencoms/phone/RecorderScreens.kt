@@ -151,7 +151,7 @@ internal fun RecorderScreen(center: RecorderCenter, linked: Boolean, agents: Lis
         if (empty) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.MIC, if (on) Red else Muted, 88.dp) }
             Spacer(Modifier.height(20.dp))
-            if (on) Heading("Nothing recorded yet", "Your watch records too: swipe past your agents. For a call, use the watch, with the call on speaker.")
+            if (on) Heading("Nothing recorded yet", (if (linked) "ElevenLabs gets the sound and turns it into text. " else "") + "Your watch records too: swipe past your agents.")
             else Heading("Record a conversation", "On this phone or your watch.\nMark what matters while people talk.")
             Spacer(Modifier.height(24.dp))
         }
@@ -192,7 +192,7 @@ private fun Options(center: RecorderCenter, on: Boolean, any: Boolean, linked: B
     Page(onBack, title = "Recorder options") {
         Spacer(Modifier.height(12.dp))
         CardGroup {
-            ListRow("Recorder", "On this phone and your watch", onClick = { onFlip(!on) }, leading = { Tile(Glyph.RECORD) }) { OnOff(on, onFlip) }
+            ListRow("Recorder", "On this phone and your watch. For a call, use the watch, with the call on speaker.", onClick = { onFlip(!on) }, leading = { Tile(Glyph.RECORD) }) { OnOff(on, onFlip) }
             if (on) {
                 RowDivider()
                 PlacesRow(center, onPlaces)
