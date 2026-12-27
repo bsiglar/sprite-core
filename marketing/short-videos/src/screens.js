@@ -10,7 +10,7 @@ export const AGENTS = ['claude', 'chatgpt', 'grok', 'codex', 'openclaw'];
 export const NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', codex: 'Codex', openclaw: 'OpenClaw' };
 /** Each agent's slide. */
 export const SLIDES = { claude: '#D9684A', chatgpt: '#0E8F6E', grok: '#4A5568', codex: '#3E6FE0', openclaw: '#C9343B' };
-const MAIL = { from: 'Claude', title: 'Send an email', to: 'sam@example.com', about: "Email about Saturday's drive", text: "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map." };
+const MAIL = { from: 'Claude', title: 'Send an email', to: 'sam@example.com', text: "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map." };
 let show = { logos: true };
 export const loadScreens = o => { show = o; return load({ root: '/' }); };
 
@@ -39,7 +39,7 @@ export const screens = ctx => {
     you: (a, said, saidShown, level, k) => one(a, { listening: true, level, stage: 'you', from: 'logo', k, said, saidShown }),
     thinking: (a, said, t) => one(a, { stage: 'you', said }, { t }),
     reply: (a, reply, said, k) => one(a, { stage: 'reply', from: 'you', k, said, reply }),
-    approval: (scroll, press, shown) => watch({ pages: [{ agent: 'claude' }], ask: { ...MAIL, scroll, shown }, press: { allow: press } }),
+    approval: (press, shown) => watch({ pages: [{ agent: 'claude' }], ask: { ...MAIL, shown }, press: { allow: press } }),
     record: press => watch({ pages: [...AGENTS.map(agent => ({ agent })), { type: 'recorder' }, { type: 'settings' }], page: AGENTS.length, press: { record: press } }),
     recording: (seconds, marks, press, pop) => watch({ recording: { seconds, marks, pop }, press: { highlight: press } }),
     /** The job goes in, and later its answer comes to the inbox. */
