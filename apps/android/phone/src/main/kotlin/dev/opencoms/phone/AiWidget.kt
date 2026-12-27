@@ -19,10 +19,12 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.widget.RemoteViewsCompat
 import dev.opencoms.protocol.AiBrand
 import dev.opencoms.protocol.Brands
 import dev.opencoms.ui.logoRes
+import dev.opencoms.ui.tagColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -150,7 +152,7 @@ internal object Widgets {
             WidgetCard.State.SETUP -> context.getString(R.string.widget_setup)
         }
         return RemoteViews(context.packageName, if (reply == null) R.layout.widget_card_logo else R.layout.widget_card_reply).apply {
-            logo(R.id.widget_logo, brand)
+            logo(context, R.id.widget_logo, brand)
             text(R.id.widget_name, brand.name, if (cover) 20f else 14f)
             if (reply == null) {
                 text(R.id.widget_line, line, if (cover) 15f else 12f)
@@ -185,7 +187,7 @@ internal object Widgets {
                 setViewVisibility(row, if (card == null) View.GONE else View.VISIBLE)
                 if (card == null) continue
                 val brand = Brands.of(card.contact.kind, card.contact.name)
-                logo(logo, brand)
+                logo(context, logo, brand)
                 text(name, if (card.unread > 1) "${brand.name} (${card.unread})" else brand.name, if (cover) 17f else 13f)
                 text(text, (card.news ?: card.reply).orEmpty(), if (cover) 15f else 12f)
                 setOnClickFillInIntent(row, talkTo(card))
@@ -199,9 +201,30 @@ internal object Widgets {
         setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, size)
     }
 
-    private fun RemoteViews.logo(id: Int, brand: AiBrand) {
+    private fun RemoteViews.logo(context: Context, id: Int, brand: AiBrand) {
         val logo = brand.mark?.let { logoRes(it.id) }
-        if (logo != null) setImageViewResource(id, logo) else setImageViewBitmap(id, monogram(brand))
+        when {
+            logo == null -> setImageViewBitmap(id, monogram(brand))
+            brand.shownTag == null -> setImageViewResource(id, logo)
+            else -> setImageViewBitmap(id, tagged(context, brand, logo))
+        }
+    }
+
+    /** The logo with the same tag as in [dev.opencoms.ui.NameTag], which widgets can't draw. */
+    private fun tagged(context: Context, brand: AiBrand, logo: Int): Bitmap {
+        val size = 192
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        context.getDrawable(logo)?.apply { setBounds(10, 0, size - 10, size - 20) }?.draw(canvas)
+        val (back, ink) = tagColors(brand)
+        val tag = brand.shownTag.orEmpty()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+        val half = paint.measureText(tag) / 2 + 14
+        paint.color = back.toArgb()
+        canvas.drawRoundRect(size / 2f - half, size - 38f, size / 2f + half, size - 2f, 18f, 18f, paint)
+        paint.color = ink.toArgb()
+        canvas.drawText(tag, size / 2f, size - 20f - (paint.ascent() + paint.descent()) / 2, paint)
+        return bitmap
     }
 
     /** The part of the tap that differs per card; [open] is the rest. */

@@ -256,8 +256,10 @@ private const val QUIET_MS = 30_000L
 
 private fun readingTimeMs(text: String) = (4_000L + text.length * 60L).coerceAtMost(90_000L)
 
-/** Sized from the screen, because the round edge leaves this line no room to grow. */
-/** What it is doing, and after a while for how long. */
+/**
+ * What it is doing, and after a while for how long.
+ * Sized from the screen, because the round edge leaves this line no room to grow.
+ */
 @Composable
 private fun waitingLine(st: AgentState): String {
     val what = st.status?.takeIf { !it.startsWith("“") } ?: "Sending…"

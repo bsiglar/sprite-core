@@ -20,7 +20,7 @@ When to post what is decided in the launch plan, not here.
 
 ## Before the first post
 
-1. **The link works.** `{link}` stands for one address: the website, or the repository once its front page shows OpenComs. Today the `main` branch shows an older project, so don't send anyone there yet.
+1. **The link works.** `{link}` stands for one address: the website, or https://github.com/tylerwarburton/sprite-core, whose front page shows OpenComs.
 2. **You tried what the post says.** Posts about a feature carry a "Hold until" line if it still has to be seen working on a real phone or watch. Strike the line out once it has.
 3. **It sounds like you, and it's true.** The numbers and bugs come from the project's notes. The small scenes (walking back to the desk, the kitchen, the line for coffee) and the reasons you built it are guesses: swap in what really happened. Change any word you wouldn't say. Reddit and Hacker News notice, and Hacker News doesn't allow generated text at all.
 
@@ -34,7 +34,7 @@ When to post what is decided in the launch plan, not here.
 | `picture: all-devices` | The 3D watches and a phone together, from [kit/](../kit/README.md) |
 | `picture: 6-how-it-works` | The drawing of watch, phone, relay and computer |
 | `video: launch` | The finished launch video, `opencoms-launch.mp4`, made in [launch-video/](../launch-video/README.md). It shows Allow and the inbox, so hold it until both have worked on your real watch and phone |
-| `clip: ...` | A finished short clip, made in [short-videos/](../short-videos/README.md), in wide, square and tall |
+| `clip: ...` | A finished short clip, made in [short-videos/](../short-videos/README.md), in wide, square and tall. "effects only" is the version without music, which needs no credit |
 | `film: ...` | Something to film on your own wrist. The post says what |
 
 A real wrist beats an animation wherever people can ask "does it work?": Reddit, Hacker News, X replies. The animations fit Instagram, LinkedIn and YouTube.

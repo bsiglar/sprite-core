@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { generateKeyPair, makeEnvelope, startRelay, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
+import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, parsePairingUrl } from "../src/index.js";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -293,6 +293,12 @@ describe("who a message is for", () => {
     const { h: _, ...body } = env.body;
     return { ...env, body };
   };
+  /** A device from before the proof. Call the result to go back to today's version. */
+  const oldForm = (crypto: BodyCrypto, key: Uint8Array) => {
+    const seal = crypto.seal.bind(crypto);
+    crypto.seal = (env) => ({ ...env, body: { $enc: "x1", ...encryptText(key, env, JSON.stringify(env.body)) } });
+    return () => void (crypto.seal = seal);
+  };
   const spies = () => {
     const [a, b] = [new FakeAdapter("a"), new FakeAdapter("b")];
     const got: string[] = [];
@@ -316,21 +322,34 @@ describe("who a message is for", () => {
     const { device, crypto } = await setup({ secure: true, adapters });
     let saved = 0;
     crypto.onProves = () => saved++;
-    let old = true;
-    tamper(device, (env) => (old && env.body.$enc ? withoutProof(env) : env));
+    const key = deriveKey(device.keys.priv, device.info.bridgePub!, device.info.pair);
+    let update = oldForm(device.crypto, key);
     await device.chat("old", "a");
     expect(crypto.proves).toBe(false);
 
-    old = false; // the app was updated
+    update(); // the app was updated
     await device.chat("new", "a");
     await device.chat("newer", "a");
     expect([crypto.proves, saved]).toEqual([true, 1]);
 
-    old = true; // and now somebody takes the proof off
-    await device.send("msg.user", { text: "stripped" }, { agent: "b" });
-    old = false;
+    // An old message that somebody kept, and now sends to another agent
+    update = oldForm(device.crypto, key);
+    await device.send("msg.user", { text: "kept" }, { agent: "b" });
+    update();
     await device.chat("last", "a");
     expect(got).toEqual(["a: old", "a: new", "a: newer", "a: last"]);
+  });
+
+  it("notices a proof that was taken off, from the first message on", async () => {
+    const { adapters, got } = spies();
+    const { device, crypto } = await setup({ secure: true, adapters });
+    let strip = true;
+    tamper(device, (env) => (strip && env.type === "msg.user" ? { ...withoutProof(env), agent: "b" } : env));
+    await device.send("msg.user", { text: "moved" }, { agent: "a" });
+    strip = false;
+    await device.chat("untouched", "a");
+    expect(crypto.proves).toBe(true);
+    expect(got).toEqual(["a: untouched"]);
   });
 
   it("takes the message also when that can't be saved", () => {
@@ -355,7 +374,8 @@ describe("who a message is for", () => {
     const [phone, pc] = [generateKeyPair(), generateKeyPair()];
     const from = new BodyCrypto(true, "p_1", pc.priv, phone.pub);
     const to = new BodyCrypto(true, "p_1", phone.priv, pc.pub, "device");
-    const make = (type: string) => withoutProof(from.seal(makeEnvelope({ pair: "p_1", from: "bridge", type, agent: "a", body: { x: 1 } })));
+    oldForm(from, deriveKey(pc.priv, phone.pub, "p_1"));
+    const make = (type: string) => from.seal(makeEnvelope({ pair: "p_1", from: "bridge", type, agent: "a", body: { x: 1 } }));
     expect(to.open(make("msg.agent")).body).toEqual({ x: 1 });
     to.proves = true;
     expect(() => to.open(make("msg.agent"))).toThrow("nothing proves");

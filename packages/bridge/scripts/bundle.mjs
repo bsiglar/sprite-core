@@ -4,7 +4,7 @@
 // (src/update/release.ts).
 import { build } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 if (Object.keys(pkg.dependencies ?? {}).length) throw new Error("opencoms must not have dependencies: add them to devDependencies, they get bundled");

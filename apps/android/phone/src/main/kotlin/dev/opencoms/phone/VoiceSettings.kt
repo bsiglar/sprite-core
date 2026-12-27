@@ -240,7 +240,7 @@ private fun KokoroVoices(center: VoiceCenter, onBack: () -> Unit) {
             }
             Text(text, color = color, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
             if (!t.running) {
-                QuietButton("Copy details", Brand) { 
+                QuietButton("Copy details", Brand) {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Kokoro", center.kokoroDetails()))
                 }
                 QuietButton("Test again", Brand) { center.kokoro.tune(again = true) }

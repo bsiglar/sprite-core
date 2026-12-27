@@ -1,12 +1,33 @@
 #!/usr/bin/env bash
-# Whole CI pipeline. The workflow file just checks out and runs this, so the
+# Whole CI pipeline. The workflow files just check out and run this, so the
 # pipeline can change without touching .github/workflows.
 set -uo pipefail
 export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
 status=0
 
+pnpm() { npx -y pnpm@9.15.0 "$@"; }
+
+# Only Apple files changed: ci/apple.sh tests those. Nothing to build here, and no new version for everyone's Android phone.
+# When in doubt (the question fails, or too many files to list) it builds as always.
+if [ "${GITHUB_EVENT_NAME:-}" = "push" ]; then
+  main=claude/project-thread-wgjjcl
+  from=$main
+  [ "$GITHUB_REF_NAME" = "$main" ] && from=$(jq -r '.before // ""' "$GITHUB_EVENT_PATH")
+  changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$from...$GITHUB_SHA" --jq 'if (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else "too many" end' 2>/dev/null) || changed=""
+  if [ -n "$changed" ] && ! grep -qvE '^(apps/apple/.*|ci/apple\.sh|\.github/workflows/apple\.yml|.*\.md)$' <<<"$changed"; then
+    echo "::notice title=Nothing to build::Only Apple files changed"
+    exit 0
+  fi
+fi
+
 echo "::group::TypeScript packages"
-npx -y pnpm@9.15.0 install --frozen-lockfile && npx -y pnpm@9.15.0 -r test || { status=1; echo "::error title=TS tests failed::see log"; }
+pnpm install --frozen-lockfile && pnpm -r test || { status=1; echo "::error title=TS tests failed::see log"; }
+echo "::endgroup::"
+
+echo "::group::Types and style"
+pnpm typecheck || { status=1; echo "::error title=Type check failed::run pnpm typecheck"; }
+pnpm lint || { status=1; echo "::error title=Style check failed::run pnpm lint"; }
+pnpm lint:kotlin || { status=1; echo "::error title=Kotlin style check failed::run pnpm lint:kotlin --format"; }
 echo "::endgroup::"
 
 echo "::group::Android"
@@ -61,7 +82,8 @@ printf '{"version":"%s","build":%s,"phone":%s,"watch":%s}\n' "$ver" "${GITHUB_RU
 cat out/update.json
 ls -la out
 
-if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_NAME:-}" = "claude/project-thread-wgjjcl" ] && [ -n "${GH_TOKEN:-}" ]; then
+# Never publish something that failed a check above.
+if [ "$status" -eq 0 ] && [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_NAME:-}" = "claude/project-thread-wgjjcl" ] && [ -n "${GH_TOKEN:-}" ]; then
   # A permanent release per build, so versioned links keep working after newer builds.
   gh release create "opencoms-v${ver}" "out/opencoms-phone-v${ver}.apk" "out/opencoms-watch-v${ver}.apk" "${play[@]}" \
     --prerelease --target "$GITHUB_SHA" --latest=false \

@@ -5,7 +5,7 @@ import WebSocket from "ws";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
-  decryptBody, deriveKey, encryptBody, generateKeyPair, makeEnvelope, MemoryPusher, openSealed, startRelay, summarize, ulid,
+  decryptBody, deriveKey, encryptBody, encryptText, generateKeyPair, makeEnvelope, MemoryPusher, openSealed, startRelay, summarize, ulid,
   validateEnvelope, type Envelope, type Relay,
 } from "../src/index.js";
 
@@ -94,10 +94,21 @@ describe("x1 crypto", () => {
     const { agent, thread, ...bare } = env;
     for (const changed of [{ ...env, agent: "claude" }, { ...env, thread: "t_2" }, { ...env, ts: env.ts + 1 }, { ...bare, thread }, { ...bare, agent }, { ...env, body: { ...env.body, h: "" } }])
       expect(() => decryptBody(key, changed)).toThrow("changed on the way");
+    expect(decryptBody(key, { ...env, body: { ...env.body, h: undefined } })).toEqual({ text: "hi" }); // from before the line break
     // Moving a character from one field to the next is a change too.
     const two = { ...env, agent: "a", thread: "bc" };
     two.body = encryptBody(key, two, {});
     expect(() => decryptBody(key, { ...two, agent: "ab", thread: "c" })).toThrow("changed on the way");
+  });
+
+  it("notices a proof that was taken off", () => {
+    const env = JSON.parse(readFileSync(new URL("../../protocol/fixtures/valid/encrypted-proof-marked.json", import.meta.url), "utf8"));
+    const key = deriveKey("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI", "pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk", env.pair);
+    expect(decryptBody(key, env)).toEqual({ text: "hi" });
+    const { h: _, ...body } = env.body;
+    expect(() => decryptBody(key, { ...env, agent: "claude", body })).toThrow("taken off");
+    // A version from before the proof ends its text without a line break, also when what was written ends with one.
+    expect(decryptBody(key, { ...env, body: { $enc: "x1", ...encryptText(key, env, JSON.stringify("hi\n")) } })).toBe("hi\n");
   });
 });
 

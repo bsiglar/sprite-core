@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.compose.material.MaterialTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -112,8 +111,6 @@ open class StorePicturesTest {
             "1", "h", "openclaw", "OpenClaw", "Send an email", "Email about Saturday's drive", listOf("sam@example.com"), 1,
             "Hi Sam, are we still on for Saturday at 9? I'll bring the coffee if you bring the map.", System.currentTimeMillis() + 290_000, true, "open",
         )))); settle(); shot("approval")
-        repeat(3) { rule.onRoot().performTouchInput { swipeUp() }; settle() }
-        shot("allow")
         rule.onNodeWithText("Allow").assertExists()
     }
 
