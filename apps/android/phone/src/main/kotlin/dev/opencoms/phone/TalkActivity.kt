@@ -86,7 +86,7 @@ class TalkActivity : ComponentActivity() {
     /** The reply that was put away or was already there when the screen opened. */
     private val hidden = mutableStateOf<String?>(null)
     /** The message from elsewhere that is answered here (ChatItem.via). */
-    private var replyTo: String? = null
+    private val replyTo = mutableStateOf<String?>(null)
     private var job: Job? = null
     private var released = CompletableDeferred<Unit>()
 
@@ -123,7 +123,7 @@ class TalkActivity : ComponentActivity() {
         problem.value = null
         // The widget's card showed this reply, so the screen goes on with it.
         hidden.value = if (intent.getBooleanExtra(EXTRA_SHOW_REPLY, false)) null else hub.items.value.lastOrNull { it.agent == contactId.value }?.id
-        replyTo = intent.getStringExtra(EXTRA_REPLY_TO)
+        replyTo.value = intent.getStringExtra(EXTRA_REPLY_TO)
             ?: Hub.fromElsewhere(hub.items.value.filter { it.agent == contactId.value })?.id?.takeIf { intent.getBooleanExtra(EXTRA_SHOW_REPLY, false) }
         hub.relay.nudge()
     }
@@ -181,6 +181,7 @@ class TalkActivity : ComponentActivity() {
                 }
             },
             onReply = { hub.tts.stop(); hub.sendFromPhone(contact.id, it, replyTo = reply?.takeIf { r -> r.via != null }?.id) },
+            to = items.firstOrNull { it.id == replyTo.value }?.via,
         )
     }
 
@@ -209,7 +210,7 @@ class TalkActivity : ComponentActivity() {
                     press = p
                     if (record(done, p::audio)) p.finish() else Result.failure(IllegalStateException("The microphone is busy"))
                 }
-                result.onSuccess { if (it.isBlank()) problem.value = "I didn't catch that" else hub.sendFromPhone(contact, it.trim(), replyTo = replyTo) }
+                result.onSuccess { if (it.isBlank()) problem.value = "I didn't catch that" else hub.sendFromPhone(contact, it.trim(), replyTo = replyTo.value) }
                     .onFailure { problem.value = if (it is IllegalStateException) "The microphone is busy. Close other apps that use it." else "Couldn't hear you. ${center.problem.value ?: Problems.voice(it.message)}" }
             } finally {
                 press?.cancel()
@@ -258,7 +259,7 @@ class TalkActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, problem: String?, onStart: () -> Unit, onEnd: () -> Unit, onTap: () -> Unit, onReply: ((String) -> Unit)? = null) {
+internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, problem: String?, onStart: () -> Unit, onEnd: () -> Unit, onTap: () -> Unit, onReply: ((String) -> Unit)? = null, to: String? = null) {
     val brand = Brands.of(contact.kind, contact.name)
     val accent = Color(brand.accent)
     val listening = mood == "listening"
@@ -303,7 +304,7 @@ internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, probl
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    problem ?: if (listening) "Let go to send" else "Hold to talk",
+                    problem ?: (if (listening) "Let go to send" else "Hold to talk") + if (to == null) "" else " to $to",
                     color = if (problem != null) Warn else if (listening) accent else Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
                 )
             }

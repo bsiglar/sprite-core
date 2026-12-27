@@ -1165,6 +1165,13 @@ class ScreenshotTest {
         assertTrue(hub.urgent.asked.value)
     }
 
+    /** Before anything is said, it's clear who will hear it. */
+    @Test fun talkingToDuet() {
+        val claude = Hub.Contact("pc:claude", "Claude", "claude", "")
+        rule.setContent { OpenComsTheme { TalkScreen(claude, "idle", "Two of your meetings on Friday clash. Shall I move one?", null, {}, {}, {}, to = "Duet") } }
+        rule.onNodeWithText("Hold to talk to Duet").assertExists(); shot("38-talk-to-duet")
+    }
+
     /** Claude's own link opens its form filled in, without showing the address here. */
     @Test fun connectClaude() {
         val opened = mutableListOf<String>()
