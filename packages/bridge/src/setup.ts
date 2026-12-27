@@ -8,6 +8,7 @@ import { signInWithChatGpt, unlinkChatGpt } from "./accounts/chatgpt-auth.js";
 import { forgetAccounts, type VendorUsage } from "./usage.js";
 import type { UpdateState } from "./update/updater.js";
 import { LOCAL_AGENTS } from "./accounts/local.js";
+import type { Place } from "./accounts/place.js";
 import { COPILOT_BLOCKED } from "./adapters/cli-agents.js";
 import { onPath, resolveLaunch, run } from "./adapters/spawn.js";
 
@@ -23,7 +24,7 @@ export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
 export type SetupStep = "checking" | "confirm_install" | "installing" | "sign_in" | "testing" | "done" | "failed" | "cancelled";
 export interface SetupJob { vendor: SetupVendor; step: SetupStep; installs?: string; note?: string; url?: string; code?: string }
-export interface SetupVendorInfo { id: SetupVendor; state: "linked" | "off" | "not_installed" | "unknown"; detail?: string; account?: string; plan?: string; canSwitch?: true; usage?: VendorUsage }
+export interface SetupVendorInfo { id: SetupVendor; state: "linked" | "off" | "not_installed" | "unknown"; detail?: string; account?: string; plan?: string; canSwitch?: true; usage?: VendorUsage; runs?: Place }
 export interface SetupUpdater { state(): UpdateState; now(): void }
 /** Starting with the computer. */
 export interface SetupStartup { isOn(): Promise<boolean>; set(on: boolean): Promise<void> }
@@ -243,6 +244,7 @@ export class SetupHost {
           id,
           ...(a.local ? localState(s, choices[id]) : vendorState(s, choices[id])),
           ...(s.account ? { account: s.account.slice(0, 200) } : {}),
+          ...(s.runs ? { runs: s.runs } : {}),
           ...(s.plan ? { plan: s.plan.slice(0, 60) } : {}),
           ...(s.signedIn && a.deviceLogin ? { canSwitch: true as const } : {}),
         };

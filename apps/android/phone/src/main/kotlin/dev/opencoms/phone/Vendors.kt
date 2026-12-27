@@ -23,7 +23,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** What someone needs to connect an AI, as the few words shown next to its name. */
-enum class Way(val label: String) { PLAN("Your plan"), KEY("API key"), FREE_KEY("Free API key"), COMPUTER("On your computer") }
+enum class Way(val label: String) { PLAN("Your plan"), KEY("API key"), FREE_KEY("Free API key"), COMPUTER("Run it yourself") }
 
 enum class ApiStyle { OPENAI_COMPAT, ANTHROPIC, COMPUTER, SUBSCRIPTION_ONLY, SOON }
 

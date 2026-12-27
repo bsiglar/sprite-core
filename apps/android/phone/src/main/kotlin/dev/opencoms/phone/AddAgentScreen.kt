@@ -1,15 +1,15 @@
 package dev.opencoms.phone
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencoms.protocol.Brands
 import dev.opencoms.ui.AiBadge
@@ -31,8 +31,12 @@ internal fun AddAgentScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> U
             Heading("You've added them all")
         }
         Group("With your account", online, onSetup) { WayTags(it) }
-        Group("Running on your computer", local, onSetup) { v ->
-            if (relay != RelayState.UNPAIRED && hub.computer.vendorState(v.id) == "off") Box(Modifier.padding(top = 4.dp)) { Pill("Found", Good) }
+        val s = setup?.takeIf { relay != RelayState.UNPAIRED }
+        Group("Agents you run yourself", local, onSetup) { v ->
+            val state = s?.vendors?.firstOrNull { it.id == v.id }?.state
+            Places.found(state, Places.of(s, v.id), s?.computer ?: "your computer")?.let {
+                Text(it, color = if (state == "off") Good else Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            }
         }
         // They come in through the relay, so it has to be one they can reach.
         if (relay != RelayState.UNPAIRED && hub.relay.relayUrl?.startsWith("http://") != true) {

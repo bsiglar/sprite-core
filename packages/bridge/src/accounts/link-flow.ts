@@ -24,7 +24,7 @@ export async function showAccounts() {
     const s = await a.status();
     if (a.local) {
       const on = choices[a.id] === "on" || (s.linked && choices[a.id] !== "off");
-      say(`${on ? "✓" : s.installed ? "?" : "·"} ${a.name.padEnd(17)} ${s.installed ? (on || s.problem ? s.detail : "found, not linked") : "not running"}`);
+      say(`${on ? "✓" : s.installed ? "?" : "·"} ${a.name.padEnd(17)} ${s.installed ? (on || s.problem ? s.detail : `${s.detail}, not linked`) : s.runs ? "not answering" : "not found on this computer"}`);
       continue;
     }
     const mark = s.linked ? "✓" : !a.planLink ? "×" : s.installed ? "?" : "·";
