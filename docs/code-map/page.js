@@ -329,14 +329,14 @@ const pages = {
   tour(n) {
     if (!own) return pages.home();
     const k = Math.min(config.tour.length, Math.max(1, Number(n) || 1)), t = config.tour[k - 1], i = find(model, t.at, t.part), f = model.byPath.get(t.at);
-    const way = config.tour.slice(0, k).map((s) => model.byPath.get(s.at)).filter((x) => x !== undefined);
+    const way = config.tour.slice(0, k).flatMap((s) => [...(s.via ?? []), s.at]).map((p) => model.byPath.get(p)).filter((x) => x !== undefined);
     const [a, b] = i >= 0 && sources.has(t.at) ? span(sources.get(t.at), model.items[i].line) : [0, 0];
     return {
       rows: [el("h1", {}, "Follow a message"), el("div", { className: "step" }, el("progress", { max: config.tour.length, value: k, ariaLabel: "Progress" }), el("small", {}, `${k} of ${config.tour.length}`)),
         el("p", { className: "say" }, t.say),
         el("div", { className: "row" }, k > 1 && button("Back a step", () => go("tour", k - 1)), k < config.tour.length ? button("Next", () => go("tour", k + 1), "main sun") : button("Done", () => go("home"), "main sun")),
         list(row(i >= 0 ? i : f)), a > 0 && code(t.at, a, Math.min(b, a + 45)), b > a + 45 && el("p", { className: "soft" }, `It goes on to line ${b}.`)],
-      show: { way }, files: way.slice(-2), focus: ".main",
+      show: { way }, files: way.slice(-2 - (t.via?.length ?? 0)), focus: ".main",
     };
   },
 

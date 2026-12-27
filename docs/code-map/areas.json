@@ -23,7 +23,7 @@
     { "at": "packages/bridge/src/link.ts", "part": "onFrame", "say": "The computer receives it and makes sure the same message never runs twice." },
     { "at": "packages/bridge/src/bridge.ts", "part": "onUserMessage", "say": "The bridge finds the AI and gives it the message with the chat so far." },
     { "at": "packages/bridge/src/adapters/claude-code.ts", "part": "send", "say": "An adapter talks to the AI itself, here Claude. Every AI has its own adapter next to it." },
-    { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Hub.kt", "part": "onRelayEnvelope", "say": "The answer comes back the same way. The phone keeps it and speaks it if you asked there." },
+    { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/Hub.kt", "part": "onRelayEnvelope", "via": ["packages/bridge/src/bridge.ts", "packages/bridge/src/link.ts", "packages/relay/src/hub.ts", "apps/android/phone/src/main/kotlin/dev/opencoms/phone/RelayLink.kt"], "say": "The answer comes back the same way. The phone keeps it and speaks it if you asked there." },
     { "at": "apps/android/phone/src/main/kotlin/dev/opencoms/phone/WatchSender.kt", "part": "send", "say": "If you asked on the watch, it goes on to your wrist." }
   ],
   "tasks": [

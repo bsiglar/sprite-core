@@ -125,7 +125,7 @@ test("opens any Graphify map, and says so when it isn't one", () => {
 });
 
 test("everything areas.json names is still there", () => {
-  for (const p of [...config.areas.flatMap((a) => [...a.at, a.start]), ...config.tasks.flatMap((t) => t.at), ...config.tour.map((t) => t.at)]) assert.ok(existsSync(join(root, p)), `${p} is gone. Update docs/code-map/areas.json`);
+  for (const p of [...config.areas.flatMap((a) => [...a.at, a.start]), ...config.tasks.flatMap((t) => t.at), ...config.tour.flatMap((t) => [...(t.via ?? []), t.at])]) assert.ok(existsSync(join(root, p)), `${p} is gone. Update docs/code-map/areas.json`);
   for (const t of config.tour) assert.match(readFileSync(join(root, t.at), "utf8"), new RegExp(`\\b${t.part}\\s*\\(`), `${t.part} is gone from ${t.at}. Update the tour in docs/code-map/areas.json`);
 });
 

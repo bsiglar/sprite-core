@@ -19,7 +19,7 @@ button{border:0;background:none;cursor:pointer;padding:0;text-align:start}
 #tools>*{pointer-events:auto}
 #tools label{display:flex;gap:9px;align-items:center;min-height:44px;font-weight:600;cursor:pointer;background:var(--sun);border-radius:22px;padding:0 16px 0 12px}
 #tools input{width:20px;height:20px;accent-color:var(--ink);margin:0}
-#zoom{display:flex;gap:6px}
+#zoom{display:flex;gap:6px;margin-left:auto}
 #zoom button{min-width:44px;height:44px;border-radius:22px;background:var(--ink);color:#fff;font-weight:600;text-align:center}
 #zoom #fit{padding:0 18px}
 
