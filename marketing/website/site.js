@@ -84,8 +84,8 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setTimeout(() => { i
 
 // ---- the other screens
 const allow = $('#allow');
-const asks = () => { allow.innerHTML = `<div class="need"><span>Mail needs your OK</span>Send an email<p>“Hi Sam, are we still on for Saturday at 9?”</p><button class="yes">Allow</button><button>Deny</button></div>`;
-  const [yes, no] = allow.querySelectorAll('button'); const end = (t, c) => { allow.innerHTML = `<div class="need ${c} in" role="status">${t}</div>`; setTimeout(asks, 2600); };
+const asks = () => { allow.innerHTML = `<div class="need"><span>${badge('openclaw')}OpenClaw</span><b>Send an email</b><p>To: sam@example.com<br>Hi Sam, are we still on for Saturday at 9? I’ll bring the coffee.</p><div><button>Deny</button><button class="yes">Allow</button></div><small>Later</small></div>`;
+  const [no, yes] = allow.querySelectorAll('button'); const end = (t, c) => { allow.innerHTML = `<div class="need ${c} in" role="status">${t}</div>`; setTimeout(asks, 2600); };
   yes.onclick = () => end('Allowed', 'done'); no.onclick = () => end('Denied', 'no'); };
 asks();
 const msg = ([id, t, m, q]) => `<div class="msg">${badge(id)}<div><b>${A[id].name}<time>${t}</time></b><p>${m}</p>${q ? `<em>${q}</em>` : ''}</div></div>`;
