@@ -42,7 +42,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -89,7 +88,7 @@ internal fun TalkPage(
     level: Float,
     /** The phone's voice failed, so the watch is speaking itself. */
     ownVoice: Boolean,
-    pictures: List<ImageBitmap>,
+    pictures: List<Shown>,
     onPressStart: () -> Unit,
     onPressEnd: () -> Unit,
     onTap: () -> Unit,
@@ -145,7 +144,11 @@ internal fun TalkPage(
             listening -> onTap()
             // a picture comes closer, and goes back
             viewing && viewer.zoomed != null -> viewer.look(null)
-            viewing && picture < pictures.size -> viewer.look(picture)
+            viewing && picture < pictures.size -> {
+                // One sound at a time.
+                if (playing != null && pictures[picture].film != null) onTap()
+                viewer.look(picture)
+            }
             // back to the short answer
             viewing && open && pictures.isEmpty() -> {
                 open = false
@@ -162,8 +165,9 @@ internal fun TalkPage(
     var seen by remember { mutableStateOf<Triple<Any?, Int, Int>?>(now.takeIf { st.opened == null || SystemClock.elapsedRealtime() - st.opened > JUST_OPENED_MS }) }
     var showing by remember { mutableStateOf(false) }
     val moved by remember(viewer) { derivedStateOf { Triple(viewer.scroll.value / 40, viewer.zoomed, viewer.zoom) } }
+    val watching = viewer.zoomed?.let { pictures.getOrNull(it)?.film } != null
     // Still scrolling or looking closer means still reading.
-    LaunchedEffect(now, playing != null, open, moved) {
+    LaunchedEffect(now, playing != null || watching, open, moved) {
         if (answer == null) {
             showing = false
             seen = null
@@ -175,7 +179,7 @@ internal fun TalkPage(
             showing = true
         }
         seen = now
-        if (playing == null && showing) {
+        if (playing == null && !watching && showing) {
             delay(if (st.last != null) readingTimeMs(text).coerceAtLeast(QUIET_MS) + pictures.size * 5_000L else readingTimeMs(text))
             showing = false
         }

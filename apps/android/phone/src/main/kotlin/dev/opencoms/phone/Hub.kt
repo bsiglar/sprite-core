@@ -514,7 +514,7 @@ class Hub(private val context: Context) {
                     answerGoesToWatch(p?.fromWatch, quiet) -> scope.launch {
                         if (p == null) seenHere(item)
                         introduce(character, p?.sourceNode)
-                        if (watchSender.send(out, p?.sourceNode, announce = true)) sent.filter { it.kind == "image" }.forEach { pictureToWatch(it, p?.sourceNode) }
+                        if (watchSender.send(out, p?.sourceNode, announce = true)) sent.filter { it.kind == "image" || it.kind == "video" }.sortedBy { it.kind }.forEach { pictureToWatch(it, p?.sourceNode) }
                     }
                     // Its message waits in the chat and in the inbox.
                     unspoken || body.spoken.isBlank() -> {}
@@ -592,10 +592,21 @@ class Hub(private val context: Context) {
         return DirectBackend(v, c)
     }
 
-    /** The watch gets a small copy, since its screen and its link are small. */
+    /** The copy of a short video that the watch asks for with [VideoChannelService]. Only one an agent sent, and only while it's here. */
+    internal suspend fun videoForWatch(id: String): File? {
+        val a = items.value.flatMap { it.attachments }.firstOrNull { it.id == id && it.kind == "video" } ?: return null
+        val file = files.shelf.get(a)?.takeIf(WatchVideos::isShort) ?: return null
+        return watchVideos.copyOf(id, file)
+    }
+
+    private val watchVideos = WatchVideos(context)
+
+    /** The watch gets a small copy, since its screen and its link are small. Of a video only the first picture, and only if it's short enough to play there. */
     private suspend fun pictureToWatch(a: Attachment, node: String?) {
         val id = a.id ?: return
-        val small = files.shelf.get(a)?.let { ChatFiles.forWatch(it) }
+        val file = files.shelf.get(a)
+        if (a.kind == "video" && (file == null || !WatchVideos.isShort(file))) return
+        val small = file?.let { ChatFiles.forWatch(it) }
         val part = if (small == null) FilePartBody(id, 0, error = "gone") else FilePartBody(id, 0, 1, java.util.Base64.getEncoder().encodeToString(small))
         watchSender.send(Envelope.make(Types.FILE_PART, part, from = Senders.PHONE), node, announce = true)
     }

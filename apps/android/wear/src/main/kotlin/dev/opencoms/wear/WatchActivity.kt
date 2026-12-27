@@ -749,12 +749,12 @@ fun WatchScreen(
             }
             val openChat = { hub.opener.chat(contact.id) }
             val replying by hub.replying.collectAsStateWithLifecycle()
-            CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalOnButton provides { hub.press(contact.id, it, context) }) {
+            CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalGetFilm provides hub.getFilm, LocalOnButton provides { hub.press(contact.id, it, context) }) {
                 TalkPage(
                     contact, st, emotion, speaking,
                     listening = current && listening, heard = heard, level = level,
                     ownVoice = fallback != null,
-                    pictures = st.last?.attachments.orEmpty().mapNotNull { pictures[it.id] },
+                    pictures = st.last?.attachments.orEmpty().mapNotNull { a -> pictures[a.id]?.let { Shown(it, a.id.takeIf { a.kind == "video" }) } },
                     onPressStart = {
                         pressing = true
                         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)

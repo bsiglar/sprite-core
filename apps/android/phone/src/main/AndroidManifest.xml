@@ -169,5 +169,15 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/opencoms/voice" />
             </intent-filter>
         </service>
+
+        <!-- Short videos the person taps on the watch (WatchVideos.kt). -->
+        <service
+            android:name=".VideoChannelService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/opencoms/video" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -101,7 +101,7 @@ internal class ViewerState {
  * for each thing the agent sent. The dial scrolls, and holding still talks.
  */
 @Composable
-internal fun Viewer(state: ViewerState, pictures: List<ImageBitmap>, body: MsgAgentBody, accent: Color, d: Dp, onPhone: (() -> Unit)?, onBack: (() -> Unit)?) {
+internal fun Viewer(state: ViewerState, pictures: List<Shown>, body: MsgAgentBody, accent: Color, d: Dp, onPhone: (() -> Unit)?, onBack: (() -> Unit)?) {
     val dial = LocalDial.current
     DisposableEffect(state) {
         val mine: (Float) -> Boolean = state::turn
@@ -113,14 +113,17 @@ internal fun Viewer(state: ViewerState, pictures: List<ImageBitmap>, body: MsgAg
     val cards = remember(body.text) { Cards.of(body.text) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().verticalScroll(state.scroll, enabled = state.scroll.maxValue > 0)) {
-            pictures.forEachIndexed { i, p ->
+            pictures.forEachIndexed { i, shown ->
+                val p = shown.image
                 // Nearly square ones fill the round screen; long ones are shown whole.
                 val fills = p.width.toFloat() / p.height in 0.7f..1.5f
                 Box(Modifier.fillMaxWidth().height(d), contentAlignment = Alignment.Center) {
-                    Image(p, "Picture ${i + 1}", Modifier.fillMaxSize(), contentScale = if (fills) ContentScale.Crop else ContentScale.Fit)
+                    Image(p, if (shown.film != null) "Play video" else "Picture ${i + 1}", Modifier.fillMaxSize(), contentScale = if (fills) ContentScale.Crop else ContentScale.Fit)
+                    if (shown.film != null) PlayMark(d)
                 }
             }
-            val words = cards.isNotEmpty() || body.others.isNotEmpty()
+            val others = body.others.filter { a -> pictures.none { it.film != null && it.film == a.id } }
+            val words = cards.isNotEmpty() || others.isNotEmpty()
             Column(
                 // One short thing sits in the middle of the round screen; more starts below its top edge.
                 Modifier.fillMaxWidth().heightIn(min = if (pictures.isEmpty()) d else 0.dp)
@@ -128,15 +131,15 @@ internal fun Viewer(state: ViewerState, pictures: List<ImageBitmap>, body: MsgAg
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 if (words) {
-                    val alone = cards.size == 1 && body.others.isEmpty()
+                    val alone = cards.size == 1 && others.isEmpty()
                     for (c in cards) CardView(c, accent, center = alone)
-                    for (a in body.others) FileLine(a, accent)
+                    for (a in others) FileLine(a, accent)
                 }
                 if (onPhone != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { PhoneButton(onPhone) }
             }
         }
         PositionIndicator(state.scroll)
-        state.zoomed?.let { pictures.getOrNull(it) }?.let { Closer(state, it, d) }
+        state.zoomed?.let { pictures.getOrNull(it) }?.let { if (it.film != null) Film(it, accent, d, onPhone) { state.look(null) } else Closer(state, it.image, d) }
     }
 }
 
