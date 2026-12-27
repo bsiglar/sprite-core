@@ -11,7 +11,7 @@ One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a 
 | Watches | `img/dial-body.webp` and `img/dial-ring.webp` (the big one, its ring turns), `img/slim.webp`, `img/pebble.webp`. `tools/watches.py` draws them with the [3D kit](../kit). |
 | What the watches and phone show | `site.js`. The screens are drawn by the page, so they stay sharp. |
 | Agents and sample conversations | the list at the top of `site.js` |
-| Real logos or letters | `LOGOS` at the top of `site.js`: `cleared` (the default), `all` or `letters`. Ollama, LM Studio and Kokoro have no official logo file here, so a line of text names them. |
+| Real logos or letters | `LOGOS` at the top of `site.js`: `cleared` (the default), `all` or `letters`. Kokoro has no logo file here, so a line of text names it. |
 
 `tools/share.mjs` makes the picture shown with a link to the site again. To make a video small enough:
 
