@@ -296,6 +296,8 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     var naming by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
     /** the line whose words are being fixed */
     var fixing by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
+    /** the speaker who is really two people */
+    var splitting by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
     var titling by rememberSaveable(r.id) { mutableStateOf(false) }
     val date = whenRecorded(context, r.recording)
     val sound = remember(r.id) { SoundOf(center.shelf.sound(r.id)) }
@@ -306,7 +308,7 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     // Up here, so that the text is still where it was after one of the pages below.
     val scroll = rememberLazyListState()
     if (analyzing) {
-        AnalyzePage(center, r, linked) { analyzing = false }
+        AnalyzePage(center, r, linked, onSplit = { splitting = it; analyzing = false }) { analyzing = false }
         return
     }
     if (question) {
@@ -319,6 +321,10 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     }
     naming?.let { who ->
         NamePage(r, who, center.people(), sound, onName = { center.name(r.id, who, it); naming = null }, onSplit = { lines, name -> center.split(r.id, lines, name); naming = null }) { naming = null }
+        return
+    }
+    splitting?.let { who ->
+        SplitPage(r, who, center.people(), sound, onSplit = { lines, name -> center.split(r.id, lines, name); splitting = null }) { splitting = null }
         return
     }
     fixing?.let { i ->

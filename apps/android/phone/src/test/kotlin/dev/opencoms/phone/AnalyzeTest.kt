@@ -90,12 +90,12 @@ class AnalyzeTest {
         c.transcribe = { WrittenDown(listOf(TranscriptLine(0, "Helo", 1, 1_000)), raw = "{\"n\":1}") }
         runBlocking { c.writeAll() }
         c.name("again", 1, "Dana")
-        var asked: Again? = null
-        c.transcribeAgain = { _, why -> asked = why; WrittenDown(listOf(TranscriptLine(0, "Hello", 1, 1_000)), raw = "{\"n\":2}") }
+        var asked: Int? = null
+        c.transcribeAgain = { _, people -> asked = people; WrittenDown(listOf(TranscriptLine(0, "Hello", 1, 1_000)), raw = "{\"n\":2}") }
         fun wait() = runBlocking { withTimeout(10_000) { c.working.first { it == null || it.failed } } }.also { assertNull(it) }
         fun text() = c.shelf.page("again")!!.let { "${it.label(1)}: ${it.lines!!.single().text} ${c.shelf.words("again").readText()}" }
-        c.writeAgain("again", Again.JOINED); wait()
-        assertEquals(Again.JOINED, asked); assertEquals("Dana: Hello {\"n\":2}", text())
+        c.writeAgain("again", 4); wait()
+        assertEquals(4, asked); assertEquals(mapOf("num_speakers" to "4"), askAgain(4)); assertTrue(askAgain(null).isEmpty()); assertEquals("Dana: Hello {\"n\":2}", text())
         c.goBack("again"); wait(); assertEquals("Dana: Helo {\"n\":1}", text())
 
         val out = java.io.ByteArrayOutputStream()
@@ -104,7 +104,7 @@ class AnalyzeTest {
         readAllFrom(c.shelf, out.toByteArray().inputStream()); c.reload()
         c.goBack("again"); wait(); assertEquals("both came back from the file", "Dana: Hello {\"n\":2}", text())
         c.transcribeAgain = { _, _ -> WrittenDown(listOf(TranscriptLine(0, "Hallo", 1, 1_000)), raw = "{\"n\":3}") }
-        c.writeAgain("again", Again.WORDS); wait()
+        c.writeAgain("again"); wait()
         c.title("again", " Budget "); c.star("again", 0); c.reword("again", 0, "Hallo", "Hello!")
         val seen = (1..3).map { c.goBack("again"); wait(); c.shelf.page("again")!!.let { assertEquals("Budget", it.title); assertEquals(setOf(0), it.highlighted); assertEquals("Hello!", it.lines!!.single().text); it.lines!!.single().let { l -> l.first } } }
         assertEquals("every text can be reached, corrected in the same place", setOf("Helo", "Hello", "Hallo"), seen.toSet())

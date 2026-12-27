@@ -222,8 +222,8 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
     internal var transcribe: suspend (SavedRecording) -> WrittenDown = { r ->
         ElevenTranscriber.transcribe(VoiceCenter.get(context).keyFor(ElevenSpeech) ?: throw Told("Link ElevenLabs first."), shelf.sound(r.id), r.recording.resumed.map { it.at })
     }
-    internal var transcribeAgain: suspend (SavedRecording, Again) -> WrittenDown = { r, why ->
-        ElevenTranscriber.transcribe(VoiceCenter.get(context).keyFor(ElevenSpeech) ?: throw Told("Link ElevenLabs first."), shelf.sound(r.id), r.recording.resumed.map { it.at }.plus(r.cutsByHand()).sorted(), why.settings)
+    internal var transcribeAgain: suspend (SavedRecording, Int?) -> WrittenDown = { r, people ->
+        ElevenTranscriber.transcribe(VoiceCenter.get(context).keyFor(ElevenSpeech) ?: throw Told("Link ElevenLabs first."), shelf.sound(r.id), r.recording.resumed.map { it.at }.plus(r.cutsByHand()).sorted(), askAgain(people))
     }
     internal var canTranscribe: () -> Boolean = { VoiceCenter.get(context).keyFor(ElevenSpeech) != null }
 
@@ -514,9 +514,9 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
         if (found.isEmpty()) throw Told("None of your saved voices is in it.")
     }
 
-    /** Costs as much as the first time. The old text stays. */
-    internal fun writeAgain(id: String, why: Again) = work(id, "Writing it down again…") { r ->
-        val t = transcribeAgain(r, why)
+    /** Costs as much as the first time. The old text stays. [people] is how many talk, if the person said so. */
+    internal fun writeAgain(id: String, people: Int? = null) = work(id, "Writing it down again…") { r ->
+        val t = transcribeAgain(r, people)
         if (!shelf.has(id)) return@work
         shelf.old(id).add(_all.value.first { it.id == id }, shelf.words(id))
         t.raw?.let { shelf.words(id).writeWhole(it) }
