@@ -22,7 +22,7 @@ OpenComs is an open source app for Android phones and Wear OS watches. Hold your
 
 AI agents now do real work, but they live in a window on your computer. When one stops to ask permission, it waits until you come back.
 
-OpenComs puts them on your watch and phone. Each agent has its own page. Turn the dial to pick one, hold to talk, let go to send. When an agent wants to send an email or run a command, you see what it will do and choose Allow or Deny. Finished jobs land in one inbox.
+OpenComs puts them on your watch and phone. Each agent has its own page. Turn the dial to pick one, hold to talk, let go to send. An agent can ask before it sends an email or runs a command: you see what it will do and choose Allow or Deny. Finished jobs land in one inbox.
 
 It uses the AI plans you already pay for, runs the agents on your own computer, and is free and open source.
 
@@ -30,7 +30,7 @@ It uses the AI plans you already pay for, runs the agents on your own computer, 
 
 AI agents now do real work, but they live in a window on your computer. When one stops to ask permission, it waits until you come back. Each company also has its own app, so using three agents means three places to look.
 
-OpenComs gives all of them one place on your watch and phone. Each agent has its own page. Turn the dial to pick one, hold anywhere to talk, let go to send. You hear a short answer, and a longer one waits behind "More". When an agent wants to send an email or run a command, you see what it will do and choose Allow or Deny. Finished jobs and questions land in one inbox.
+OpenComs gives all of them one place on your watch and phone. Each agent has its own page. Turn the dial to pick one, hold anywhere to talk, let go to send. You hear a short answer, and a longer one waits behind "More". An agent can ask before it sends an email or runs a command: you see what it will do and choose Allow or Deny. Finished jobs and questions land in one inbox.
 
 Setup is one command on your computer, `npx opencoms`, and one scan with your phone. The agents run on that computer, signed in as you, so Claude, ChatGPT and Grok use the plans you already have. Messages between phone and computer are encrypted, and the relay in between can't read them.
 

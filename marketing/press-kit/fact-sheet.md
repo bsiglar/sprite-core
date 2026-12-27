@@ -22,7 +22,7 @@ Hold your watch, ask, let go, and hear the answer. When an agent finishes a job 
 
 - **Talk.** Hold anywhere on the watch, speak, let go. The answer comes back as voice and text.
 - **Switch.** Every agent has its own page. Turn the dial or swipe to reach the next one.
-- **Say yes or no.** An agent that wants to send an email or run a command shows you what it will do. You choose Allow or Deny.
+- **Say yes or no.** An agent can ask before it sends an email or runs a command. You see what it will do and choose Allow or Deny.
 - **Get messages.** Finished jobs and questions land in one inbox on the phone.
 - **Choose.** Set each agent's model, and how long it thinks, from the phone.
 - **Record (experimental).** Record a meeting on phone or watch and get the words, with who said what.
