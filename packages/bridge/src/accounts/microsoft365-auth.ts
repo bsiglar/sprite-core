@@ -1,8 +1,8 @@
 import { createServer, type Server } from "node:http";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { configDir, loadConfig } from "../config.js";
+import { configDir, loadConfig, writeWhole } from "../config.js";
 import { b64url, decodeJwt, openBrowser, pkce } from "./chatgpt-auth.js";
 
 /**
@@ -44,9 +44,7 @@ function load(): Creds | undefined {
 
 function save(c: Creds) {
   mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  const tmp = storePath() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
-  renameSync(tmp, storePath());
+  writeWhole(storePath(), JSON.stringify(c, null, 2));
 }
 
 export const microsoftReady = () => !!app().clientId;

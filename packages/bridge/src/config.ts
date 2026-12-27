@@ -53,15 +53,13 @@ export function loadConfig(): BridgeConfig {
   return JSON.parse(readFileSync(p, "utf8")) as BridgeConfig;
 }
 
-export function saveConfig(c: BridgeConfig) {
-  mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  // `opencoms say` and `ask` read this while the running copy saves it, so it is put in place whole.
-  const text = JSON.stringify(c, null, 2);
-  const path = existsSync(configPath()) ? realpathSync(configPath()) : configPath();
+/** Puts a private file in place whole: whoever reads it, also after a power cut, finds the old one or the new one. */
+export function writeWhole(file: string, text: string) {
+  const path = existsSync(file) ? realpathSync(file) : file;
   const tmp = `${path}.${process.pid}.tmp`;
   try {
     // A full disk stops it here, with the old file still whole.
-    writeFileSync(tmp, text, { mode: 0o600 });
+    writeFileSync(tmp, text, { mode: 0o600, flush: true });
     for (let tries = 1; ; tries++) {
       try {
         return renameSync(tmp, path);
@@ -74,6 +72,12 @@ export function saveConfig(c: BridgeConfig) {
   } finally {
     rmSync(tmp, { force: true });
   }
+}
+
+export function saveConfig(c: BridgeConfig) {
+  mkdirSync(configDir(), { recursive: true, mode: 0o700 });
+  // `opencoms say` and `ask` read this while the running copy saves it.
+  writeWhole(configPath(), JSON.stringify(c, null, 2));
 }
 
 /** Change the saved config without losing what another part of the program saved meanwhile. */

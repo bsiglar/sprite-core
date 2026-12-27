@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { existsSync, readFileSync, renameSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { configDir } from "../config.js";
+import { configDir, writeWhole } from "../config.js";
 
 /**
  * "Sign in with ChatGPT" with plan usage, the flow OpenAI documents for
@@ -50,9 +50,7 @@ export function loadStore(): Store {
 
 function saveStore(s: Store) {
   mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  const tmp = storePath() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  renameSync(tmp, storePath());
+  writeWhole(storePath(), JSON.stringify(s, null, 2));
 }
 
 export function hostId(): string {
