@@ -7,7 +7,7 @@ const repo = 'repos/tylerwarburton/sprite-core/actions', out = path.join(__dirna
 fs.mkdirSync(out, { recursive: true });
 let name = null, data = [], count = 0;
 for (const raw of gh(`${repo}/jobs/${gh(`${repo}/runs/${run}/jobs`, '--jq', '.jobs[0].id').trim()}/logs`).split('\n')) {
-  const line = raw.replace(/^\S+Z /, '').trim();
+  const line = raw.replace(/^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').trim();
   const begin = line.match(/^SHOT-BEGIN (store-[a-z0-9-]+\.png)$/);
   if (begin) { name = begin[1]; data = []; }
   else if (line === 'SHOT-END') { if (name) { fs.writeFileSync(path.join(out, name), Buffer.from(data.join(''), 'base64')); count++; } name = null; }
