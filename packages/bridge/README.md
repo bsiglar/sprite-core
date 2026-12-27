@@ -151,13 +151,19 @@ Claude Code asks on the phone each time before it does something it needs permis
 
 - **Ask**: as above.
 - **Auto**: Claude Code's own [auto mode](https://code.claude.com/docs/en/permission-modes). Anthropic's safety check looks at each risky step. A step it stops goes to the phone as Allow or Deny, while Claude goes on with the rest. Allow tells Claude that you allow exactly that step, once; the check looks again and can still refuse a few things. After three stops in a row Claude waits for your answer. If the check isn't available, the bridge goes back to Ask.
-- **Full auto**: Claude Code's `bypassPermissions`. Nothing is checked, so text in an email or on a web page can make Claude do things. Claude Code still asks before it deletes a home folder or a whole disk, and it doesn't offer this mode to root.
+- **Full auto**: Claude Code's `bypassPermissions`. Nothing is checked except connectors (below), so text in an email or on a web page can make Claude do things. Claude Code still asks before it deletes a home folder or a whole disk, and it doesn't offer this mode to root.
 
 Codex has the same three. They replace its own sandbox and approval settings for what is asked from phone and watch, and a new choice counts from the next message.
 
 - **Ask**: Codex looks around in its read-only sandbox. Changing a file, going online or using a tool that acts goes to the phone.
 - **Auto**: Codex works in its folder by itself, with the extra folders and network access your config gives it. Anything beyond that goes to OpenAI's [automatic review](https://developers.openai.com/codex/agent-approvals-security), which allows or refuses it.
 - **Full auto**: no sandbox and no questions. This is where Codex starts if your own config already says `sandbox_mode = "danger-full-access"` and `approval_policy = "never"`; otherwise it starts at Ask.
+
+<a id="connectors"></a>**Mail, calendar and other connectors.** What a person connected to their Claude account (claude.ai connectors) or ChatGPT account (Codex apps) works here too. In every mode, also Full auto: what only reads goes ahead without a question, and everything else asks on the phone and watch. The connector itself says which of its tools only read; a tool that doesn't say counts as one that changes something.
+
+- Claude: an `ask` rule for `mcp__claude_ai_*` that OpenComs gives to its own `claude`. Rules that allow such a tool in Claude Code's settings don't skip the question. MCP servers added on the computer itself follow the mode, as before.
+- Codex: `apps._default` settings for its own `codex app-server`. An app or tool that the person set differently in Codex's config, for example with "don't ask again", keeps that. A Codex that is too old for this, or that has to run as `codex exec`, works without apps.
+- Tried December 27, 2026 with claude 2.1.358 and codex 0.180.0 and a pretend mailbox, not with a real account.
 
 If `codex app-server` can't start, Codex can't ask: it keeps the sandbox of the chosen mode, and what would need an OK doesn't happen.
 
