@@ -23,13 +23,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   delete process.env.OPENCOMS_HOME;
-  // Windows keeps the folder until the program started in it has ended, and on a busy computer sometimes far longer.
-  // The tests check for themselves what is left, so an empty folder in temp isn't a failure.
-  try {
-    rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-  } catch (e) {
-    if (process.platform !== "win32" || (e as NodeJS.ErrnoException).code !== "EBUSY") throw e;
-  }
+  // Windows keeps the folder until the program started in it has ended.
+  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 const files = (dir = home): string[] => readdirSync(dir, { recursive: true }).map(String).sort();
