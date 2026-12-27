@@ -86,7 +86,7 @@ When something breaks, every adapter has to fall back to asking. If you don't an
 
 Mail and calendar have a rule of their own. If you connected them to your Claude or ChatGPT account, those agents can read them here too. Sending, changing or deleting asks you first even in Full auto, unless you allowed that app in Codex's own settings. We've only tested this with a pretend mailbox so far.
 
-## Grok can't ask, so it can't touch anything
+## Grok can't ask, so at first it may only look
 
 Back to the tool that never asks. We tried Grok Build 2.0.25 in each of its modes, through the interface other programs use. It ran commands and called connected tools straight away.
 
@@ -120,13 +120,13 @@ Tea or coffee?
 <<<end>>>
 ```
 
-The bridge cuts the block out, waits five minutes and puts the question in your inbox. Your answer goes back to the agent as its next message. The timer is kept in a file, so it survives a restart. It's a crude format, and so far everything that can follow an instruction can use it.
+The bridge cuts the block out, waits five minutes and puts the question in your inbox. Your answer goes back to the agent as its next message. The timer is kept in a file, so it survives a restart. It's a crude format, but all it asks of an agent is to write three lines of text.
 
 Agents that run somewhere else can reach you through a server of ours, the relay, which has tools like `notify_me` and `ask_me`. Be aware of what that costs you: the relay handles those messages in readable form, while messages between your own phone and computer are encrypted end to end. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
 
 ## 34 seconds to say "I'm Codex"
 
-An early version took 34 seconds to answer "Who are you?" through Codex. We suspected the network. It was fine.
+An early version took 34 seconds to answer "Who are you?" through Codex. The network had almost nothing to do with it.
 
 ![Asking Codex who it is took 34 seconds at first, and 4.4 seconds after the changes.](images/codex-time.jpg)
 
