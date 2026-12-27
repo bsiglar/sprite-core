@@ -6,7 +6,7 @@ Bluesky allows 300 characters, Threads and most Mastodon servers 500. Everything
 
 ### Launch
 
-video: `tour`
+video: `launch`
 
 ```bluesky
 I put the AI agents from my computer on my watch.
@@ -16,6 +16,15 @@ Hold, ask, let go. Claude, ChatGPT, Grok or OpenClaw answers out loud. Turn the 
 It's called OpenComs. Open source, Android and Wear OS, early test version.
 
 {link}
+```
+
+First reply, needed with the launch video:
+
+```bluesky
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ### For developers
@@ -44,7 +53,7 @@ Mine is nearly always "is it done yet?"
 
 ### Launch
 
-film: 15 seconds on your wrist, or video: `tour`
+film: 15 seconds on your wrist, or video: `launch`
 
 ```threads
 I got tired of walking back to my desk to talk to my AI agents, so I put them on my watch.
@@ -54,6 +63,15 @@ You hold it, ask, and let go. The answer comes back out loud. Turn the dial and 
 It's called OpenComs. It's open source and still an early test version for Android phones and Wear OS watches.
 
 What would you ask first?
+```
+
+First reply, only with the launch video:
+
+```threads
+Music: Favorite by Alexander Nakarada (shortened, volume changed)
+https://creatorchords.com
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0
 ```
 
 ### The OK
