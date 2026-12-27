@@ -140,6 +140,16 @@ Rules
 - `file.get` works only for an `id` the other side offered. It can't name a path, and a received `name` is a label, never a path.
 - The watch shows and reads aloud only the first sentences of `segments` (3 at most, about 20 seconds); all of `text` is one tap away there and always in the phone's chat. The bridge tells every agent so in its standing instructions, through the agent's own option for instructions where it has one, not inside the person's message: result first in 1 to 3 spoken sentences, a decision as one question, details below, and nothing less done than at a desk.
 - `shows` says what the device can show in the reply: `markdown` and attachment kinds. Only then is `msg.agent.text` markdown, with its line breaks. `segments` is what's read aloud: the plain opening, up to the first heading, list, table, code block or picture.
+- **Buttons:** a line of markdown that holds only links to these addresses is a row of buttons. `shows` names the ones the device has: `reply`, `timer`, `tel`, `geo`. A bridge asks for no others, and leaves such a line out of `segments`, because nobody wants to hear it.
+
+  | Button | A tap |
+  |---|---|
+  | `[4:30](reply:)` | sends its own label as the person's next message |
+  | `[Pasta](timer:600)` | starts a timer of that many seconds, 1 to 86400 |
+  | `[Dr. Lee](tel:+15550100)` | opens the dialer with the number filled in |
+  | `[Corner Bakery](geo:0,0?q=Corner%20Bakery%2C%20Main%20St)` | opens the map there |
+
+  Nothing happens without a tap. The device shows the time, number or place it will use next to the label, because an answer can carry text the agent read somewhere else. A device that doesn't know an address shows the label as plain text, and never opens any other kind of address.
 - Pictures on the web arrive as links the person can tap. A device never loads one by itself, because an address can carry private text away.
 
 ## 4. Integrations (many paths, side by side)
