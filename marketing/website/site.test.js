@@ -23,6 +23,19 @@ test('links on the page go somewhere', () => {
   for (const [, url] of html.matchAll(/ href="(https:[^"]+)"/g)) assert.ok(url.startsWith(repo) || ['https://nodejs.org', 'https://creatorchords.com', 'https://creativecommons.org/licenses/by/4.0/'].includes(url), url);
 });
 
+test('the dial can be stopped, and holds still for people who ask for less motion', () => {
+  assert.match(html, /<button type="button" id="spin"/);
+  assert.match(js, /prefers-reduced-motion:reduce\)'\)\.matches\) rest\(\)/);
+  const list = js.match(/order = \[([^\]]+)\]/)[1].match(/\w+/g);
+  assert.equal(list.length, 8);
+  for (const id of list) {
+    const line = js.match(new RegExp(`^  ${id}\\s*:[^]*?\\},$`, 'm'))[0];
+    for (const part of ['face:', 'ask:', 'say:', 'ring:']) assert.ok(line.includes(part), `${id} ${part}`);
+  }
+});
+
+test('a hidden play button stays hidden, or it covers the video', () => assert.match(css, /\[hidden\]\{display:none!important\}/));
+
 test('nothing private, and nothing we may not claim', () => {
   const words = html + js;
   assert.doesNotMatch(words, /workers\.dev|[\w.]+@(?!example\.com)[\w-]+\.\w+/i);
@@ -36,7 +49,7 @@ test('nothing private, and nothing we may not claim', () => {
 test('logos are the vendor files, unchanged', () => {
   const list = js.slice(js.indexOf('const A = {'), js.indexOf('\n};'));
   const agents = list.split(/\n(?=  \w+\s*:\s*\{)/).slice(1).filter(a => a.includes('logo:')).map(a => a.match(/\w+/)[0]);
-  assert.equal(agents.length, 14);
+  assert.equal(agents.length, 13);
   for (const id of agents) {
     const { file } = marks[id === 'copilot' ? 'github' : id];
     assert.deepEqual(readFileSync(at(`logos/${id}.${file.split('.').pop()}`)), readFileSync(at(`../../characters/logos/${file}`)), id);
@@ -52,7 +65,7 @@ test('only cleared logos show by default, and every agent has a logo file', () =
 });
 
 test('the page stays light', () => {
-  for (const f of ['dial-body', 'dial-ring', 'slim', 'pebble']) assert.ok(statSync(at(`img/${f}.webp`)).size < 150_000, f);
+  for (const f of ['dial-body', 'dial-ring', 'slim', 'pebble', 'phone']) assert.ok(statSync(at(`img/${f}.webp`)).size < 150_000, f);
   for (const [f, max] of [['launch', 4], ['approve', 1.5], ['messages', 1.5], ['record', 1.5], ['setup', 1.5]]) assert.ok(statSync(at(`media/${f}.mp4`)).size < max * 1e6, `${f}: make it smaller`);
   assert.match(html, /<video controls playsinline preload="none"/);
 });

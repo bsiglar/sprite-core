@@ -1,5 +1,7 @@
 # The website
 
+Keep it short: big words and pictures, no small text that says the same again.
+
 One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a browser. It isn't online yet: the owner decides when and where.
 
 ## Swap things
@@ -8,10 +10,11 @@ One page, plain HTML, CSS and JavaScript, no build step. Open `index.html` in a 
 |---|---|
 | Launch video | `media/launch.mp4` (16:9, up to 4 MB) and its still, `media/launch.webp`. From [`../launch-video`](../launch-video), the version with letters. No video: delete the `<figure>` in `index.html`. |
 | Short films behind the play buttons | `media/approve.mp4`, `messages.mp4`, `record.mp4`, `setup.mp4` (9:16, up to 1.5 MB), from [`../feature-demos`](../feature-demos) (`node render.js approve messages record setup --tall --logos cleared`). They load only when someone plays them. |
-| Watches | `img/dial-body.webp` and `img/dial-ring.webp` (the big one, its ring turns), `img/slim.webp`, `img/pebble.webp`. `tools/watches.py` draws them with the [3D kit](../kit). |
+| Watches | `img/dial-body.webp` and `img/dial-ring.webp` (the big one, its ring turns), `img/slim.webp`, `img/pebble.webp`. `tools/watches.py` draws them with the [3D kit](../kit), and `img/phone.webp`, the phone. |
+| Agents on the big watch's dial | `order` in `site.js`. Each needs `face`, `ask`, `say` and `ring` in the list above it, and a `--field-` color for the page in `site.css`. |
 | What the watches and phone show | `site.js`. The screens are drawn by the page, so they stay sharp. |
 | Agents and sample conversations | the list at the top of `site.js` |
-| Real logos or letters | `LOGOS` at the top of `site.js`: `cleared` (the default), `all` or `letters`. Kokoro has no logo file here, so a line of text names it. |
+| Real logos or letters | `LOGOS` at the top of `site.js`: `cleared` (the default), `all` or `letters`. |
 
 `tools/share.mjs` makes the picture shown with a link to the site again. To make a video small enough:
 
@@ -26,4 +29,4 @@ ffmpeg -i big.mp4 -vf scale=1280:-2 -r 30 -crf 28 -preset slow -pix_fmt yuv420p 
 - If the repository or its branch has moved, change the GitHub links in `index.html`.
 - Try the claims again on a real watch, above all Allow and Deny.
 
-`pnpm --filter @opencoms/website test` checks files, links, logos and wording. The font is [Inter](https://rsms.me/inter/), SIL Open Font License 1.1, see `fonts/OFL.txt`. The music in the videos is "Favorite" by Alexander Nakarada, CC BY 4.0: keep its credit in the footer.
+`pnpm --filter @opencoms/website test` checks files, links, logos and wording. The fonts are [Archivo](https://github.com/Omnibus-Type/Archivo) for headlines and [Inter](https://rsms.me/inter/), SIL Open Font License 1.1, see `fonts/OFL.txt`. The music in the videos is "Favorite" by Alexander Nakarada, CC BY 4.0: keep its credit in the footer.
