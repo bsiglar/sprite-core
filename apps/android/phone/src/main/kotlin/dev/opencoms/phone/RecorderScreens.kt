@@ -1,11 +1,9 @@
 package dev.opencoms.phone
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
-import android.provider.Settings
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.util.Log
@@ -65,7 +63,6 @@ import dev.opencoms.protocol.RecorderWire
 import dev.opencoms.protocol.Recording
 import dev.opencoms.protocol.RecordingNow
 import dev.opencoms.protocol.clock
-import dev.opencoms.ui.PlaceLog
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -193,49 +190,10 @@ private fun Backup(center: RecorderCenter, any: Boolean) {
 }
 
 @Composable
-private fun OnOff(on: Boolean, onFlip: (Boolean) -> Unit) = Switch(
+internal fun OnOff(on: Boolean, onFlip: (Boolean) -> Unit) = Switch(
     on, onFlip,
     colors = SwitchDefaults.colors(checkedThumbColor = Bg, checkedTrackColor = Brand, uncheckedThumbColor = Muted, uncheckedTrackColor = Card, uncheckedBorderColor = Muted),
 )
-
-/** Off until the person wants it, and only then Android asks. The watch asks for itself at its next recording. */
-@Composable
-private fun PlacesRow(center: RecorderCenter, onAsk: () -> Unit) {
-    val on by center.places.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    fun flip(to: Boolean) { if (to && !PlaceLog.allowed(context)) onAsk() else center.turnPlaces(to) }
-    ListRow("Location", "Notes where you record", onClick = { flip(!on) }, leading = { Icon(Glyph.PIN, Ink, 26.dp) }) { OnOff(on, ::flip) }
-}
-
-/** Says what for before Android asks. */
-@Composable
-private fun PlacesSetup(center: RecorderCenter, onDone: () -> Unit) {
-    val context = LocalContext.current
-    /** refused for good: Android doesn't ask again, only its settings help */
-    var blocked by remember { mutableStateOf(false) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val ok = PlaceLog.allowed(context)
-        blocked = !ok && PlaceLog.PERMISSIONS.none { p -> (context as? Activity)?.shouldShowRequestPermissionRationale(p) != false }
-        center.turnPlaces(ok)
-        if (!blocked) onDone()
-    }
-    BackHandler(onBack = onDone)
-    Page(onDone, title = "Location", bottom = {
-        BigButton(if (blocked) "Open Android settings" else "Continue") {
-            if (blocked) {
-                runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
-                onDone()
-            } else ask.launch(PlaceLog.PERMISSIONS.toTypedArray())
-        }
-        QuietButton("Not now", onClick = onDone)
-    }) {
-        Spacer(Modifier.height(32.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.PIN, Brand, 72.dp) }
-        Spacer(Modifier.height(20.dp))
-        Heading("Where it was said", if (blocked) "Location is turned off for OpenComs in Android's settings." else "${PlaceLog.WHY} It stays on your phone unless you share it or ask an agent about the recording.")
-        Spacer(Modifier.height(24.dp))
-    }
-}
 
 /** [now] on the clock [RecordingNow.since] is on. */
 @Composable
@@ -296,6 +254,8 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     var naming by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
     /** the line whose words are being fixed */
     var fixing by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
+    /** the speaker who is really two people */
+    var splitting by rememberSaveable(r.id) { mutableStateOf<Int?>(null) }
     var titling by rememberSaveable(r.id) { mutableStateOf(false) }
     val date = whenRecorded(context, r.recording)
     val sound = remember(r.id) { SoundOf(center.shelf.sound(r.id)) }
@@ -306,7 +266,7 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     // Up here, so that the text is still where it was after one of the pages below.
     val scroll = rememberLazyListState()
     if (analyzing) {
-        AnalyzePage(center, r, linked) { analyzing = false }
+        AnalyzePage(center, r, linked, onSplit = { splitting = it; analyzing = false }) { analyzing = false }
         return
     }
     if (question) {
@@ -319,6 +279,10 @@ private fun RecordingPage(center: RecorderCenter, r: SavedRecording, linked: Boo
     }
     naming?.let { who ->
         NamePage(r, who, center.people(), sound, onName = { center.name(r.id, who, it); naming = null }, onSplit = { lines, name -> center.split(r.id, lines, name); naming = null }) { naming = null }
+        return
+    }
+    splitting?.let { who ->
+        SplitPage(r, who, center.people(), sound, onSplit = { lines, name -> center.split(r.id, lines, name); splitting = null }) { splitting = null }
         return
     }
     fixing?.let { i ->

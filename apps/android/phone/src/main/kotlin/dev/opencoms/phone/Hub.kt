@@ -256,6 +256,12 @@ class Hub(private val context: Context) {
         return out
     }
 
+    /**
+     * Who can be asked about a recording. Not agents that write through the relay's address: what they get isn't encrypted
+     * for the relay, and a recording has names, places and other people's words in it.
+     */
+    fun askable(): List<Contact> = contacts().filter { mayGetRecordings(it.id) }
+
     val tts = Speaker(context)
 
     /** Agents the paired bridge reported (agents.list.result). */
@@ -693,6 +699,8 @@ class Hub(private val context: Context) {
     companion object {
         /** "mcp" or "mcp:<name>": an agent that uses the relay's own address for agents. */
         fun isConnector(agentId: String?) = agentId == "mcp" || agentId?.startsWith("mcp:") == true
+
+        internal fun mayGetRecordings(contactId: String) = contactId != DEMO && !isConnector(contactId.removePrefix(PC))
 
         private val NOT_ANSWERED = Problem("Your answer wasn't sent.", listOf("Check your phone's internet.", "Then answer again."))
 

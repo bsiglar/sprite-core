@@ -212,7 +212,7 @@ fun PhoneRoot(
                 Screen.Updates -> UpdateScreen(hub, back)
                 Screen.Urgent -> UrgentSettingsScreen(hub, back)
                 Screen.Privacy -> PrivacyScreen(hub, back)
-                is Screen.Recorder -> RecorderScreen(hub.recorder, linked = hub.recorder.canTranscribe(), agents = hub.contacts().filter { it.id != Hub.DEMO }, onAsk = { who, question, files ->
+                is Screen.Recorder -> RecorderScreen(hub.recorder, linked = hub.recorder.canTranscribe(), agents = hub.askable(), onAsk = { who, question, files ->
                     hub.sendFromPhone(who.id, if (files.isEmpty() || "file" in who.takes) question else question + files.joinToString("") { "\n\n${it.second}" }, if ("file" in who.takes) files.map { (name, text) -> hub.files.offer(name, text) } else emptyList())
                     picked = who.id
                     screen = Screen.Home

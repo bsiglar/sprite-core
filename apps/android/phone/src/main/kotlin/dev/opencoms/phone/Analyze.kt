@@ -12,12 +12,12 @@ data class LineTone(val db: Float, val hz: Float? = null, val pace: Float? = nul
 /** Something that is being worked out about a recording. [failed] = it isn't any more, and [what] says why. */
 internal data class Working(val id: String, val what: String, val failed: Boolean = false)
 
-/** Why it's written down once more, and what the speech service is told for it. The two numbers are inside its limits (0.1 to 0.4, usually 0.22) and not tried yet. */
-internal enum class Again(val title: String, val detail: String, val settings: Map<String, String> = emptyMap()) {
-    JOINED("Two people became one", "Listens harder for differences", mapOf("diarization_threshold" to "0.12")),
-    SPLIT("One person became two", "Lets small differences pass", mapOf("diarization_threshold" to "0.35")),
-    WORDS("The words are wrong", "Once more, the same way"),
-}
+/**
+ * What the speech service is told when it writes something down once more. Knowing how many [people] talk takes away voices
+ * that don't exist (tried on two public meetings). Listening harder for differences (diarization_threshold) only made
+ * more of them, so two people who became one are taken apart by hand.
+ */
+internal fun askAgain(people: Int?): Map<String, String> = if (people == null) emptyMap() else mapOf("num_speakers" to "$people")
 
 /**
  * The same recording with a new text. Speakers are counted anew in every text, so names go to whoever talks at the same
