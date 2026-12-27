@@ -1,5 +1,5 @@
 {
-// Which agents show their real logo; the others show letters.
+// Which agents show their official logo; the others show letters.
 // 'cleared': only those whose owner allows it, marked ok below (use this in public). 'all', or 'letters' for none.
 const LOGOS = 'cleared';
 
@@ -17,8 +17,6 @@ const A = {
   hermes:  {name:'Hermes', how:'On your computer', letter:'H', color:'#b08d22', bg:'#0d1117', logo:1},
   gemini:  {name:'Gemini', how:'API key', letter:'Ge', color:'#4a86e8', bg:'#1e1f20', logo:.62},
   openrouter:{name:'OpenRouter', how:'API key', letter:'OR', color:'#7a72e0', bg:'#fff', logo:.6, line:1, ok:1},
-  ollama:  {name:'Ollama', how:'On your computer', letter:'Ol', color:'#6b7480'},
-  lmstudio:{name:'LM Studio', how:'On your computer', letter:'LM', color:'#5b54d6'},
 };
 const $ = s => document.querySelector(s);
 const real = a => a.logo && (LOGOS === 'all' || LOGOS === 'cleared' && a.ok);

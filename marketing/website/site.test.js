@@ -38,8 +38,9 @@ test('logos are the vendor files, unchanged', () => {
   for (const id of agents) assert.deepEqual(readFileSync(at(`logos/${id}.svg`)), readFileSync(at(`../../characters/logos/${marks[id === 'copilot' ? 'github' : id].file}`)), id);
 });
 
-test('only cleared logos show by default', () => {
+test('only cleared logos show by default, and every agent has a logo file', () => {
   assert.match(js, /const LOGOS = 'cleared';/);
+  assert.equal([...js.matchAll(/ letter:'/g)].length, [...js.matchAll(/ logo:[\d.]/g)].length);
   const ok = [...js.matchAll(/^  (\w+)\s*:\s*\{.*ok:1/gm)].map(m => m[1]);
   assert.ok(ok.length);
   for (const id of ok) assert.equal(marks[id === 'copilot' ? 'github' : id].cleared, true, id);
