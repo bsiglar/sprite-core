@@ -31,6 +31,9 @@ data class AiBrand(
 }
 
 object Brands {
+    /** For store and contest pictures, which may not show a vendor's logo without its permission: letters instead. The apps never set it. */
+    @Volatile var lettersOnly = false
+
     private val table = listOf(
         AiBrand("claude", "Claude", 0xFFE07A5F),
         AiBrand("claude-code", "Claude Code", 0xFFE07A5F, monogram = "C"),
@@ -45,6 +48,12 @@ object Brands {
         AiBrand("openclaw", "OpenClaw", 0xFFF2545B, monogram = "OC"),
         AiBrand("hermes", "Hermes", 0xFFC9A227),
         AiBrand("copilot", "Copilot", 0xFF3FA9F5),
+        AiBrand("opencode", "OpenCode", 0xFFD6CFC4, monogram = "Op"),
+        AiBrand("kimi", "Kimi Code", 0xFF5B9DFF, monogram = "Ki"),
+        AiBrand("copilots", "Copilot", 0xFF3FA9F5, monogram = "Co"),
+        AiBrand("microsoft365", "Microsoft 365 Copilot", 0xFF5B8DEF, monogram = "365"),
+        AiBrand("copilot-studio", "Copilot Studio", 0xFF9B7BFF, monogram = "St"),
+        AiBrand("ms-copilot", "Personal Copilot", 0xFF8A97A8, monogram = "Me"),
         AiBrand("ollama", "Ollama", 0xFFB9C2CF, monogram = "Ol"),
         AiBrand("lmstudio", "LM Studio", 0xFF8B7CF6, monogram = "LM"),
         // Not an AI: it lends its voices to them.
@@ -62,5 +71,5 @@ object Brands {
     val demo: AiBrand get() = of("mock")
 
     /** Official mark for a brand kind, or null when the vendor hasn't allowed one. */
-    fun markFor(kind: String?): BrandMark? = kind?.lowercase()?.let { BrandMarks.byBrand[it] }
+    fun markFor(kind: String?): BrandMark? = if (lettersOnly) null else kind?.lowercase()?.let { BrandMarks.byBrand[it] }
 }

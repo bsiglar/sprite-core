@@ -12,11 +12,13 @@ public enum X1Error: Error, Equatable {
     case unknownEncryption
     /// the agent, conversation or time was changed on the way
     case changedHeader
+    /// the proof of its agent was taken off on the way
+    case removedProof
 }
 
 /// End-to-end body encryption, suite "x1" (packages/relay/src/crypto.ts):
 ///   key  = HKDF-SHA256(X25519(myPriv, peerPub), salt = pairId, info = "opencoms/x1"), 32 bytes
-///   body = {"$enc":"x1","n":nonce24,"c":XChaCha20-Poly1305(key, nonce, JSON(body), aad = "v|id|pair|from|type"),"h":[headerProof]}
+///   body = {"$enc":"x1","n":nonce24,"c":XChaCha20-Poly1305(key, nonce, JSON(body) + "\n", aad = "v|id|pair|from|type"),"h":[headerProof]}
 /// Sealed "x1s": ephemeral sender key in "e". Binary values are base64url without padding.
 public enum X1 {
     public struct KeyPair: Equatable, Sendable {
@@ -85,11 +87,15 @@ public enum X1 {
         proven && raw.body["$enc"]?.string == "x1" && !proves(raw) && !raw.type.hasPrefix("setup.")
     }
 
+    /// The last character inside the ciphertext of a body that was sent with `h`. Only who has the key can take it
+    /// off, so it gives away a missing `h`. JSON allows it there: versions that don't know it read the body as before.
+    private static let hasProof = UInt8(ascii: "\n")
+
     /// The envelope with its body encrypted.
     public static func seal(_ e: Envelope, key: SymmetricKey) throws -> Envelope {
         var rnd = SystemRandomNumberGenerator()
         let nonce = Data((0..<24).map { _ in UInt8.random(in: .min ... .max, using: &rnd) })
-        let c = b64(try encrypt(try OpenComsProtocol.encode(e.body), key: key, nonce: nonce, aad: aad(e)))
+        let c = b64(try encrypt(try OpenComsProtocol.encode(e.body) + [hasProof], key: key, nonce: nonce, aad: aad(e)))
         let n = b64(nonce)
         var out = e
         out.body = ["$enc": .string("x1"), "n": .string(n), "c": .string(c), "h": .string(headerProof(key, e, n: n, c: c))]
@@ -121,6 +127,7 @@ public enum X1 {
             else { throw X1Error.changedHeader }
         }
         let plain = try decrypt(unb64(field("c")), key: k, nonce: unb64(field("n")), aad: aad(e))
+        guard proves(e) || plain.last != hasProof else { throw X1Error.removedProof }
         var out = e
         out.body = try OpenComsProtocol.decode([String: JSONValue].self, from: plain)
         return out

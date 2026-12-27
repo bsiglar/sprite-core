@@ -8,12 +8,18 @@ The phone app tells people to run `npx opencoms` (`npx.cmd opencoms` on Windows)
 
 1. Create an npm account at https://www.npmjs.com/signup and turn on
    two-factor authentication (npm requires it to publish).
-2. Create a token: npmjs.com > your avatar > Access Tokens > Generate New Token >
-   **Granular Access Token**. Name it `opencoms-github`, set an expiry,
-   Packages and scopes: **Read and write**, All packages (the package doesn't
-   exist yet; after the first release you can narrow it to `opencoms`). Copy it.
-3. GitHub: the sprite-core repo > Settings > Secrets and variables > Actions >
-   New repository secret. Name `NPM_TOKEN`, paste the token, Add secret.
+2. On npmjs.com open the `opencoms` package > Settings > **Trusted Publisher** >
+   GitHub Actions. Fill in, spelled exactly like this:
+   - Organization or user: `tylerwarburton`
+   - Repository: `sprite-core`
+   - Workflow filename: `release-bridge.yml`
+   - Environment name: leave empty
+   - Allowed actions: turn on `npm publish`. By default only `npm stage publish` is on.
+3. Publish a release within 2 days, or npm drops this setting and you add it again.
+
+npm then trusts the workflow itself, so there is no token that can run out. Until
+0.1.13 a token in the secret `NPM_TOKEN` did this. It stopped working on December 27,
+2026, and npm ends publishing with tokens in January 2027.
 
 ## Each release
 
@@ -41,6 +47,8 @@ doesn't connect. So:
 - Newer versions must keep reading the `config.json` that older ones wrote, and
   the messages between launcher and bridge (`src/update/launcher.ts`) can only be added to.
 - 0.1.1 and older can't update themselves: those need `npx opencoms@latest` once.
+
+Publishing fails with "404 Not Found - PUT"? npm didn't accept the sign-in: check the Trusted Publisher setting.
 
 Check it worked: `npx opencoms@latest --help` from any folder.
 

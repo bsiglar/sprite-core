@@ -39,10 +39,16 @@ unchanged (Chromium) onto a 256 px round badge face, `logo_<id>.png` in `apps/an
 | OpenRouter | Grape glyph from the brand zip | Yes |
 | OpenClaw | openclaw.ai mascot | No licence published |
 | Hermes | Hermes Agent app icon (NousResearch repo) | No licence published |
-| GitHub Copilot | GitHub Invertocat, white | Yes, for "integrates with GitHub" |
+| GitHub Copilot | GitHub Invertocat, white: GitHub retired the Copilot icon and head and shows Copilot with this mark | Yes, for "integrates with GitHub" |
+| Copilot, Microsoft 365 Copilot, personal Copilot | Microsoft Copilot app icon from its Google Play page | No: Microsoft wants a licence for its app icons |
+| Copilot Studio | copilotstudio.microsoft.com site icon | No: as above |
+| OpenCode | Logo for dark backgrounds from its brand page | Partly: made for tools that work with OpenCode, but nothing on the logo alone |
+| Kimi Code | kimi.com app icon (Kimi Code has no own icon) | Partly: editorial, media and non-commercial promotion only |
+| Ollama | ollama.com site icon | No rules published |
+| LM Studio | App icon from its brand page | Yes, to refer to LM Studio |
 | ElevenLabs (voices, not an AI) | ElevenLabs symbol, black on white | Not stated: the page has usage rules but no permission for other apps |
 
-The project owner approved showing all of them on Dec 22 2026. `cleared: false` marks need the vendor's OK before a
+The project owner approved showing all of them on Dec 22 2026, and the later ones on Dec 27 2026. `cleared: false` marks need the vendor's OK before a
 Play Store listing or marketing use. To change one, edit `logos.json`, run `python3 tools/logos.py` (needs node and
 Playwright), run the tests.
 

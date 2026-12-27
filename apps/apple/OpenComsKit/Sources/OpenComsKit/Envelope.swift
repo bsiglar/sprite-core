@@ -47,6 +47,8 @@ public enum MessageType {
     public static let pong = "pong"
     public static let mood = "mood"
     public static let urgentStop = "urgent.stop"
+    /// phone and watch: the person read these messages on the other one
+    public static let msgRead = "msg.read"
     public static let setupGet = "setup.get"
     public static let setupDo = "setup.do"
     public static let setupState = "setup.state"
@@ -64,7 +66,7 @@ public enum MessageType {
     /// Every type this app knows. Anything else gets one `unsupported` back.
     public static let known: Set<String> = [
         agentsList, agentsListResult, msgUser, status, msgAgent, msgAgentPart, ask, answer, threadNew, threadNewResult,
-        pairOffer, pairAccept, pairDone, ping, pong, mood, urgentStop, setupGet, setupDo, setupState,
+        pairOffer, pairAccept, pairDone, ping, pong, mood, urgentStop, msgRead, setupGet, setupDo, setupState,
         approvalsGet, approvalsDo, approvalsState, modelsGet, modelsSet, modelsState, fileGet, filePart, about, unsupported,
     ]
 

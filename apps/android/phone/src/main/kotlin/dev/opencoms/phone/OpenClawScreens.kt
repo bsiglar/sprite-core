@@ -50,7 +50,7 @@ private fun AgentRow(name: String, model: AgentModel) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.End) {
             Text(model.name, color = Ink, fontSize = 15.sp, lineHeight = 20.sp, textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            model.thinks?.let { Text("Thinking: ${effortName(it).lowercase()}", color = Muted, fontSize = 13.sp, lineHeight = 18.sp) }
+            model.thinks?.let { Text("Thinking: ${effortName(it).lowercase()}", color = Muted, fontSize = 14.sp, lineHeight = 20.sp) }
         }
     }
 }

@@ -1,0 +1,16 @@
+{
+  "bpm": 120,
+  "length": 36,
+  "scenes": { "desk": 0, "reveal": 3, "talk": 6, "dial": 12, "allow": 16, "inbox": 21, "record": 25, "setup": 28, "end": 32 },
+  "cues": {
+    "leap": 2.0,
+    "logo": 4.0,
+    "hold": 6.5, "ask": 6.75, "letGo": 8.4, "answer": 8.9,
+    "turns": [13, 14, 15],
+    "buzz": 16.5, "read": 17.5, "allowTap": 19.5,
+    "dings": [22, 22.5, 23],
+    "recordTap": 26, "star": 27,
+    "type": 28.4, "code": 29.5, "scan": 30, "connected": 30.5,
+    "lastHit": 35
+  }
+}

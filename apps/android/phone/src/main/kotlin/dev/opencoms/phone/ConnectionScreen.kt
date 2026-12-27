@@ -100,7 +100,9 @@ private fun DetailCard(d: ConnectionDetail) {
             }
             Spacer(Modifier.height(10.dp))
             // An agent of its own may live elsewhere, and this computer only passes messages on.
-            Fact(if (d.signIn == null) "Through" else "Runs on", d.where)
+            val runsOn = if (d.signIn == null) d.runsOn else d.where
+            Fact("Runs on", runsOn ?: "Not known")
+            if (runsOn != d.where) Fact("Through", d.where)
             d.signIn?.let { Fact("Sign-in", it) }
             d.model?.let { Fact("Model", it) }
             if (d.agents.isNotEmpty()) {
@@ -109,10 +111,12 @@ private fun DetailCard(d: ConnectionDetail) {
             }
             if (d.usage.isNotEmpty() || d.usageNote != null) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(1.dp).background(Hairline))
-                Text("Usage", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("Usage", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 d.usage.forEach { Usage(it, Color(brand.accent)) }
                 d.usageNote?.let { Text(it, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp)) }
-                d.usageUrl?.let { url -> QuietButton("See it at ${android.net.Uri.parse(url).host}", Brand) { openUrl(context, url) } }
+                d.usageUrl?.let { url ->
+                    SoftButton("See it at ${android.net.Uri.parse(url).host}", Modifier.fillMaxWidth().padding(top = 12.dp), color = Brand, fill = Hairline) { openUrl(context, url) }
+                }
             }
         }
     }
@@ -121,8 +125,8 @@ private fun DetailCard(d: ConnectionDetail) {
 @Composable
 private fun Fact(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.width(84.dp).padding(end = 8.dp))
-        Text(value, color = Ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+        Text(label, color = Muted, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.width(84.dp).padding(end = 8.dp))
+        Text(value, color = Ink, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
     }
 }
 
@@ -130,14 +134,14 @@ private fun Fact(label: String, value: String) {
 private fun Usage(r: UsageRow, accent: Color) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            Text(r.label, color = Ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
-            Text(r.value, color = Ink, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+            Text(r.label, color = Ink, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+            Text(r.value, color = Ink, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
         }
         r.part?.let { part ->
             Box(Modifier.fillMaxWidth().padding(vertical = 5.dp).height(6.dp).clip(CircleShape).background(Hairline)) {
                 Box(Modifier.fillMaxWidth(part).height(6.dp).clip(CircleShape).background(if (part >= 0.9f) Warn else accent))
             }
         }
-        r.hint?.let { Text(it, color = Muted, fontSize = 13.sp, lineHeight = 18.sp) }
+        r.hint?.let { Text(it, color = Muted, fontSize = 15.sp, lineHeight = 21.sp) }
     }
 }

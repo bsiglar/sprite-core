@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -59,7 +60,7 @@ internal val Bg = Color(0xFF0E1116)
 internal val Card = Color(0xFF181D25)
 internal val Hairline = Color(0xFF262D38)
 internal val Ink = Color(0xFFF3F5F8)
-internal val Muted = Color(0xFF8B95A5)
+internal val Muted = Color(0xFF9DA7B6)
 internal val Good = Color(0xFF68D391)
 internal val Warn = Color(0xFFF6AD55)
 internal val Bad = Color(0xFFFC8181)
@@ -76,21 +77,26 @@ internal val versionLabel = BuildConfig.VERSION_NAME.removeSuffix("-dev")
 internal val PageEdge = 20.dp
 
 /**
- * Same bar on every screen: a title and one action each side. The title is centred on the
- * screen while it fits there, moves over when a side needs the room, and wraps before it
- * would touch either one.
+ * Same bar on every screen: the way back or the menu, the title right after it, and what
+ * can be done here at the end. The title wraps before it would touch either side.
+ * One that can be changed shows a pencil.
  */
 @Composable
-internal fun TopBar(title: String = "OpenComs", left: @Composable () -> Unit = {}, right: @Composable () -> Unit = {}, onTitle: (() -> Unit)? = null) {
+internal fun TopBar(title: String, left: @Composable () -> Unit = {}, right: @Composable () -> Unit = {}, onTitle: (() -> Unit)? = null) {
     Layout(
         contents = listOf(
             left,
             {
-                Text(
-                    title, color = Ink, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em,
-                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = if (onTitle == null) Modifier else Modifier.clickable(onClickLabel = "Rename", onClick = onTitle),
-                )
+                Row(
+                    if (onTitle == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Rename", onClick = onTitle).heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        title, color = Ink, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (onTitle != null) Icon(Glyph.PENCIL, Muted, 16.dp, Modifier.padding(start = 8.dp).size(16.dp).semantics { contentDescription = "Rename" })
+                }
             },
             right,
         ),
@@ -99,16 +105,15 @@ internal fun TopBar(title: String = "OpenComs", left: @Composable () -> Unit = {
         val loose = limits.copy(minWidth = 0, minHeight = 0)
         val start = l.map { it.measure(loose) }
         val end = r.map { it.measure(loose) }
-        val gap = 8.dp.roundToPx()
+        val gap = 4.dp.roundToPx()
         val from = (start.maxOfOrNull { it.width } ?: 0).let { if (it > 0) it + gap else 0 }
         val to = limits.maxWidth - (end.maxOfOrNull { it.width } ?: 0).let { if (it > 0) it + gap else 0 }
         val name = t.first().measure(loose.copy(maxWidth = (to - from).coerceAtLeast(0)))
-        val height = maxOf(54.dp.roundToPx(), name.height, (start + end).maxOfOrNull { it.height } ?: 0)
+        val height = maxOf(56.dp.roundToPx(), name.height, (start + end).maxOfOrNull { it.height } ?: 0)
         layout(limits.maxWidth, height) {
             start.forEach { it.placeRelative(0, (height - it.height) / 2) }
             end.forEach { it.placeRelative(limits.maxWidth - it.width, (height - it.height) / 2) }
-            val centred = (limits.maxWidth - name.width) / 2
-            name.placeRelative(centred.coerceIn(from, maxOf(from, to - name.width)), (height - name.height) / 2)
+            name.placeRelative(from, (height - name.height) / 2)
         }
     }
 }
@@ -127,17 +132,25 @@ internal fun BackButton(onBack: () -> Unit) {
     ) { Icon(Glyph.BACK, Ink, 30.dp) }
 }
 
-/** Top bar, scrolling middle, and the main action pinned at the bottom where a thumb reaches it. */
+/**
+ * Top bar, scrolling middle, and the main action pinned at the bottom where a thumb reaches it.
+ * [centered] is for a page that says one thing: it stands in the middle of the room there is.
+ * Without a [title], the page's own heading says where you are.
+ */
 @Composable
 internal fun Page(
     onBack: (() -> Unit)? = null,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
-    title: String = "OpenComs",
+    title: String = "",
+    right: @Composable () -> Unit = {},
+    centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(title, left = { if (onBack != null) BackButton(onBack) })
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
+        TopBar(title, left = { if (onBack != null) BackButton(onBack) }, right = right)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (centered) Alignment.Center else Alignment.TopCenter) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
+        }
         if (bottom != null) {
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, content = bottom)
         }
@@ -156,12 +169,18 @@ internal fun Heading(title: String, hint: String? = null) {
     }
 }
 
+/** One line of help under the title. */
+@Composable
+internal fun Lead(text: String) {
+    Text(text, color = Muted, fontSize = 16.sp, lineHeight = 23.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp))
+}
+
 /** Where you are in a flow: short bars, the finished ones filled. */
 @Composable
 internal fun Progress(index: Int, total: Int, color: Color = Brand) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics { contentDescription = "Step ${index + 1} of $total" },
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         for (i in 0 until total) {
             val w by animateDpAsState(if (i == index) 28.dp else 14.dp, label = "w")
@@ -180,12 +199,27 @@ internal fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Uni
         colors = ButtonDefaults.buttonColors(
             containerColor = Brand, contentColor = Bg, disabledContainerColor = Card, disabledContentColor = Muted,
         ),
-    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable
 internal fun QuietButton(text: String, color: Color = Muted, onClick: () -> Unit) {
     TextButton(onClick = onClick) { Text(text, color = color, fontSize = 15.sp, textAlign = TextAlign.Center) }
+}
+
+/** Something else that can be done here: quieter than the page's main button, but clearly a button. */
+@Composable
+internal fun SoftButton(text: String, modifier: Modifier = Modifier, glyph: Glyph? = null, color: Color = Ink, fill: Color = Card, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (glyph != null) {
+            Icon(glyph, color, 18.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** 48dp tap target, 22dp drawing. */
@@ -209,30 +243,38 @@ internal fun CardGroup(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-internal fun RowDivider() {
-    Box(Modifier.fillMaxWidth().padding(start = 72.dp).height(1.dp).background(Hairline))
+internal fun RowDivider(start: Dp = 72.dp) {
+    Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(Hairline))
 }
 
 @Composable
 internal fun ListRow(
     title: String, detail: String? = null, onClick: () -> Unit, highlight: Color? = null,
-    leading: @Composable () -> Unit, below: (@Composable () -> Unit)? = null, trailing: @Composable RowScope.() -> Unit,
+    leading: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null, trailing: @Composable RowScope.() -> Unit,
 ) {
     val bg by animateColorAsState(highlight?.copy(alpha = 0.12f) ?: Color.Transparent, label = "row")
     Row(
-        Modifier.fillMaxWidth().background(bg).clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().background(bg).clickable(onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { leading() }
-        Spacer(Modifier.width(12.dp))
+        if (leading != null) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { leading() }
+            Spacer(Modifier.width(12.dp))
+        }
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(title, color = Ink, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
             below?.invoke()
         }
         Spacer(Modifier.width(8.dp))
         trailing()
     }
+}
+
+/** A row's icon. All of them stand on the same small tile, so a list has one clear edge. */
+@Composable
+internal fun Tile(glyph: Glyph, color: Color = Ink) {
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (color == Ink) Hairline else color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Icon(glyph, color, 20.dp) }
 }
 
 /** Round tick, filled when chosen. */
@@ -255,7 +297,7 @@ internal fun Pill(text: String, color: Color) {
 
 // ---------------------------------------------------------------- icons
 
-internal enum class Glyph { BACK, NEXT, CHECK, PLUS, SEND, PLAY, PAUSE, WATCH, PHONE, MENU, COPY, BARS, INBOX, CLOSE, CAMERA, PICTURE, FILE, LINK, SHARE, AGAIN, MIC, COMPUTER, RECORD, PIN }
+internal enum class Glyph { BACK, NEXT, CHECK, PLUS, SEND, PLAY, PAUSE, WATCH, PHONE, MENU, COPY, BARS, INBOX, CLOSE, CAMERA, PICTURE, FILE, LINK, SHARE, AGAIN, MIC, COMPUTER, RECORD, PIN, MORE, PENCIL }
 
 /** Line icons on a 24-unit grid, one stroke weight. */
 @Composable
@@ -350,6 +392,11 @@ private fun DrawScope.drawGlyph(g: Glyph, color: Color) {
             drawArc(color, 150f, 240f, false, Offset(5f * u, 2.5f * u), Size(14f * u, 14f * u), style = line)
             drawPath(poly(5.94f, 13f, 12f, 21.5f, 18.06f, 13f), color, style = line)
             drawCircle(color, 2.2f * u, Offset(12f * u, 9.5f * u))
+        }
+        Glyph.MORE -> for (x in listOf(5f, 12f, 19f)) drawCircle(color, 1.8f * u, Offset(x * u, 12f * u))
+        Glyph.PENCIL -> {
+            drawPath(poly(4f, 20f, 5f, 15.5f, 16f, 4.5f, 19.5f, 8f, 8.5f, 19f, close = true), color, style = line)
+            drawPath(poly(13.5f, 7f, 17f, 10.5f), color, style = line)
         }
         Glyph.COMPUTER -> {
             box(4.5f, 4.5f, 15f, 11f, 2f)

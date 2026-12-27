@@ -31,6 +31,15 @@ class ProblemsTest {
         assertContains(named[1], "npx.cmd opencoms link openclaw --url")
     }
 
+    @Test fun namesTheComputer() {
+        val p = Problems.of("ollama", "Ollama", "Ollama isn't running on this computer. Open Ollama.", linking = true)
+        assertEquals(p, p.on(null))
+        val named = p.on("DESKTOP-1")
+        assertEquals("Ollama isn't running on DESKTOP-1.", named.title)
+        assertContains(named.steps[1], "Is it on another computer? Run this on DESKTOP-1: npx opencoms link ollama --url")
+        assertEquals("DESKTOP-1 can't reach Ollama.", Problems.of("ollama", "Ollama", "fetch failed", Way.ON_COMPUTER).on("DESKTOP-1").title)
+    }
+
     @Test fun causes() {
         assertEquals("Claude says you've hit your usage limit.", title("Claude Code failed: You've hit your limit · resets 3pm (America/New_York)"))
         assertEquals("Claude isn't signed in any more.", title("Claude Code failed: Not logged in · Please run /login"))
@@ -48,6 +57,11 @@ class ProblemsTest {
         // packages/bridge/src/accounts/local.ts writes these
         assertEquals("Hermes isn't running on your computer.", title("Hermes isn't running on this computer. Put API_SERVER_ENABLED=true and an API_SERVER_KEY in /h/.hermes/.env, then run: hermes gateway", "hermes", "Hermes"))
         assertEquals("OpenClaw isn't answering.", title("OpenClaw isn't answering at http://box:18789.", "openclaw", "OpenClaw"))
+        assertEquals("OpenCode has no AI to use yet.", title("OpenCode is not signed in. On the computer, run: opencode auth login", "opencode", "OpenCode"))
+        assertEquals("Kimi Code isn't signed in any more.", title("Kimi Code is not signed in. On the computer, run: kimi login", "kimi", "Kimi Code"))
+        assertEquals("Gemini isn't signed in any more.", title("Gemini is not signed in. On the computer, run: agy login", "gemini", "Gemini"))
+        // packages/bridge/src/adapters/acp-agents.ts writes this
+        assertEquals("Gemini may do everything without asking.", title("Gemini is set to do everything without asking. On the computer, run agy, type /config and set Tool Permission to request-review.", "gemini", "Gemini"))
         assertEquals("Hermes needs a key.", title("Hermes needs a key. Put API_SERVER_ENABLED=true and an API_SERVER_KEY in /h/.hermes/.env, then run: hermes gateway", "hermes", "Hermes"))
         assertEquals("LM Studio has no model yet.", title("LM Studio has no model to talk to yet. Download one in LM Studio first.", "lmstudio", "LM Studio"))
         assertEquals("OpenClaw didn't accept the key.", title("OpenClaw didn't accept the key in its settings on this computer.", "openclaw", "OpenClaw"))

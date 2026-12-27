@@ -11,6 +11,7 @@ import org.bouncycastle.crypto.params.AEADParameters
 import org.bouncycastle.crypto.params.HKDFParameters
 import org.bouncycastle.crypto.params.KeyParameter
 import org.bouncycastle.math.ec.rfc7748.X25519
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Mac
@@ -19,7 +20,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * End-to-end body encryption, suite "x1" (packages/relay/src/crypto.ts):
  *   key  = HKDF-SHA256(X25519(myPriv, peerPub), salt = pairId, info = "opencoms/x1"), 32 bytes
- *   body = {"\$enc":"x1","n":nonce24,"c":XChaCha20-Poly1305(key, nonce, JSON(body), aad = "v|id|pair|from|type")}
+ *   body = {"\$enc":"x1","n":nonce24,"c":XChaCha20-Poly1305(key, nonce, JSON(body), aad = "v|id|pair|from|type"),"h":[headerProof]}
  * Sealed "x1s": ephemeral sender key in "e". Binary values are base64url without padding.
  */
 object X1 {
@@ -76,11 +77,35 @@ object X1 {
 
     fun aad(e: Envelope): ByteArray = "${e.v}|${e.id}|${e.pair}|${e.from}|${e.type}".toByteArray(Charsets.UTF_8)
 
+    /**
+     * Locks the header fields that [aad] leaves out to this very body, so that whoever carries the message can't
+     * hand it to another agent (headerProof in packages/relay/src/crypto.ts). Older versions pass over it.
+     */
+    internal fun headerProof(key: ByteArray, e: Envelope, n: String, c: String): String {
+        val h = HKDFBytesGenerator(SHA256Digest())
+        h.init(HKDFParameters(key, null, "opencoms/x1h".toByteArray(Charsets.UTF_8)))
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(ByteArray(32).also { h.generateBytes(it, 0, 32) }, "HmacSHA256"))
+        val fields = listOf(e.agent, e.thread, e.ts.toString(), n, c).joinToString("") { f -> if (f == null) "-" else "${f.toByteArray(Charsets.UTF_8).size}:$f" }
+        return b64(mac.doFinal(fields.toByteArray(Charsets.UTF_8)))
+    }
+
+    /** Did the computer prove this message's agent, thread and time? Whether it's right, [open] checks. */
+    fun proves(raw: Envelope): Boolean = (raw.body["\$enc"] as? JsonPrimitive)?.content == "x1" && "h" in raw.body
+
+    /**
+     * Once the computer has [proven] a header, one of its messages without that proof was changed on the way.
+     * `setup.*` is about the computer itself, not an agent: with it, one that went back to an older version can be updated.
+     */
+    fun lacksProof(raw: Envelope, proven: Boolean): Boolean =
+        proven && (raw.body["\$enc"] as? JsonPrimitive)?.content == "x1" && !proves(raw) && !raw.type.startsWith("setup.")
+
     /** Envelope with its body replaced by an x1 body. */
     fun seal(key: ByteArray, e: Envelope): Envelope {
         val n = ByteArray(24).also { rnd.nextBytes(it) }
         val c = xchacha(true, key, n, aad(e), Protocol.json.encodeToString(JsonObject.serializer(), e.body).toByteArray(Charsets.UTF_8))
-        return e.copy(body = JsonObject(mapOf("\$enc" to JsonPrimitive("x1"), "n" to JsonPrimitive(b64(n)), "c" to JsonPrimitive(b64(c)))))
+        val h = headerProof(key, e, b64(n), b64(c))
+        return e.copy(body = JsonObject(mapOf("\$enc" to JsonPrimitive("x1"), "n" to JsonPrimitive(b64(n)), "c" to JsonPrimitive(b64(c)), "h" to JsonPrimitive(h))))
     }
 
     /** Envelope with an x1 (shared key) or x1s (sealed to myPriv) body opened. Throws on bad ciphertext. */
@@ -93,6 +118,7 @@ object X1 {
             "x1s" -> deriveKey(myPriv ?: error("sealed message but no private key"), s("e"), e.pair)
             else -> error("unknown encryption ${b["\$enc"]}")
         }
+        if (proves(e)) check(MessageDigest.isEqual(s("h").toByteArray(), headerProof(k, e, s("n"), s("c")).toByteArray())) { "the agent, conversation or time was changed on the way" }
         val pt = xchacha(false, k, unb64(s("n")), aad(e), unb64(s("c")))
         return e.copy(body = Protocol.json.decodeFromString(JsonObject.serializer(), pt.toString(Charsets.UTF_8)))
     }

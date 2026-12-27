@@ -1,18 +1,28 @@
 import WebSocket from "ws";
 import { decryptBody, deriveKey, encryptBody, isEncBody, openSealed, type Envelope } from "@opencoms/relay";
 
+/** About the computer itself: agent and thread mean nothing here. A computer that went back to an older version can still be updated with these. */
+const NO_AGENT = /^setup\./;
+
 /**
  * Encrypts/decrypts envelope bodies for one side of a pairing (suite x1).
  * Anyone who knows a public key can make a sealed (x1s) body for it, so only a
  * device takes those, and only from the relay's MCP endpoint. The bridge takes
  * nothing but bodies made with the paired phone's shared key.
+ *
+ * A body that carries `h` also proves its agent, thread and time. Older versions send none, so a body without is
+ * taken until this peer has sent its first one with. After that, a missing `h` means somebody took it off.
  */
 export class BodyCrypto {
+  /** this peer has sent `h` before. Reset by setPeer; whoever keeps the pairing keeps this too */
+  proves = false;
+  onProves?: () => void;
   private key: Uint8Array | null = null;
   constructor(public secure: boolean, private pairId: string, private myPriv?: string, peerPub?: string, private side: "bridge" | "device" = "bridge") {
     if (secure && myPriv && peerPub) this.setPeer(peerPub);
   }
   setPeer(peerPub: string) {
+    this.proves = false;
     if (this.myPriv) this.key = deriveKey(this.myPriv, peerPub, this.pairId);
   }
   get ready() {
@@ -28,7 +38,18 @@ export class BodyCrypto {
     const b = env.body as { $enc?: string };
     if (b && b.$enc === "x1") {
       if (!this.key) throw new Error("encrypted envelope but no key");
-      return { ...env, body: decryptBody<B>(this.key, env) };
+      const body = decryptBody<B>(this.key, env);
+      if ((b as { h?: string }).h !== undefined) {
+        if (!this.proves) {
+          this.proves = true;
+          try {
+            this.onProves?.();
+          } catch {
+            // It couldn't be saved. The message itself is fine, and the next start learns this again.
+          }
+        }
+      } else if (this.proves && !NO_AGENT.test(env.type)) throw new Error(`refusing ${env.type}: nothing proves which agent it is for`);
+      return { ...env, body };
     }
     if (b && b.$enc === "x1s") {
       if (this.side === "bridge" || env.from !== "mcp") throw new Error(`refusing a sealed ${env.type} from ${env.from}`);

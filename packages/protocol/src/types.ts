@@ -25,6 +25,7 @@ export const MESSAGE_TYPES = [
   "pong",
   "mood",
   "urgent.stop",
+  "msg.read",
   "setup.get",
   "setup.do",
   "setup.state",
@@ -171,6 +172,12 @@ export interface MsgAgentBody {
   urgent?: string;
 }
 
+/** Phone and watch: the person read these messages on the other one. */
+export interface MsgReadBody {
+  /** envelope ids of msg.agent, 1 to 200 */
+  ids: string[];
+}
+
 /**
  * A piece of a reply, sent while the agent is still writing it. Always followed
  * by a complete msg.agent with the same replyTo, which replaces every part.
@@ -219,10 +226,10 @@ export interface PairAcceptBody {
 export const LOCAL_VENDORS = ["openclaw", "hermes", "ollama", "lmstudio"] as const;
 
 /** What the phone can link on the computer: the person's AI accounts, then agents that run there. */
-export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", ...LOCAL_VENDORS] as const;
+export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", "microsoft365", "gemini", ...LOCAL_VENDORS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
-export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup"] as const;
+export const SETUP_ACTIONS = ["link", "unlink", "cancel", "update", "startup", "look"] as const;
 export type SetupAction = (typeof SETUP_ACTIONS)[number];
 
 /** Everything the phone may ask of the computer. There is deliberately no field for a command, path or argument. */
@@ -297,6 +304,11 @@ export interface SetupVendorInfo {
   canSwitch?: true;
   /** absent when the vendor's own tool doesn't report it. `at`: when the vendor said so, ms since 1970 */
   usage?: { at: number; limits: UsageLimit[] };
+  /**
+   * LOCAL_VENDORS: where the agent itself runs. here: on this computer. elsewhere: this computer only passes messages on,
+   * over the network or a tunnel; `name` is that machine's name or address, if known. Absent when the bridge can't tell.
+   */
+  runs?: { on: "here" | "elsewhere"; name?: string };
 }
 
 /**
@@ -334,6 +346,8 @@ export interface SetupStateBody {
    * `note`: why the last change didn't work, in plain words
    */
   startup?: { on: boolean; note?: string };
+  /** still looking for what changed since, after a `look`. Absent when it's done, and from a bridge too old for `look` */
+  looking?: true;
 }
 
 /**
@@ -522,6 +536,8 @@ export interface EncryptedBody {
   $enc: "x1";
   n: string;
   c: string;
+  /** proof that agent, thread and ts are the sender's. Older senders leave it out */
+  h?: string;
 }
 export interface SealedBody {
   $enc: "x1s";
@@ -556,6 +572,7 @@ export interface BodyByType {
   pong: Record<string, never>;
   mood: MoodBody;
   "urgent.stop": Record<string, never>;
+  "msg.read": MsgReadBody;
   "setup.get": Record<string, never>;
   "setup.do": SetupDoBody;
   "setup.state": SetupStateBody;

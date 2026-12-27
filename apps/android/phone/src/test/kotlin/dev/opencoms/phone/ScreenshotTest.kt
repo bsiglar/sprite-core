@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -23,7 +24,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +39,7 @@ import dev.opencoms.protocol.AgentInfo
 import dev.opencoms.protocol.AgentModeInfo
 import dev.opencoms.protocol.AgentModel
 import dev.opencoms.protocol.AgentModels
+import dev.opencoms.protocol.AgentPlace
 import dev.opencoms.protocol.AgentTool
 import dev.opencoms.protocol.AgentTools
 import dev.opencoms.protocol.ModelsSetBody
@@ -120,7 +121,7 @@ class ScreenshotTest {
     }
 
     private fun settle() { repeat(3) { rule.mainClock.advanceTimeBy(700); rule.waitForIdle() } }
-    private fun tap(text: String) { rule.onAllNodesWithText(text).onFirst().performClick(); settle() }
+    private fun tap(text: String) { rule.bring(rule.onAllNodesWithText(text).onFirst()).performClick(); settle() }
     private fun press(label: String) { rule.onNodeWithContentDescription(label, substring = true).performClick(); settle() }
     /** An open menu is a window of its own, above the app's. */
     @OptIn(ExperimentalRoborazziApi::class)
@@ -143,16 +144,17 @@ class ScreenshotTest {
         val c = hub.recorder
         c.canTranscribe = { true }
         show(); press("Settings"); tap("Recorder"); shot("60-recorder-off")
-        tap("On this phone and your watch")
+        tap("Turn on")
         rule.onNodeWithText("Before you record").assertExists(); shot("61-recorder-setup")
         shadowOf(ApplicationProvider.getApplicationContext<OpenComsApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-        press("Back"); c.explained(); tap("On this phone and your watch")
-        assertTrue(c.on.value); rule.onNodeWithText("Record").assertExists(); rule.onNodeWithText("Location").assertExists(); shot("62-recorder-on")
-        tap("Location"); rule.onNodeWithText("Where it was said").assertExists(); shot("69-location"); tap("Not now"); assertFalse(c.places.value)
+        press("Back"); c.explained(); tap("Turn on")
+        assertTrue(c.on.value); rule.onNodeWithText("Record").assertExists(); shot("62-recorder-on")
+        press("Recorder options"); shot("62-recorder-options"); tap("Location"); rule.onNodeWithText("Where it was said").assertExists(); shot("69-location"); tap("Not now"); assertFalse(c.places.value)
         shadowOf(ApplicationProvider.getApplicationContext<OpenComsApp>()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
         tap("Location"); tap("General area"); assertTrue(c.places.value); assertFalse(c.exactPlaces.value); rule.onNodeWithText("General area").assertExists()
         tap("Location"); shot("69-location-on"); tap("Exact place"); assertTrue(c.exactPlaces.value); rule.onNodeWithText("Exact place").assertExists()
         tap("Location"); tap("Turn off"); assertFalse(c.places.value)
+        press("Back")
         force(c.core, "_now", RecordingNow(Recording("p", 0, marks = listOf(1_000)), 754_000, android.os.SystemClock.elapsedRealtime())); settle()
         rule.onNodeWithText("Highlight").assertExists(); shot("63-recorder-running")
         press("Back"); press("Back"); rule.onNodeWithText("Recording").assertExists(); shot("64-home-recording"); tap("Recording")
@@ -171,12 +173,13 @@ class ScreenshotTest {
         force(c, "_running", mapOf("w" to RecordingNow(Recording("n", 0, marks = listOf(1_000)), 754_000, System.currentTimeMillis()))); settle()
         rule.onNodeWithText("Your watch").assertExists(); shot("65-recordings")
         rule.onNodeWithText("32:14 · 2 highlights").performClick(); settle()
-        rule.onAllNodesWithText("They will be. Then it's the ninth.").assertCountEquals(2) // in the highlights and in the text
+        rule.onAllNodesWithText("They will be. Then it's the ninth.").assertCountEquals(1)
         rule.onAllNodesWithText("Dana?").onFirst().assertExists(); shot("66-transcript")
         press("Share"); menu("67-share"); tap("Text")
-        tap("Who is this?"); rule.onNodeWithText("Heard in the talk").assertExists(); shot("68-who")
+        press("Show only the highlights"); rule.onNodeWithText("Morning. Shall we start with the launch date?").assertDoesNotExist(); shot("66-highlights"); press("Show everything")
+        tap("Dana?"); rule.onNodeWithText("Heard in the talk").assertExists(); shot("68-who")
         press("Back")
-        tap("More"); rule.onNodeWithText("Tone of voice").assertExists(); shot("70-more")
+        press("More"); rule.onNodeWithText("Tone of voice").assertExists(); shot("70-more")
         tap("Who is speaking"); tap("Me"); rule.onNodeWithText("Remember your voice?").assertExists(); tap("Not now"); shot("71-voices"); press("Back")
         tap("Write it down again"); rule.onNodeWithText("What is wrong?").assertExists(); shot("72-again")
         tap("Too many people"); press("One more"); press("One more"); rule.onNodeWithText("3").assertExists(); shot("72-how-many"); press("Back")
@@ -190,12 +193,12 @@ class ScreenshotTest {
     /** With the recording open: naming it, and putting right what was heard wrong. */
     private fun change() {
         fun page() = hub.recorder.shelf.page("a")!!
-        tap("Rename"); rule.onNode(hasSetTextAction()).performTextInput("Launch date"); settle(); shot("75-title"); tap("Save")
+        press("Rename"); rule.onNode(hasSetTextAction()).performTextInput("Launch date"); settle(); shot("75-title"); tap("Save")
         assertEquals("Launch date", page().title); rule.onNodeWithText("Launch date").assertExists()
         // Scrolling to a node never returns while the test holds the clock.
         repeat(3) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }; settle() }
-        rule.onNodeWithText("Delete recording").assertExists(); shot("76-lines")
-        // The last one with that name is in the text, not in the list of people.
+        shot("76-lines")
+        // The last one with that name is in the text, not among the people at the top.
         rule.onAllNodesWithText("Dana?").onLast().performClick(); settle(); menu("77-name-menu"); tap("Only this line: someone else")
         assertEquals(3, page().lines!!.last().who); rule.onNodeWithText("Who is this?").assertExists()
         rule.onNode(hasSetTextAction()).performTextInput("Sam"); settle(); tap("Save"); assertEquals("Sam", page().known(3))
@@ -209,6 +212,7 @@ class ScreenshotTest {
         rule.onNodeWithText("Next").assertIsNotEnabled(); tap("They will be. Then it's the ninth."); shot("80-two-people"); tap("Next"); shot("81-another-person")
         rule.onNode(hasSetTextAction()).performTextInput("Kim"); settle(); tap("Save")
         assertEquals(listOf("Me", null, "Kim", "Sam"), page().lines!!.map { page().known(it.who) }); shot("82-changed")
+        press("More"); tap("Delete recording"); rule.onNodeWithText("Delete this recording?").assertExists(); shot("83-delete"); tap("Keep it"); press("Back")
     }
 
     /** A long wait says what the AI is doing, and for how long already. */
@@ -223,19 +227,107 @@ class ScreenshotTest {
         show(); shot("1-welcome")
         tap("Get started")
         rule.onNodeWithText("Which agents do you use?").assertExists()
-        rule.onAllNodesWithText("Your plan").assertCountEquals(4)
-        rule.onAllNodesWithText("Free API key").assertCountEquals(1)
-        tap("Claude"); tap("ChatGPT"); shot("2-pick")
-        tap("Continue"); shot("3-first")
-        tap("Claude"); shot("4-setup")
-        tap("Use my Claude plan"); shot("5-command")
-        rule.onNodeWithText("npx opencoms").assertExists()
+        // All of them fit without scrolling, and none is only "linked later".
+        for (v in Vendors.choices) rule.onNodeWithText(v.name).assertIsDisplayed()
+        rule.onNodeWithText("Continue").assertIsNotEnabled()
+        tap("Claude"); tap("ChatGPT"); tap("Gemini"); shot("2-pick")
+        tap("Continue"); shot("3-computer")
         // plain npx is a script, which PowerShell blocks by default
         rule.onNodeWithText("npx.cmd opencoms").assertExists()
-        tap("Done"); shot("6-scan")
-        // Back walks the setup steps one at a time instead of leaving the setup.
-        press("Back"); rule.onNodeWithText("Run this on your computer").assertExists()
-        press("Back"); rule.onNodeWithText("Use my Claude plan").assertExists()
+        tap("Mac"); rule.onNodeWithText("npx opencoms").assertExists(); shot("3-computer-mac")
+        tap("It didn't work"); shot("4-computer-help")
+        rule.onNodeWithText("Connect").assertIsNotEnabled()
+        press("Back"); rule.onNodeWithText("Now your computer, once").assertExists()
+        // Without a computer there are still the keys.
+        tap("No computer?"); shot("5-no-computer")
+        rule.onAllNodesWithText("Add key").assertCountEquals(3)
+        tap("Claude"); shot("6-setup")
+        // Skipping one takes it off the list; the others stay.
+        tap("Skip for now")
+        assertEquals(setOf("chatgpt", "gemini"), hub.picked.value)
+        rule.onNodeWithText("Claude").assertDoesNotExist()
+        press("Back"); rule.onNodeWithText("Which agents do you use?").assertExists()
+    }
+
+    /** One scan, then the agents link one after another; a row asks only when it needs the person. */
+    @Test fun linkAll() {
+        hub.setPicked(setOf("claude", "chatgpt", "grok", "copilots"))
+        force(hub.relay, "_state", RelayState.ONLINE)
+        show(); tap("Get started"); tap("Continue")
+        var linked = setOf<String>()
+        fun now(job: SetupJob? = null) {
+            hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf("claude", "chatgpt", "grok", "copilot").map { SetupVendorInfo(it, if (it in linked) "linked" else if (it == "grok") "not_installed" else "off") }, job))
+            force(hub, "_agents", linked.map { AgentInfo(it, it, it, it, true, it, "subscription") }); settle()
+        }
+        fun asked() = hub.computer.state.value?.job?.vendor
+        now(); assertEquals("claude", asked()); shot("7-linking")
+        now(SetupJob("claude", "sign_in")); rule.onNodeWithText("Sign in on DESKTOP-1. Its browser shows the page.").assertExists()
+        linked = setOf("claude"); now(SetupJob("claude", "done")); assertEquals("chatgpt", asked())
+        rule.onNodeWithText("Ready").assertExists(); shot("8-linking-next")
+        linked = setOf("claude", "chatgpt"); now(SetupJob("chatgpt", "done")); assertEquals("grok", asked())
+        // Nothing is installed without the person seeing what.
+        now(SetupJob("grok", "confirm_install", installs = "irm https://x.ai/cli/install.ps1 | iex")); shot("9-linking-needs-you")
+        rule.onNodeWithText("Almost there").assertExists()
+        rule.onNodeWithText("Choose").assertExists()
+        rule.onNodeWithText("Next: your watch").assertExists()
+        tap("Install"); assertEquals("grok", asked())
+        now(SetupJob("grok", "confirm_install", installs = "irm https://x.ai/cli/install.ps1 | iex"))
+        rule.onNodeWithText("Install Grok on DESKTOP-1?").assertExists()
+        now(SetupJob("grok", "sign_in", url = "https://cursor.com/login")); rule.onNodeWithText("Open sign-in page").assertExists()
+        // Linked: its page closes by itself.
+        linked = linked + "grok"; now(SetupJob("grok", "done")); rule.onNodeWithText("Almost there").assertExists()
+        tap("Choose"); tap("GitHub Copilot"); tap("Use my GitHub Copilot plan")
+        now(SetupJob("copilot", "sign_in", url = "https://github.com/login/device", code = "ABCD-1234")); press("Back"); press("Back"); press("Back")
+        rule.onNodeWithText("Sign in").assertExists(); shot("9-linking-sign-in")
+        linked = linked + "copilot"; now(SetupJob("copilot", "done")); rule.onNodeWithText("All linked").assertExists()
+        // How much they may do is asked once, and nothing changes before the person continues.
+        val all = listOf("ask", "auto", "full")
+        hub.approvals.onState(ApprovalsStateBody("a_1", "unavailable", modes = listOf(AgentModeInfo("claude", "ask", all), AgentModeInfo("chatgpt", "full", all), AgentModeInfo("copilot", "ask", all)))); settle(); shot("9-all-linked")
+        rule.onNodeWithText("Before they act").assertExists()
+        assertTrue(hub.approvals.choosing.value.isEmpty())
+        rule.onNodeWithText("You decide each time").assertExists()
+        tap("Auto"); rule.onNodeWithText("Their own safety check decides").assertExists()
+        assertTrue(hub.approvals.choosing.value.isEmpty())
+        tap("Next: your watch")
+        assertEquals(mapOf("claude" to "auto", "copilot" to "auto"), hub.approvals.choosing.value)
+        hub.approvals.clear()
+    }
+
+    /** What Google may do with the messages is said before the plan is linked, and nobody gets Auto unasked. */
+    @Test fun linkAllSaysWhatToKnowFirst() {
+        hub.setPicked(setOf("claude", "gemini"))
+        force(hub.relay, "_state", RelayState.ONLINE)
+        show(); tap("Get started"); tap("Continue")
+        fun now(vararg linked: String, job: SetupJob? = null) {
+            hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf("claude", "gemini").map { SetupVendorInfo(it, if (it in linked) "linked" else "off") }, job))
+            force(hub, "_agents", linked.map { AgentInfo(it, it, it, it, true, it, "subscription") }); settle()
+        }
+        now(); now("claude", job = SetupJob("claude", "done")); settle(); shot("9-linking-note")
+        rule.onNodeWithText("Google may use what you send", substring = true).assertExists()
+        assertEquals("claude", hub.computer.state.value?.job?.vendor)
+        tap("Link"); assertEquals("gemini", hub.computer.state.value?.job?.vendor)
+        now("claude", "gemini", job = SetupJob("gemini", "done"))
+        hub.approvals.onState(ApprovalsStateBody("a_1", "unavailable", modes = listOf(AgentModeInfo("claude", "ask", listOf("ask", "auto", "full"))))); settle()
+        rule.onNodeWithText("You decide each time").assertExists()
+        tap("Next: your watch"); assertTrue(hub.approvals.choosing.value.isEmpty())
+        hub.approvals.clear()
+    }
+
+    /** The first run ends with a real message from the watch. */
+    @Test fun firstHelloFromTheWatch() {
+        paired(); force(hub, "_onboarded", false); hub.setPicked(setOf("claude", "chatgpt"))
+        force(hub.inbox, "_chats", listOf(ChatItem("old", "pc:claude", true, "Something earlier", "watch")))
+        show(); tap("Get started"); tap("Continue"); tap("Next: your watch"); shot("10-first-hello")
+        rule.onNodeWithText("Say hello to Claude on your watch").assertExists()
+        rule.onNodeWithText("Start").assertDoesNotExist()
+        val said = listOf(ChatItem("old", "pc:claude", true, "Something earlier", "watch"), ChatItem("a", "pc:chatgpt", true, "Hello!", "watch"))
+        force(hub.inbox, "_chats", said); settle(); shot("10-first-hello-said")
+        rule.onNodeWithText("Hello!").assertExists()
+        val r = Emotions.reply("<<<happy>>> Hi! Good to hear you.")
+        force(hub.inbox, "_chats", said + ChatItem("b", "pc:chatgpt", false, r.text, "computer", reply = r)); settle(); shot("10-first-hello-worked")
+        rule.onNodeWithText("It works").assertExists()
+        tap("Start"); assertTrue(hub.onboarded.value)
+        rule.onNodeWithContentDescription("Inbox", substring = true).assertExists()
     }
 
     private fun computer(job: SetupJob? = null, control: String = "ok", copilot: SetupVendorInfo = SetupVendorInfo("copilot", "unknown")) {
@@ -251,13 +343,14 @@ class ScreenshotTest {
         paired()
         force(hub, "_agents", listOf(AgentInfo("chatgpt", "ChatGPT", "chatgpt", "chatgpt", true, "chatgpt", "subscription")))
         show(); computer()
-        press("Settings"); tap("Add an agent"); tap("GitHub Copilot"); tap("Use my GitHub Copilot plan")
+        press("Settings"); tap("Add an agent"); tap("Copilot"); tap("GitHub Copilot"); tap("Use my GitHub Copilot plan")
         rule.onNodeWithText("Checking DESKTOP-1…").assertExists()
         rule.onNodeWithText("npx opencoms", substring = true).assertDoesNotExist()
         computer(SetupJob("copilot", "confirm_install", installs = "npm install -g @github/copilot")); shot("12-install")
         rule.onNodeWithText("Install GitHub Copilot on DESKTOP-1?").assertExists()
         computer(SetupJob("copilot", "sign_in", url = "https://github.com/login/device", code = "ABCD-1234")); shot("13-sign-in-code")
         rule.onNodeWithText("ABCD-1234").assertExists()
+        rule.onNodeWithText("Copy code and open page").assertExists()
         // Grok's page needs no code
         computer(SetupJob("copilot", "sign_in", url = "https://github.com/login/link")); shot("13-sign-in-link")
         rule.onNodeWithText("Open sign-in page").assertExists()
@@ -289,6 +382,43 @@ class ScreenshotTest {
         force(hub.computer, "_reach", ComputerReach.OLD); settle(); shot("17-update")
         rule.onNodeWithText("npx opencoms@latest").assertExists()
         rule.onNodeWithText("npx.cmd opencoms@latest").assertExists()
+    }
+
+    /** One Copilot to tap, then which one; linked ones share a place in the row of agents. */
+    @Test fun copilots() {
+        val github = AgentInfo("copilot", "GitHub Copilot", "copilot", "copilot", true, "copilot", "subscription")
+        val claude = AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")
+        paired()
+        force(hub, "_agents", listOf(claude))
+        show(); computer()
+        tap("Add agent"); shot("70-add-copilot")
+        rule.onNodeWithText("GitHub Copilot").assertDoesNotExist()
+        tap("Copilot"); shot("71-which-copilot")
+        rule.onAllNodesWithText("Not yet").assertCountEquals(2)
+        tap("Personal Copilot"); shot("72-copilot-personal")
+        rule.onNodeWithText("Microsoft doesn't let other apps use a personal Copilot account.", substring = true).assertExists()
+        tap("OK")
+        // This computer can't link it.
+        tap("Microsoft 365 Copilot"); shot("73-copilot-365-not-yet")
+        rule.onNodeWithText("Use my Microsoft 365 Copilot plan").assertDoesNotExist()
+        tap("OK")
+        val both = listOf(SetupVendorInfo("copilot", "linked"), SetupVendorInfo("microsoft365", "off"))
+        hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", both)); settle()
+        force(hub, "_agents", listOf(claude, github)); settle(); shot("74-one-copilot-linked")
+        rule.onNodeWithText("Not tested yet").assertExists()
+        tap("Microsoft 365 Copilot"); shot("75-copilot-365")
+        rule.onNodeWithText("Use my Microsoft 365 Copilot plan").assertExists()
+        press("Back"); rule.onNodeWithText("Which Copilot?").assertExists()
+        press("Back"); rule.onNodeWithText("Add an agent").assertExists()
+        press("Back")
+        hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", both.map { it.copy(state = "linked") }))
+        force(hub, "_agents", listOf(claude, github, AgentInfo("microsoft365", "Microsoft 365 Copilot", "microsoft365", "agent", true, "microsoft365", "subscription"))); settle()
+        tap("GitHub"); tap("GitHub"); menu("76-copilot-menu")
+        tap("Microsoft 365 Copilot"); shot("77-copilot-chosen")
+        rule.onAllNodesWithText("365").onFirst().assertExists()
+        press("Settings"); shot("78-copilots-settings")
+        rule.onNodeWithText("GitHub Copilot").assertExists()
+        rule.onNodeWithText("Microsoft 365 Copilot").assertExists()
     }
 
     @Test fun unlinkFromPhone() {
@@ -347,28 +477,31 @@ class ScreenshotTest {
         press("Settings"); computer(); tap("OpenClaw"); shot("49-agent-models")
         rule.onNodeWithText("gpt-6.3-astra").assertExists()
         rule.onNodeWithText("Thinking: off").assertExists()
-        press("Back"); tap("Connection details"); shot("52-details-openclaw")
+        press("Back"); hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(SetupVendorInfo("openclaw", "linked", runs = AgentPlace("elsewhere", "home-server"))))); settle()
+        tap("Connection details"); shot("52-details-openclaw")
         rule.onNodeWithText("Mail").assertExists()
         rule.onNodeWithText("grok-4.7").assertExists()
+        rule.onNodeWithText("home-server").assertExists()
         hub.models.clear()
     }
 
     /** From the chat screen straight to what can be added, and back to the chat when it's done. */
     // Tall, so the whole list fits: scrolling to a row never ends while the clock is held.
-    @Config(qualifiers = "w411dp-h1100dp-xhdpi")
+    @Config(qualifiers = "w411dp-h1300dp-xhdpi")
     @Test fun addLocalAgent() {
         paired()
         force(hub, "_agents", listOf(AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")))
         show()
         fun now(job: SetupJob? = null, ollama: String = "off", vararg more: SetupVendorInfo) {
             hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(
-                SetupVendorInfo("claude", "linked"), SetupVendorInfo("openclaw", "not_installed"), SetupVendorInfo("hermes", "not_installed"), SetupVendorInfo("ollama", ollama),
+                SetupVendorInfo("claude", "linked"), SetupVendorInfo("openclaw", "not_installed"), SetupVendorInfo("hermes", "not_installed"), SetupVendorInfo("ollama", ollama, runs = AgentPlace("elsewhere", "home-server").takeIf { ollama != "not_installed" }),
             ) + more, job, startup = SetupStartup(false))); settle()
         }
         now()
         tap("Add agent"); shot("53-add-agent")
         rule.onNodeWithText("Claude").assertDoesNotExist()
-        rule.onNodeWithText("Found").assertExists()
+        rule.onNodeWithText("Found on home-server").assertExists()
+        rule.onAllNodesWithText("Not found on DESKTOP-1").assertCountEquals(2)
         // This computer never mentioned LM Studio, so it's too old for it.
         tap("LM Studio"); shot("54-update-for-agent")
         rule.onNodeWithText("Update your computer").assertExists()
@@ -382,6 +515,7 @@ class ScreenshotTest {
         force(hub, "_agents", hub.agents.value + AgentInfo("ollama", "Ollama", "ollama", "agent", true, "ollama", "local")); settle()
         hub.models.onState(ModelsStateBody("m_1", listOf(AgentModels("ollama", models = listOf(AgentModel("qwen3:8b", "qwen3:8b", isDefault = true), AgentModel("gpt-oss:20b", "gpt-oss:20b")))))); settle(); shot("57-ollama")
         rule.onNodeWithText("Ollama connected").assertExists()
+        rule.onNodeWithText("Runs on home-server, through DESKTOP-1").assertExists()
         rule.onNodeWithText("qwen3:8b").assertExists()
         tap("Done"); rule.onNodeWithText("Add agent").assertExists()
         press("Settings"); shot("58-settings-computer"); tap("DESKTOP-1"); shot("59-computer")
@@ -392,6 +526,79 @@ class ScreenshotTest {
         press("Back"); tap("Ollama"); tap("Unlink Ollama")
         rule.onNodeWithText("Ollama").assertDoesNotExist()
         hub.models.clear()
+    }
+
+    @Config(qualifiers = "w411dp-h1300dp-xhdpi")
+    @Test fun addCodingAgent() {
+        paired()
+        force(hub, "_agents", listOf(AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")))
+        show()
+        fun now(job: SetupJob? = null) {
+            hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(SetupVendorInfo("claude", "linked"), SetupVendorInfo("kimi", "unknown")), job)); settle()
+        }
+        now()
+        tap("Add agent"); shot("61-add-coding-agent")
+        // This computer never mentioned OpenCode, so it's too old for it.
+        tap("OpenCode"); tap("Use my OpenCode plan"); shot("62-update-for-opencode")
+        rule.onNodeWithText("Update your computer").assertExists()
+        press("Back"); press("Back"); tap("Kimi Code"); tap("Use my Kimi Code plan")
+        now(SetupJob("kimi", "sign_in", url = "https://www.kimi.com/code/authorize_device?user_code=AB12-CD34", code = "AB12-CD34")); shot("63-kimi-sign-in")
+        rule.onNodeWithText("AB12-CD34").assertExists()
+    }
+
+    /** Google's plan through the computer, or a free key without one. */
+    @Test fun addGemini() {
+        paired()
+        force(hub, "_agents", listOf(AgentInfo("claude-code", "Claude", "claude", "claude-code", true, "claude", "subscription")))
+        show()
+        fun now(vararg more: SetupVendorInfo, job: SetupJob? = null) {
+            hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(SetupVendorInfo("claude", "linked"), *more), job)); settle()
+        }
+        now()
+        tap("Add agent"); tap("Gemini"); shot("64-gemini-choice")
+        rule.onNodeWithText("Free, with limits").assertExists()
+        rule.onNodeWithText("Google may use what you send", substring = true).assertExists()
+        // a computer from before the plan could be linked
+        tap("Use my Gemini plan")
+        rule.onNodeWithText("Update your computer").assertExists()
+        // once it's updated the phone asks by itself, and then the computer answers
+        now(SetupVendorInfo("gemini", "unknown"))
+        rule.onNodeWithText("Checking DESKTOP-1…").assertExists()
+        now(SetupVendorInfo("gemini", "unknown"), job = SetupJob("gemini", "confirm_install", installs = "irm https://antigravity.google/cli/install.ps1 | iex")); shot("65-gemini-install")
+        rule.onNodeWithText("Install Gemini on DESKTOP-1?").assertExists()
+    }
+
+    /** Agents installed, signed out or stopped on the computer after it was paired. */
+    @Config(qualifiers = "w411dp-h1100dp-xhdpi")
+    @Test fun agentsComeAndGo() {
+        paired()
+        force(hub, "_agents", listOf("claude", "chatgpt").map { AgentInfo(it, it, it, it, true, it, "subscription") } + AgentInfo("ollama", "Ollama", "ollama", "agent", true, "ollama", "local"))
+        show()
+        fun now(claude: String = "linked", grok: String = "not_installed", ollama: String = "running on home-server", looking: Boolean? = null) {
+            hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(
+                SetupVendorInfo("claude", claude), SetupVendorInfo("chatgpt", "linked"), SetupVendorInfo("grok", grok), SetupVendorInfo("kimi", "not_installed"),
+                SetupVendorInfo("ollama", "linked", ollama, runs = AgentPlace("elsewhere", "home-server")),
+            ), looking = looking)); settle()
+        }
+        now()
+        tap("Add agent"); shot("61-check-again")
+        tap("Check again"); now(looking = true); rule.onNodeWithText("Looking on DESKTOP-1…").assertExists()
+        now(); rule.onNodeWithText("Nothing new on DESKTOP-1").assertExists()
+        tap("Check again"); now(grok = "unknown"); shot("62-found-again")
+        rule.onNodeWithText("Found Grok").assertExists()
+        rule.onNodeWithText("Found on DESKTOP-1").assertExists()
+        press("Back"); shot("63-news-found")
+        rule.onNodeWithText("Found Grok").assertExists()
+        press("Dismiss"); rule.onNodeWithText("Found Grok").assertDoesNotExist()
+        now(claude = "off", grok = "unknown"); shot("64-news-lost")
+        rule.onNodeWithText("Lost connection to Claude").assertExists()
+        press("Settings"); shot("65-settings-lost")
+        rule.onNodeWithText("Signed out on DESKTOP-1").assertExists()
+        press("Back"); now(grok = "unknown"); rule.onNodeWithText("Claude is connected").assertExists()
+        press("Dismiss")
+        now(grok = "unknown", ollama = "Ollama isn't answering at http://home-server:11434."); tap("Lost connection to Ollama"); shot("66-local-silent")
+        tap("Try again"); assertEquals(true, hub.computer.state.value?.looking)
+        now(grok = "unknown"); rule.onNodeWithText("Ollama connected").assertExists()
     }
 
     @Test fun approvalSwitch() {
@@ -892,7 +1099,7 @@ class ScreenshotTest {
     @Test fun alwaysOnAgents() {
         paired()
         show(); press("Settings"); tap("Add an agent")
-        rule.onNodeWithText("Grok Bot").performScrollTo(); settle(); shot("60-add-always-on")
+        rule.bring(rule.onNodeWithText("Grok Bot")); shot("60-add-always-on")
         tap("Grok Bot"); shot("61-reach")
         rule.onNodeWithText("Not tested yet").assertExists()
         tap("Show address") // no relay here

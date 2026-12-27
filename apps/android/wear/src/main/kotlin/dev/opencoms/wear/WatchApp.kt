@@ -36,6 +36,7 @@ import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.FilePartBody
 import dev.opencoms.protocol.MockAgent
 import dev.opencoms.protocol.MsgAgentBody
+import dev.opencoms.protocol.MsgReadBody
 import dev.opencoms.protocol.MsgUserBody
 import dev.opencoms.protocol.OpenWire
 import dev.opencoms.protocol.Protocol
@@ -161,6 +162,43 @@ class WatchHub(private val context: Context) {
         if (now == _messages.value) return
         _messages.value = now
         prefs.edit().putString("messages", Protocol.json.encodeToString(MESSAGES, now)).apply()
+    }
+
+    /** Read on the phone. Its word can overtake the message itself. */
+    private val readOnPhone = ArrayDeque<String>()
+
+    private fun onReadOnPhone(ids: List<String>) {
+        synchronized(readOnPhone) {
+            readOnPhone += ids
+            while (readOnPhone.size > MsgReadBody.MOST) readOnPhone.removeFirst()
+        }
+        val gone = _messages.value.filter { it.id in ids }
+        if (gone.isEmpty()) return
+        changeMessages { all -> all.filterNot { it.id in ids } }
+        val left = _messages.value.map { it.agent }
+        gone.map { it.agent }.distinct().filter { it !in left }.forEach { NotificationManagerCompat.from(context).cancel(it.hashCode()) }
+    }
+
+    /** Read here, and the phone doesn't know yet. Saved, because it may be out of reach for a while. */
+    private var untold = prefs.getStringSet("read", null)?.toSet().orEmpty()
+        set(now) {
+            field = now
+            prefs.edit().putStringSet("read", now).apply()
+        }
+
+    private fun readHere(ids: List<String>) {
+        if (ids.isEmpty()) return
+        synchronized(readOnPhone) { untold = (untold + ids).toList().takeLast(MsgReadBody.MOST).toSet() }
+        tellRead()
+    }
+
+    private fun tellRead() {
+        val ids = synchronized(readOnPhone) { untold }
+        if (ids.isEmpty()) return
+        scope.launch {
+            val node = phoneNode() ?: return@launch
+            if (send(Envelope.make(Types.MSG_READ, MsgReadBody(ids.toList()), from = Senders.WATCH), node)) synchronized(readOnPhone) { untold = untold - ids }
+        }
     }
 
     /** Connected AIs, from the phone's agents.list.result; cached so the watch opens instantly. */
@@ -388,7 +426,7 @@ class WatchHub(private val context: Context) {
                     b.copy(attachments = b.attachments?.map { it.copy(thumb = null) })
                 }
                 body.replyTo?.let { timeouts.remove(it)?.cancel() }
-                deliver(agent, body, null, parts.onFinal(body.replyTo, body.spoken))
+                deliver(agent, body, null, parts.onFinal(body.replyTo, body.spoken), env.id)
                 waiting.over(body.replyTo)
                 body.urgent?.let { ring(agent, it) }
             }
@@ -399,8 +437,10 @@ class WatchHub(private val context: Context) {
                 _contacts.value = list.map { Contact(it.characterId, it.name, it.kind) }
                     .ifEmpty { listOf(Contact("demo", "Demo", "mock")) }
                 _states.update { m -> m.mapValues { (id, st) -> st.copy(kind = list.firstOrNull { it.characterId == id }?.kind ?: st.kind) } }
+                tellRead()
             }
             Types.APPROVALS_STATE -> onApprovals(env.bodyAs())
+            Types.MSG_READ -> onReadOnPhone(env.bodyAs<MsgReadBody>().ids)
             Types.FILE_PART -> {
                 val part = env.bodyAs<FilePartBody>()
                 val bytes = part.b64?.let { java.util.Base64.getDecoder().decode(it) } ?: return
@@ -422,13 +462,14 @@ class WatchHub(private val context: Context) {
     }
 
     /** tail = what streamed parts haven't said yet (null or the full text = nothing was streamed). */
-    private fun deliver(agent: String, body: MsgAgentBody, note: String?, tail: String? = null) {
+    private fun deliver(agent: String, body: MsgAgentBody, note: String?, tail: String? = null, id: String? = null) {
         val streamed = tail != null && tail != body.spoken
         setState(agent) { it.copy(last = body, status = note, thinking = false, mood = null) }
-        if (!streamed) buzz()
         val here = isHere(agent, body.replyTo)
+        val known = !here && id != null && synchronized(readOnPhone) { id in readOnPhone }
+        if (!streamed && !known) buzz()
         val cut = body.replyTo?.let { missed.remove(it) } == true
-        Log.i(TAG, "answer from $agent, screen ${if (foreground) "on" else "off"}, ${if (here) "spoken" else "kept as a message"}")
+        Log.i(TAG, "answer from $agent, screen ${if (foreground) "on" else "off"}, ${if (here) "spoken" else if (known) "read on the phone" else "kept as a message"}")
         if (here) {
             when {
                 body.spoken.isBlank() -> {}
@@ -439,8 +480,12 @@ class WatchHub(private val context: Context) {
                     aloud(rest, agent, true, (body.segments.size - rest.segments.size).coerceAtLeast(0))
                 }
             }
+            // With the screen off nobody knows if it was heard.
+            if (foreground && id != null) readHere(listOf(id))
+        } else if (known) {
+            return
         } else {
-            changeMessages { it + WaitingMessage(agent, body) }
+            changeMessages { it + WaitingMessage(agent, body, id) }
         }
         if (!foreground) notify(agent, body, silent = here)
     }
@@ -462,7 +507,9 @@ class WatchHub(private val context: Context) {
     /** The answer on this agent's page, once more. */
     fun play(agent: String) {
         val last = _states.value[agent]?.last ?: return
-        changeMessages { all -> all.filterNot { it.agent == agent && it.body == last } }
+        val opened = _messages.value.filter { it.agent == agent && it.body == last }
+        changeMessages { it - opened.toSet() }
+        readHere(opened.mapNotNull { it.id })
         NotificationManagerCompat.from(context).cancel(agent.hashCode())
         val body = last.takeIf { it.spoken.isNotBlank() } ?: return
         speaker.speak(body, Cast.byId(agent), agent = agent)

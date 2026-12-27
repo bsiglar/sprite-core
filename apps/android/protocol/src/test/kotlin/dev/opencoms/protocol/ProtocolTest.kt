@@ -46,10 +46,17 @@ class ProtocolTest {
                         assertEquals(listOf(AgentModeInfo("claude-code", AgentModes.ASK, listOf(AgentModes.ASK, AgentModes.AUTO, AgentModes.FULL))), s.modes)
                     }
                 }
+                Types.MSG_READ -> assertEquals(MsgReadBody(listOf("01JFAAAAAAAAAAAAAAAAAAAAR2", "01JFAAAAAAAAAAAAAAAAAAAAR3")), env.bodyAs())
                 Types.ABOUT -> assertEquals(AboutBody("0.1.120", 120), env.bodyAs())
                 Types.UNSUPPORTED -> assertEquals("setup.get", env.bodyAs<UnsupportedBody>().type)
                 Types.SETUP_STATE -> {
                     val s = env.bodyAs<SetupStateBody>()
+                    if (f.name == "setup-state-looking.json") {
+                        assertEquals(true, s.looking)
+                        assertEquals(listOf(SetupVendorInfo("grok", "not_installed")), s.vendors)
+                        continue
+                    }
+                    assertEquals(null, s.looking)
                     assertEquals("ABCD-1234", s.job?.code)
                     assertEquals(81.5, s.vendors[0].usage?.limits?.first()?.usedPercent)
                     assertEquals(null, s.vendors[1].usage)

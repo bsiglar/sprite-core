@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.opencoms.protocol.AgentModel
 import dev.opencoms.protocol.AgentModels
 import dev.opencoms.protocol.Brands
+import dev.opencoms.protocol.Senders
 import dev.opencoms.ui.AiBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -72,7 +76,7 @@ private val allLogos = listOf("claude", "chatgpt", "gemini", "grok")
 
 /** A watch with the AIs' logos taking turns on its face. */
 @Composable
-private fun WatchHero(kinds: List<String>, size: Dp) {
+private fun WatchHero(kinds: List<String>, size: Dp, words: String? = null) {
     var i by remember(kinds) { mutableIntStateOf(0) }
     LaunchedEffect(kinds) {
         while (kinds.size > 1) {
@@ -90,7 +94,12 @@ private fun WatchHero(kinds: List<String>, size: Dp) {
             drawCircle(Color(0xFF39424F), r * 1.07f, c)
             drawCircle(Color(0xFF07090C), r * 0.97f, c)
         }
-        Crossfade(kinds.getOrNull(i) ?: "claude", animationSpec = tween(500), label = "logo") { AiBadge(Brands.of(it), "listening", Modifier.size(size * 0.54f)) }
+        Crossfade(words ?: "", animationSpec = tween(400), label = "words") { said ->
+            Box(Modifier.size(size * 0.54f), contentAlignment = Alignment.Center) {
+                if (said.isEmpty()) Crossfade(kinds.getOrNull(i) ?: "claude", animationSpec = tween(500), label = "logo") { AiBadge(Brands.of(it), "listening", Modifier.fillMaxSize()) }
+                else Text(said, color = Ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -113,6 +122,7 @@ internal fun WelcomeScreen(onStart: () -> Unit) {
     }
 }
 
+/** Every agent at a glance. What each one takes comes later, when it's linked. */
 @Composable
 internal fun PickScreen(hub: Hub, onBack: () -> Unit, onNext: () -> Unit) {
     var sel by remember { mutableStateOf(hub.picked.value) }
@@ -124,20 +134,33 @@ internal fun PickScreen(hub: Hub, onBack: () -> Unit, onNext: () -> Unit) {
     }) {
         Progress(0, 3)
         Heading("Which agents do you use?")
-        Spacer(Modifier.height(20.dp))
-        CardGroup {
-            Vendors.all.forEachIndexed { i, v ->
-                val on = v.id in sel
-                if (i > 0) RowDivider()
-                VendorItem(v, onClick = { sel = if (on) sel - v.id else sel + v.id }, highlight = if (on) Brand else null) { Tick(on) }
+        Spacer(Modifier.height(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (row in Vendors.choices.chunked(3)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (v in row) AgentTile(v, v.id in sel, Modifier.weight(1f)) { on -> sel = if (on) sel + v.id else sel - v.id }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun VendorItem(v: Vendor, onClick: () -> Unit, highlight: Color? = null, trailing: @Composable () -> Unit) {
-    ListRow(v.name, onClick = onClick, highlight = highlight, leading = { AiBadge(Brands.of(v.id), "idle", Modifier.size(52.dp)) }, below = { WayTags(v) }) { trailing() }
+private fun AgentTile(v: Vendor, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier.fillMaxHeight().heightIn(min = 128.dp).clip(shape).background(Card).background(if (on) Brand.copy(alpha = 0.12f) else Color.Transparent)
+            .border(2.dp, if (on) Brand else Color.Transparent, shape).toggleable(on, role = Role.Checkbox, onValueChange = onChange),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            AiBadge(Brands.of(v.id), "idle", Modifier.size(60.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(v.name, color = Ink, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        }
+        if (on) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp).clip(CircleShape).background(Brand), contentAlignment = Alignment.Center) { Icon(Glyph.CHECK, Bg, 12.dp) }
+    }
 }
 
 /** How this AI can be connected, before tapping it. */
@@ -145,31 +168,37 @@ private fun VendorItem(v: Vendor, onClick: () -> Unit, highlight: Color? = null,
 internal fun WayTags(v: Vendor) {
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         v.ways.forEach { Pill(it.label, if (it == Way.PLAN) Brand else Muted) }
+        if (v.untested) Pill("Not tested yet", Muted)
     }
 }
 
+/** Several products with one name: which one is meant. Each is set up, and unlinked, on its own. */
 @Composable
-internal fun FirstScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> Unit, onSkip: () -> Unit) {
-    val picked by hub.picked.collectAsStateWithLifecycle()
+internal fun FamilyScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onPick: (String) -> Unit) {
     val conns by hub.connections.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
     val relayState by hub.relay.state.collectAsStateWithLifecycle()
-    val list = Vendors.all.filter { it.id in picked && it.style != ApiStyle.SOON }
-    val done = remember(conns, agents, relayState, picked) { list.filter { hub.isConnected(it.id) }.map { it.id }.toSet() }
-    Page(onBack, bottom = {
-        if (done.isNotEmpty()) BigButton("Next: your watch", onClick = onSkip) else QuietButton("Skip to my watch", onClick = onSkip)
-    }) {
-        Progress(1, 3)
-        Heading(if (done.isNotEmpty()) "Set up the next one" else "Which one first?")
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val on = remember(conns, agents, relayState, setup) { v.members.filter { hub.isConnected(it.id) } }
+    KeepAsking(hub, relayState)
+    Page(onBack) {
+        VendorHeader(v, 88.dp)
+        Heading("Which ${v.name}?", "Each one has its own account")
         Spacer(Modifier.height(20.dp))
         CardGroup {
-            list.forEachIndexed { i, v ->
+            v.members.forEachIndexed { i, m ->
                 if (i > 0) RowDivider()
-                VendorItem(v, onClick = { onSetup(v.id) }) {
-                    if (v.id in done) Icon(Glyph.CHECK, Good, 18.dp) else Icon(Glyph.NEXT, Muted, 18.dp)
-                }
+                ListRow(m.name, m.about, onClick = { onPick(m.id) }, leading = { AiBadge(Brands.of(m.id), "idle", Modifier.size(52.dp)) }, below = {
+                    when {
+                        m in on -> {}
+                        m.style == ApiStyle.SOON -> Box(Modifier.padding(top = 4.dp)) { Pill(if (m.id == Vendors.msCopilot.id) "Can't be connected" else "Not yet", Muted) }
+                        m.untested && setup?.vendors?.any { it.id == m.id } != true -> Box(Modifier.padding(top = 4.dp)) { Pill("Not yet", Muted) }
+                        else -> WayTags(m)
+                    }
+                }) { RowStatus(m in on) }
             }
         }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -179,12 +208,15 @@ internal fun FirstScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> Unit
 private const val USUAL = "Same as on your computer"
 
 @Composable
-internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> Unit) {
+internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, withPlan: Boolean = false, onSkip: (() -> Unit)? = null, onDone: () -> Unit) {
     if (v.id == Vendors.computer.id) return ComputerSetup(hub, v, onBack, onDone)
     if (v.style == ApiStyle.COMPUTER) return LocalAgentScreen(hub, v, onBack, onDone)
     if (v.style == ApiStyle.SOON) return NotAvailable(v, onBack)
+    // Pairing or updating a computer isn't enough for this one, so don't start what can't be finished.
+    val reported by hub.computer.state.collectAsStateWithLifecycle()
+    if (v.untested && reported?.vendors?.any { it.id == v.id } != true) return NotAvailable(v, onBack)
     // Subscription first (recommended), API key as the fallback.
-    var mode by rememberSaveable(v.id) { mutableStateOf(if (v.plans != null) "choose" else "key") }
+    var mode by rememberSaveable(v.id) { mutableStateOf(if (v.plans == null) "key" else if (withPlan) "sub" else "choose") }
     val conns by hub.connections.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
     val relayState by hub.relay.state.collectAsStateWithLifecycle()
@@ -257,17 +289,21 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () -> 
                 NoModeCard(v.name, ONLY_CHATS)
             }) { hub.disconnect(v.id) }
         }
-        mode == "choose" -> Page(onBack, bottom = { QuietButton("Skip for now", onClick = onDone) }) {
+        mode == "choose" -> Page(onBack, centered = true, bottom = { QuietButton("Skip for now", onClick = onSkip ?: onDone) }) {
             VendorHeader(v, 112.dp)
             Heading("Connect ${v.name}")
             Spacer(Modifier.height(28.dp))
             OptionCard("Use my ${v.name} plan", "${v.plans}, through your computer", recommended = true) { mode = "sub" }
             if (v.style != ApiStyle.SUBSCRIPTION_ONLY) {
                 Spacer(Modifier.height(12.dp))
-                OptionCard("Use an API key", "Billed separately") { mode = "key" }
+                OptionCard("Use an API key", if (v.freeKey) "Free, with limits" else "Billed separately") { mode = "key" }
+            }
+            v.planNote?.let {
+                Spacer(Modifier.height(20.dp))
+                Text(it, color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
-        mode == "sub" -> ComputerFlow(hub, v, onBack = { mode = "choose" })
+        mode == "sub" -> ComputerFlow(hub, v, onBack = if (withPlan) onBack else ({ mode = "choose" }))
         else -> KeySetup(hub, v, onBack = if (v.plans != null) ({ mode = "choose" }) else onBack)
     }
 }
@@ -307,15 +343,23 @@ internal fun Step(
 
 @Composable
 internal fun Connected(v: Vendor, how: String, unlink: String, onBack: () -> Unit, onDone: () -> Unit, next: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, onDisconnect: () -> Unit) {
-    Page(onBack, bottom = {
+    Page(onBack, centered = true, bottom = {
         BigButton(if (next != null) "Next" else "Done", onClick = next ?: onDone)
-        Spacer(Modifier.height(4.dp))
-        QuietButton(unlink, Bad, onDisconnect)
+        // Not in the moment it was just linked.
+        if (next == null) {
+            Spacer(Modifier.height(4.dp))
+            QuietButton(unlink, Bad, onDisconnect)
+        }
     }) {
-        VendorHeader(v, 64.dp)
-        Spacer(Modifier.height(16.dp))
-        Picture(Scene.DONE, v)
-        Spacer(Modifier.height(24.dp))
+        // Its logo with a tick says it all.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            VendorHeader(v, 148.dp)
+            Box(
+                Modifier.padding(start = 92.dp, top = 92.dp).size(44.dp).clip(CircleShape).background(Bg).padding(4.dp).clip(CircleShape).background(Good),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Glyph.CHECK, Bg, 20.dp) }
+        }
+        Spacer(Modifier.height(12.dp))
         Heading("${v.name} connected", how)
         extra()
     }
@@ -323,7 +367,7 @@ internal fun Connected(v: Vendor, how: String, unlink: String, onBack: () -> Uni
 
 @Composable
 private fun NotAvailable(v: Vendor, onBack: () -> Unit) {
-    Page(onBack, bottom = { BigButton("OK", onClick = onBack) }) {
+    Page(onBack, centered = true, bottom = { BigButton("OK", onClick = onBack) }) {
         VendorHeader(v, 112.dp)
         Heading(v.name, v.noPlanNote ?: "Can't be connected yet")
     }
@@ -378,70 +422,19 @@ internal fun CommandBox(command: String, label: String? = null) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF07090C)).border(1.dp, Hairline, RoundedCornerShape(16.dp))
             .clickable(onClickLabel = "Copy") {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("command", command))
+                copy(context, command)
                 copied = true
             }.padding(horizontal = 18.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (label != null) Text(label, color = Muted, fontSize = 13.sp)
+            if (label != null) Text(label, color = Muted, fontSize = 14.sp)
             Text(command, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 15.sp)
         }
         Spacer(Modifier.width(12.dp))
         Icon(if (copied) Glyph.CHECK else Glyph.COPY, if (copied) Good else Brand, 18.dp)
         Spacer(Modifier.width(6.dp))
         Text(if (copied) "Copied" else "Copy", color = if (copied) Good else Brand, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-/** Scan the pairing QR (or paste the opencoms://pair link printed under it). */
-@Composable
-internal fun ScanStep(hub: Hub, v: Vendor, index: Int, total: Int, title: String = "Scan the code", hint: String? = null, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var link by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf<String?>(null) }
-    var working by remember { mutableStateOf(false) }
-    var showPaste by remember { mutableStateOf(false) }
-    val pairNow: (String) -> Unit = { l ->
-        working = true
-        result = null
-        scope.launch {
-            result = hub.pairWith(l).exceptionOrNull()?.let { it.message ?: "Pairing failed" }
-            working = false
-        }
-    }
-    Step(v, Scene.SCAN, index, total, title, hint, onBack = onBack, bottom = {
-        if (showPaste) {
-            BigButton(if (working) "Connecting…" else "Connect", enabled = link.startsWith("opencoms://") && !working) { pairNow(link) }
-            QuietButton("Scan instead") { showPaste = false }
-        } else {
-            BigButton(if (working) "Connecting…" else "Scan QR code", enabled = !working) {
-                scanQr(context, onResult = { code ->
-                    if (code.startsWith("opencoms://")) {
-                        link = code
-                        pairNow(code)
-                    } else {
-                        result = "That isn't an OpenComs code."
-                    }
-                }, onError = { result = it })
-            }
-            QuietButton("Paste the link instead") { showPaste = true }
-        }
-    }) {
-        result?.let {
-            Text(it, color = Bad, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
-        }
-        if (showPaste) {
-            OutlinedTextField(
-                value = link, onValueChange = { link = it.trim() }, placeholder = { Text("opencoms://pair?…", color = Muted) },
-                singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-                trailingIcon = { TextButton(onClick = { readClipboard(context)?.let { link = it.trim() } }) { Text("Paste") } },
-            )
-        } else {
-            Text("No code? Type qr where the command runs.", color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
     }
 }
 
@@ -457,7 +450,7 @@ private fun KeySetup(hub: Hub, v: Vendor, onBack: () -> Unit) {
     var showAdvanced by remember { mutableStateOf(false) }
     if (step == 0) {
         Step(
-            v, Scene.KEY, 0, 2, "Get a ${v.name} API key", if (v.plans != null) "Billed separately from your plan" else v.noPlanNote, onBack = onBack,
+            v, Scene.KEY, 0, 2, "Get a ${v.name} API key", if (v.plans == null) v.noPlanNote else if (v.freeKey) "Free, and separate from your plan" else "Billed separately from your plan", onBack = onBack,
             bottom = {
                 BigButton("Open ${v.name}") {
                     openUrl(context, v.keyUrl)
@@ -509,16 +502,12 @@ private fun ComputerSetup(hub: Hub, v: Vendor, onBack: () -> Unit, onDone: () ->
     val state by hub.relay.state.collectAsStateWithLifecycle()
     val reach by hub.computer.reach.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
-    var step by rememberSaveable(v.id) { mutableIntStateOf(0) }
     KeepAsking(hub, state)
     when {
         state == RelayState.ONLINE && computerHealth(state, reach).first != Health.BAD ->
             Connected(v, if (agents.isEmpty()) "Looking for agents…" else agents.filter { it.kind != "mock" }.joinToString(" · ") { it.name }, "Unlink my computer", onBack, onDone, extra = { StartupCard(hub) }) { hub.unpair() }
         state != RelayState.UNPAIRED -> ComputerAway(hub, v, onBack)
-        step == 0 -> Step(v, Scene.TERMINAL, 0, 2, "Run this on your computer", onBack = onBack, bottom = { BigButton("Done") { step = 1 } }) {
-            BridgeCommand()
-        }
-        else -> ScanStep(hub, v, 1, 2) { step = 0 }
+        else -> ComputerPage(hub, onBack)
     }
 }
 
@@ -582,8 +571,9 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
             sent = false
         }
     }
+    if (onboarding && best?.connected == true && hub.contacts().any { it.kind != "mock" }) return FirstHello(hub, onBack, onFinish)
     val kinds = remember(conns, agents) { hub.contacts().map { it.kind }.filter { it != "mock" }.ifEmpty { allLogos } }
-    Page(onBack, bottom = {
+    Page(onBack, centered = !onboarding, bottom = {
         val finish = if (onboarding) "Finish" else "Done"
         when (best) {
             WatchLink.NEARBY, WatchLink.ONLINE -> {
@@ -629,7 +619,7 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
                     onClick = { buttonsOf = only.id }, leading = { ButtonIcon(has.map { it.at }, Ink) },
                 ) { Icon(Glyph.NEXT, Muted, 18.dp) }
                 RowDivider()
-                PartRow("Watch app", watchStatus(only, versionLabel, BuildConfig.BUILD)) { Icon(Glyph.WATCH, Ink, 28.dp) }
+                PartRow("Watch app", watchStatus(only, versionLabel, BuildConfig.BUILD)) { Tile(Glyph.WATCH) }
             }
         }
         if (watches.size > 1) {
@@ -641,7 +631,7 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
                     ListRow(
                         w.name, watchLabel(w.link) + ((w.version as? WatchVersion.Is)?.let { " · ${it.about.version}" } ?: ""),
                         onClick = { if (install) openUrl(context, watchAppPage()) else buttonsOf = w.id },
-                        leading = { Icon(Glyph.WATCH, Ink, 28.dp) },
+                        leading = { Tile(Glyph.WATCH) },
                     ) {
                         when {
                             install -> Pill("Install", Brand)
@@ -657,6 +647,32 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
             }
         }
     }
+}
+
+/** Setup ends with a real message from the watch, which this screen shows as it happens. */
+@Composable
+private fun FirstHello(hub: Hub, onBack: () -> Unit, onFinish: () -> Unit) {
+    val items by hub.items.collectAsStateWithLifecycle()
+    val conns by hub.connections.collectAsStateWithLifecycle()
+    val agents by hub.agents.collectAsStateWithLifecycle()
+    // What was said before this page doesn't count.
+    val before = remember { hub.items.value.mapTo(HashSet()) { it.id } }
+    val (said, answer) = remember(items) { firstHello(items.filterNot { it.id in before }) }
+    val contacts = remember(conns, agents) { hub.contacts() }
+    val contact = contacts.firstOrNull { it.id == said?.agent } ?: contacts.first()
+    val worked = answer != null && answer.problem == null
+    Page(onBack, bottom = { if (worked) BigButton("Start", onClick = onFinish) else QuietButton("Later", onClick = onFinish) }) {
+        Progress(2, 3)
+        Box(Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) { WatchHero(listOf(contact.kind), 280.dp, answer?.text ?: said?.text) }
+        if (worked) Heading("It works", "That was your first message") else Heading("Hold, talk, let go", "Say hello to ${contact.name} on your watch")
+    }
+}
+
+/** The last thing said on the watch, and the answer to it once there is one. */
+internal fun firstHello(items: List<ChatItem>): Pair<ChatItem?, ChatItem?> {
+    val i = items.indexOfLast { it.fromUser && it.origin == Senders.WATCH }
+    if (i < 0) return null to null
+    return items[i] to items.drop(i + 1).firstOrNull { !it.fromUser && it.agent == items[i].agent && !it.isPart }
 }
 
 /** Right under the watch it goes to. */
@@ -685,13 +701,18 @@ internal fun openUrl(context: Context, url: String) {
 }
 
 /** Google's code scanner: no camera permission, works on any phone with Play services. */
-private fun scanQr(context: Context, onResult: (String) -> Unit, onError: (String) -> Unit) {
+internal fun scanQr(context: Context, onResult: (String) -> Unit, onError: (String) -> Unit) {
     val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
         .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
         .build()
     com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, options).startScan()
         .addOnSuccessListener { b -> b.rawValue?.let(onResult) ?: onError("Couldn't read that QR code.") }
         .addOnFailureListener { e -> onError("The scanner didn't open. Try again, or paste the link instead.") }
+}
+
+internal fun copy(context: Context, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText("OpenComs", text))
 }
 
 internal fun readClipboard(context: Context): String? {

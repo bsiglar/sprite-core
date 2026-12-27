@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenComs</title>
+<meta name="claude:search" content="Website for OpenComs, an open source app that puts AI agents such as Claude, ChatGPT and Grok on a Wear OS watch and Android phone. Yellow landing page with a watch you can hold to talk to and a dial that switches agents. Shows features, how it works, setup and how to contribute.">
+<meta name="description" content="Claude, ChatGPT and Grok on your Wear OS watch. Hold to talk, let go, hear the answer. Free and open source.">
+<meta name="theme-color" content="#ffca25">
+<meta property="og:title" content="OpenComs: your AI agents, on your wrist">
+<meta property="og:description" content="Hold to talk, let go, hear the answer. Free and open source, for Android and Wear OS.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="img/share.jpg">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/InterDisplay-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="30 23 48 64"><path d="M40 29.25a4.25 4.25 0 0 1 8.5 0v18H40zM60 38a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v8h-8z"/><path d="M42 70v13l14-12z" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path fill-rule="evenodd" d="M44 41h20a11 11 0 0 1 11 11v10a11 11 0 0 1-11 11H44a11 11 0 0 1-11-11V52a11 11 0 0 1 11-11zM40.2 57a3.3 3.3 0 1 0 6.6 0 3.3 3.3 0 1 0-6.6 0zM50.7 57a3.3 3.3 0 1 0 6.6 0 3.3 3.3 0 1 0-6.6 0zM61.2 57a3.3 3.3 0 1 0 6.6 0 3.3 3.3 0 1 0-6.6 0z"/></symbol>
+</svg>
+
+<header class="hero">
+  <nav>
+    <a class="brand" href="#top" aria-label="OpenComs, top of page"><svg><use href="#mark"/></svg>OpenComs</a>
+    <span><a href="#features">Features</a><a href="#setup">Setup</a><a href="https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl">GitHub</a></span>
+  </nav>
+  <div class="wrap" id="top">
+    <div class="say">
+      <h1>Your AI agents, on your wrist.</h1>
+      <p>Claude, ChatGPT and Grok on your Wear OS watch. Hold to talk, let go, hear the answer.</p>
+      <div class="row"><a class="btn" href="#setup">Try the test version</a><a class="btn line" href="https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl">See the code</a></div>
+      <div class="dial" role="group" aria-label="Turn the dial to another agent"></div>
+    </div>
+    <div class="stage">
+      <div class="watch" id="demo">
+        <img src="img/dial-body.webp" width="1200" height="2200" alt="" draggable="false">
+        <img src="img/dial-ring.webp" width="1200" height="2200" alt="" draggable="false" class="turn">
+        <button class="screen" id="screen" aria-describedby="hint"></button>
+      </div>
+      <p id="hint">Try it: hold the screen</p>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="plans">
+  <h2>Use the plans you already pay for.</h2>
+  <ul id="agents"></ul>
+  <p class="note">Also in testing: Ollama and LM Studio on your computer. Kokoro, a free voice, runs on your phone.</p>
+</section>
+
+<section class="night" id="features">
+  <h2>They work. You get on with your day.</h2>
+  <div class="cards">
+    <article class="ask">
+      <button class="play" data-demo="approve" aria-label="See it: allow an email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8a1 1 0 0 0-1.5.9z"/></svg></button>
+      <div><h3>They can ask first.</h3><p>An agent wants to send an email. Read it on your watch and say yes or no.</p></div>
+      <div class="watch"><img src="img/slim.webp" width="1200" height="2200" alt="" loading="lazy"><div class="screen" id="allow"></div></div>
+    </article>
+    <article class="inbox">
+      <button class="play" data-demo="messages" aria-label="See it: messages on the watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8a1 1 0 0 0-1.5.9z"/></svg></button>
+      <div><h3>They message you.</h3><p>A job is done, or a question came up. It waits in your inbox.</p></div>
+      <div class="phone"><div class="glass" id="inbox"></div></div>
+    </article>
+    <article class="rec">
+      <button class="play" data-demo="record" aria-label="See it: record a meeting"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l11-6.8a1 1 0 0 0 0-1.8l-11-6.8a1 1 0 0 0-1.5.9z"/></svg></button>
+      <div><h3>It records meetings.</h3><p>Mark the moments that matter. Your phone turns them into text with your ElevenLabs key. Experimental.</p></div>
+      <div class="watch"><img src="img/pebble.webp" width="1200" height="2200" alt="" loading="lazy"><div class="screen" id="recorder"></div></div>
+    </article>
+  </div>
+  <ul class="also">
+    <li><b>Your rules</b>Choose how much each agent may do without asking.</li>
+    <li><b>Model and thinking</b>Pick them for each agent, on the phone.</li>
+    <li><b>Pictures and files</b>Send them, and get them back, in the chat.</li>
+    <li><b>Home screen</b>Your latest answers in a widget.</li>
+  </ul>
+  <!-- Launch video. Swap media/launch.mp4 and media/launch.webp. Delete this figure to hide it. -->
+  <figure><video controls playsinline preload="none" poster="media/launch.webp" width="1280" height="720" aria-label="OpenComs in 36 seconds"><source src="media/launch.mp4" type="video/mp4"></video></figure>
+</section>
+
+<section class="how">
+  <h2>Your agents stay on your computer.</h2>
+  <p>They run there, signed in as you, so it has to be on. Messages between your phone and your computer are encrypted, and the relay only passes them along. Agents with an API key are called straight from your phone.</p>
+  <ol id="path"></ol>
+</section>
+
+<section class="setup" id="setup">
+  <div class="head"><h2>Set up in three steps.</h2><button class="btn line" data-demo="setup">Watch it, 29 seconds</button></div>
+  <ol>
+    <li>
+      <div class="pic apps"><span class="icon"><svg><use href="#mark"/></svg></span><span class="icon round"><svg><use href="#mark"/></svg></span></div>
+      <h3>Install the apps</h3>
+      <p>On your phone, open the download and tap Install. The watch needs a computer the first time.</p>
+      <a href="https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/docs/INSTALL.md">Install guide</a>
+    </li>
+    <li>
+      <div class="pic term"><div class="os" role="group" aria-label="Your computer"><button aria-pressed="true" data-cmd="npx opencoms">Mac or Linux</button><button aria-pressed="false" data-cmd="npx.cmd opencoms">Windows</button></div><code id="cmd">npx opencoms</code><button id="copy">Copy</button></div>
+      <h3>Run one command</h3>
+      <p>On the computer your agents use, with Node.js 22 or newer.</p>
+      <a href="https://nodejs.org">Get Node.js</a>
+    </li>
+    <li>
+      <div class="pic scan"><div class="phone"><div class="glass"><i id="code"></i></div></div></div>
+      <h3>Scan the code</h3>
+      <p>Point the phone app at your computer screen, then pick your agents.</p>
+      <a href="https://github.com/tylerwarburton/sprite-core/issues/new/choose">Something broken? Tell us</a>
+    </li>
+  </ol>
+  <p class="note">This is an early test version, so things change and break. It needs Android 8 or newer and Wear OS 3 or newer. So far it has been tried on Galaxy watches.</p>
+</section>
+
+<section class="join">
+  <div>
+    <h2>Open source. Come build it.</h2>
+    <p>MIT license. You can run and test most of it without a watch or a phone.</p>
+    <div class="row"><a class="btn" href="https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/CONTRIBUTING.md">Start contributing</a><a class="btn line" href="https://github.com/tylerwarburton/sprite-core/issues">See open issues</a></div>
+  </div>
+  <ul>
+    <li><b>Try your watch</b>Tell us which one works and which one doesn't.</li>
+    <li><b>Add an agent</b>One adapter, one badge, one test.</li>
+    <li><b>Bring your own agent</b>Point it at <a href="https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/AGENTS.md">AGENTS.md</a> and give it a task.</li>
+  </ul>
+</section>
+</main>
+
+<dialog id="demo-box" aria-label="Demo"><video controls playsinline width="540" height="960"></video><button aria-label="Close">Close</button></dialog>
+
+<footer>
+  <a class="brand" href="#top"><svg><use href="#mark"/></svg>OpenComs</a>
+  <p>Product names and logos belong to their owners. OpenComs is not affiliated with or endorsed by them. The conversations on this page are examples.<br>Music in the videos: “Favorite” by Alexander Nakarada (<a href="https://creatorchords.com">creatorchords.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shortened, volume changed.</p>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

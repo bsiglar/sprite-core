@@ -29,6 +29,7 @@ import { isLocalAgent, localAddress } from "./accounts/local.js";
 import { canUpdate, connectLauncher, type LauncherLink } from "./update/worker.js";
 import { launch, LAUNCHED } from "./update/launcher.js";
 import { Updater } from "./update/updater.js";
+import { unlinkMicrosoft } from "./accounts/microsoft365-auth.js";
 import { unlinkChatGpt } from "./accounts/chatgpt-auth.js";
 
 const HELP = `OpenComs bridge: your AI agents on your watch.
@@ -38,7 +39,8 @@ Usage
                                 Keep it running while you use the AIs on this computer.
 
 Without the phone
-  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot,
+  npx opencoms link <account>   Use your own subscription: claude | chatgpt | grok | copilot |
+                                opencode | kimi | microsoft365 | gemini,
                                 or an agent here: openclaw | hermes | ollama | lmstudio
   npx opencoms accounts         Which subscriptions are linked on this computer
   npx opencoms unlink <account> Stop using that subscription
@@ -81,7 +83,9 @@ Your subscriptions (no API keys, uses the plan you already pay for):
   ChatGPT      Plus/Pro        Sign in with ChatGPT (plan usage), or Codex CLI (\`codex login\`)
   Grok         X, SuperGrok or Cursor  Grok Build CLI (\`grok login\`)
   Copilot      GitHub Copilot  Copilot CLI (\`copilot login\`)
-  Gemini       not possible: Google forbids other apps using its subscription sign-in; use an AI Studio key
+  OpenCode     what you set up in it   OpenCode (\`opencode auth login\`)
+  Kimi Code    Kimi membership Kimi Code (\`kimi login\`)
+  Gemini       Google AI Pro/Ultra or free  Google's Antigravity CLI (\`agy login\`)
 
 Agents that run on this computer (link them in the phone app or with \`link\`):
   Hermes       its API server on 127.0.0.1:8642 (API_SERVER_ENABLED and API_SERVER_KEY in Hermes' .env)
@@ -197,9 +201,13 @@ async function main() {
         unlinkChatGpt();
         return console.log("ChatGPT sign-in removed from this computer. To fully revoke it: ChatGPT > Settings > Security and login > Login connections > OpenComs > Disconnect.");
       }
+      if (a?.id === "microsoft365") {
+        unlinkMicrosoft();
+        return console.log("Microsoft 365 sign-in removed from this computer. To revoke it at Microsoft too: myapps.microsoft.com > OpenComs > Manage your application.");
+      }
       if (a?.login) return console.log(`OpenComs won't use ${a.name} any more. You're still signed in to ${a.name}'s own app on this computer.`);
       if (a?.local) return console.log(`OpenComs won't use ${a.name} any more. ${a.name} itself is unchanged.`);
-      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|openclaw|hermes|ollama|lmstudio>");
+      return console.log("Usage: npx opencoms unlink <claude|chatgpt|grok|copilot|opencode|kimi|microsoft365|gemini|openclaw|hermes|ollama|lmstudio>");
     }
     case "agents": {
       const found = await detectAdapters(allAdapters(cfg.agents, workDir()));
@@ -443,7 +451,7 @@ async function start(cfg: BridgeConfig) {
   const adapters = await findAgents();
   keepActing(cfg.pairing?.deviceName ? adapters.filter((a) => a.listTools).map((a) => a.id) : []);
 
-  const crypto = new BodyCrypto(secure, pairing.pair, cfg.keys!.priv, pairing.devicePub);
+  const crypto = cryptoFor(cfg, pairing);
   const updater = launcher && !(choice.mode === "local" && choice.tunnel) ? makeUpdater(launcher, () => bridge) : undefined;
   // The relay in this window has an address that can change, which would unpair the phone.
   const starter = local ? undefined : findStartup(PACKAGE);
@@ -454,6 +462,7 @@ async function start(cfg: BridgeConfig) {
     choices: () => loadConfig().accounts ?? {},
     choose: (id, v) => void updateConfig((c) => (c.accounts = { ...c.accounts, [id]: v })),
     refresh: async () => bridge.setAdapters(await findAgents()),
+    using: () => bridge.vendors(),
     test: (id, signal) => testAgent(accountById(id)!.agents[0]!, loadConfig().agents ?? {}, workDir(), signal),
     usage: async (id) => bridge.usage(id),
     version: BRIDGE_VERSION,
@@ -556,6 +565,14 @@ function makeUpdater(launcher: LauncherLink, bridge: () => Bridge) {
   });
 }
 
+/** Remembers that the phone proves its headers, or a restart would forget it. */
+function cryptoFor(cfg: BridgeConfig, p: PairState): BodyCrypto {
+  const crypto = new BodyCrypto(p.secure, p.pair, cfg.keys!.priv, p.devicePub);
+  crypto.proves = !!p.proves;
+  crypto.onProves = () => updateConfig((c) => c.pairing?.pair === p.pair && (c.pairing.proves = true));
+  return crypto;
+}
+
 /** What the bridge needs to let a phone finish pairing, and to remember it. */
 function pairingHooks(cfg: BridgeConfig, p: PairState, onPaired: (name: string) => void): Pick<BridgeOptions, "bridgePub" | "claim" | "onDeviceJoined"> {
   return {
@@ -569,6 +586,7 @@ function pairingHooks(cfg: BridgeConfig, p: PairState, onPaired: (name: string) 
         // What one phone allowed doesn't carry over to another.
         if (devicePub !== c.pairing.devicePub) (delete c.modes, delete c.tools, c.acts = []);
         if (devicePub) c.pairing.devicePub = devicePub;
+        delete c.pairing.proves;
         delete c.pairing.claim;
       });
       onPaired(deviceName);
@@ -580,7 +598,7 @@ async function sayOrAsk(cfg: BridgeConfig, kind: "say" | "ask", text: string) {
   const p = cfg.pairing;
   if (!p) throw new Error("Not paired yet. Run `npx opencoms` first.");
   if (!text) throw new Error(`Usage: npx opencoms ${kind} "text"`);
-  const bridge = new Bridge({ relayUrl: p.relayUrl, pair: p.pair, token: p.bridgeToken, crypto: new BodyCrypto(p.secure, p.pair, cfg.keys!.priv, p.devicePub), adapters: [], answersOnly: true });
+  const bridge = new Bridge({ relayUrl: p.relayUrl, pair: p.pair, token: p.bridgeToken, crypto: cryptoFor(cfg, p), adapters: [], answersOnly: true });
   // The running bridge owns the phone's messages. `say` only sends; `ask` listens for its own answer.
   if (kind === "say") {
     await bridge.say(text, flags.agent ?? "echo", { urgent: flags.urgent });

@@ -98,8 +98,10 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
     val relayState by hub.relay.state.collectAsStateWithLifecycle()
     val playing by hub.tts.playing.collectAsStateWithLifecycle()
     val recorderOn by hub.recorder.on.collectAsStateWithLifecycle()
+    // Its name, and where each agent runs, can arrive after the agents.
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
     val writers = remember(messages) { messages.map { it.contactId }.toSet() }
-    val contacts = remember(conns, agents, relayState, writers) { hub.contacts() }
+    val contacts = remember(conns, agents, relayState, writers, setup) { hub.contacts() }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var reading by rememberSaveable { mutableStateOf<String?>(null) }
     var reporting by remember { mutableStateOf<ChatItem?>(null) }
@@ -154,6 +156,7 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
 
     Column(Modifier.fillMaxSize()) {
         TopBar(
+            "OpenComs",
             left = { IconButton(Glyph.MENU, "Settings", onSettings, dot = if (rememberParts(hub).notable) Brand else null) },
             right = {
                 Row {
@@ -167,7 +170,12 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
         AgentPicker(hub, contacts, contact.id, unread, ::mood, onSelect = { selected = it }, onAdd = onAdd)
 
         ApprovalBanner(elsewhere.filter { it.isOpen }) { reading = it.id }
+        AgentNewsBanner(hub, onAgent, onAdd)
 
+        val say = { text: String, files: List<Attachment> ->
+            hub.sendFromPhone(contact.id, text, files)
+            if (Build.VERSION.SDK_INT >= 33 && !hub.notifier.allowed) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         val thread = items.filter { it.agent == contact.id }
         // the reply shows itself growing, so dots only until its first words arrive
         val doing by hub.doing.collectAsStateWithLifecycle()
@@ -177,14 +185,20 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                AiBadge(brand, mood(contact.id), Modifier.size(136.dp))
-                Spacer(Modifier.height(8.dp))
-                Text(contact.name, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                AiBadge(brand, mood(contact.id), Modifier.size(208.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(contact.detail.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center)
+                Text(if (contact.kind == "mock") contact.name else "Hi, I'm ${contact.name}", color = Ink, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                Text(contact.detail.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = 16.sp, textAlign = TextAlign.Center)
                 if (contact.kind == "mock") {
                     Spacer(Modifier.height(20.dp))
                     QuietButton("Connect an agent", Brand, onSettings)
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                    for (idea in FIRST_WORDS) {
+                        Spacer(Modifier.height(10.dp))
+                        SoftButton(idea) { say(idea, emptyList()) }
+                    }
                 }
             }
         } else {
@@ -217,15 +231,15 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
             hub.tts.stop()
             context.startActivity(Intent(context, TalkActivity::class.java).putExtra(TalkActivity.EXTRA_CONTACT, contact.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        Composer(contact, accent, hub.files, onTalk = talk.takeIf { contact.id != Hub.DEMO }) { text, files ->
-            hub.sendFromPhone(contact.id, text, files)
-            if (Build.VERSION.SDK_INT >= 33 && !hub.notifier.allowed) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        Composer(contact, accent, hub.files, onTalk = talk.takeIf { contact.id != Hub.DEMO }, onSend = say)
     }
     reporting?.let { ReportPage(it, contact.kind, contact.name, onBack = { reporting = null }) }
 }
 
-/** Says so when replies come in Android's own voice, on the phone or the watch. A tap opens the Voice screen. */
+/** For a chat nobody has written in yet: something any agent can answer. */
+private val FIRST_WORDS = listOf("What can you do?", "Give me an idea for dinner", "Explain black holes in one line")
+
+/** Says so when a linked voice stopped working and another one took over. A tap opens the Voice screen. */
 @Composable
 private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix: () -> Unit) {
     val center = VoiceCenter.get(LocalContext.current)
@@ -233,7 +247,8 @@ private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix
     val problem by center.problem.collectAsStateWithLifecycle()
     // conns: a key an AI is connected with also gives it a voice
     val linked = remember(contactId, settings, conns) { center.serviceFor(center.aiFor(contactId)) != null }
-    if (linked && problem == null) return
+    // Never linked is fine. Turned on without a key is left over from a link that no longer works.
+    if (if (linked) problem == null else !settings.elevenOn) return
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(Card)
             .clickable(onClickLabel = "Fix the voice", onClick = onFix).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -242,11 +257,7 @@ private fun BuiltInVoiceNotice(contactId: String, conns: List<Connection>, onFix
         Column(Modifier.weight(1f)) {
             Text(if (settings.kokoro) "Using Kokoro" else "Using the built-in voice", color = Warn, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(
-                when {
-                    linked -> problem.orEmpty()
-                    else -> "No voice is linked yet."
-                },
-                color = Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                if (linked) problem.orEmpty() else "No voice is linked yet.", color = Muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -336,7 +347,7 @@ private fun AddRow(files: ChatFiles, takesAny: Boolean, onPicked: (List<Uri>) ->
             ) {
                 Icon(glyph, Ink, 24.dp)
                 Spacer(Modifier.height(6.dp))
-                Text(label, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
         choice(Glyph.CAMERA, "Camera") {
@@ -371,7 +382,7 @@ private fun Bubble(item: ChatItem, accent: Color, files: ChatFiles, onView: (Att
                         if (speaks) {
                             Icon(Glyph.PLAY, accent, 12.dp)
                             Spacer(Modifier.width(6.dp))
-                            Text("Play", color = accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("Play", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.width(12.dp))
                         }
                         report?.let { ReportLink(it) }
@@ -396,15 +407,15 @@ private fun Bubble(item: ChatItem, accent: Color, files: ChatFiles, onView: (Att
 private fun Details(text: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     Text(
-        if (open) "Hide details" else "Details", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+        if (open) "Hide details" else "Details", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium,
         modifier = Modifier.padding(top = 6.dp).clip(CircleShape).clickable { open = !open }.padding(vertical = 8.dp),
     )
-    if (open) SelectionContainer { Text(text, color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 4.dp)) }
+    if (open) SelectionContainer { Text(text, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(bottom = 4.dp)) }
 }
 
 @Composable
 private fun ReportLink(onClick: () -> Unit) {
-    Text("Report", color = Muted, fontSize = 13.sp, modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Report this answer", onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp))
+    Text("Report", color = Muted, fontSize = 14.sp, modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Report this answer", onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp))
 }
 
 @Composable
@@ -445,7 +456,10 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
     val reach by hub.computer.reach.collectAsStateWithLifecycle()
     val setup by hub.computer.state.collectAsStateWithLifecycle()
     val trouble by hub.relay.trouble.collectAsStateWithLifecycle()
+    val news by hub.agentNews.news.collectAsStateWithLifecycle()
     val (on, off) = remember(conns, relayState, agents, setup) { Vendors.all.partition { hub.isConnected(it.id) } }
+    // They stay here until they are back or the person lets them go, so nothing just vanishes.
+    val lost = off.filter { news[it.id] == AgentChange.LOST && relayState != RelayState.UNPAIRED }
     val (health, problem) = computerHealth(relayState, reach, trouble)
     KeepAsking(hub, relayState)
     val parts = rememberParts(hub)
@@ -453,61 +467,62 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
         Spacer(Modifier.height(12.dp))
         // First when there is something to do, otherwise out of the way at the end.
         if (parts.notable) {
-            UpdatesRow(parts, onUpdates)
-            Spacer(Modifier.height(12.dp))
+            CardGroup { UpdatesRow(parts, onUpdates) }
+            Spacer(Modifier.height(16.dp))
         }
         CardGroup {
             val all = watches.orEmpty()
             if (all.size < 2) {
-                ListRow(watchName(all.firstOrNull()), watchLabel(watches), onWatch, leading = { Icon(Glyph.WATCH, Ink, 28.dp) }) { RowStatus(all.any { it.link.connected }) }
+                ListRow(watchName(all.firstOrNull()), watchLabel(watches), onWatch, leading = { Tile(Glyph.WATCH) }) { RowStatus(all.any { it.link.connected }) }
             } else all.forEachIndexed { i, w ->
                 if (i > 0) RowDivider()
-                ListRow(w.name, watchLabel(w.link), onWatch, leading = { Icon(Glyph.WATCH, Ink, 28.dp) }) { RowStatus(w.link.connected) }
+                ListRow(w.name, watchLabel(w.link), onWatch, leading = { Tile(Glyph.WATCH) }) { RowStatus(w.link.connected) }
             }
             RowDivider()
             val paired = relayState != RelayState.UNPAIRED
             ListRow(
                 setup?.computer?.takeIf { paired } ?: Vendors.computer.name,
-                if (!paired) "Not connected" else if (health == Health.GOOD) "Connected" else problem,
-                { onSetup(Vendors.computer.id) }, leading = { Icon(Glyph.COMPUTER, Ink, 28.dp) },
+                if (!paired) "Not connected" else if (health == Health.GOOD) "Connected to this phone" else problem,
+                { onSetup(Vendors.computer.id) }, leading = { Tile(Glyph.COMPUTER) },
             ) { RowStatus(paired && health == Health.GOOD) }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         CardGroup {
-            ListRow("Voice", onClick = onVoice, leading = { Icon(Glyph.PLAY, Ink, 22.dp) }) { RowStatus(false) }
+            ListRow("Voice", onClick = onVoice, leading = { Tile(Glyph.PLAY) }) { RowStatus(false) }
             RowDivider()
-            ListRow("Recorder", "Experimental", onRecorder, leading = { Icon(Glyph.RECORD, Ink, 24.dp) }) { RowStatus(false) }
+            ListRow("Recorder", "Experimental", onRecorder, leading = { Tile(Glyph.RECORD) }) { RowStatus(false) }
         }
-        if (on.isNotEmpty()) {
+        if (on.isNotEmpty() || lost.isNotEmpty()) {
             SectionLabel("Your agents")
             CardGroup {
                 on.forEachIndexed { i, v ->
                     if (i > 0) RowDivider()
                     val trouble = problem.takeIf { health == Health.BAD && hub.runsOnComputer(v.id) }
+                        ?: AgentNews.silent(setup?.vendors?.firstOrNull { it.id == v.id }, setup?.computer)?.let { AgentNews.lost(v, setup) }
                     ListRow(v.name, trouble, onClick = { onSetup(v.id) }, leading = { AiBadge(Brands.of(v.id), "idle", Modifier.size(52.dp)) }) { RowStatus(trouble == null) }
+                }
+                lost.forEachIndexed { i, v ->
+                    if (i > 0 || on.isNotEmpty()) RowDivider()
+                    ListRow(v.name, AgentNews.lost(v, setup), onClick = { onSetup(v.id) }, leading = { AiBadge(Brands.of(v.id), "idle", Modifier.size(52.dp)) }) { RowStatus(false) }
                 }
                 if (off.isNotEmpty()) {
                     RowDivider()
                     AddRow(onAdd)
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             CardGroup {
-                ListRow("Urgent calls", "Who may ring you", onUrgent, leading = { Icon(Glyph.PHONE, Ink, 26.dp) }) { RowStatus(false) }
+                ListRow("Urgent calls", "Who may ring you", onUrgent, leading = { Tile(Glyph.PHONE) }) { RowStatus(false) }
                 RowDivider()
-                ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Icon(Glyph.BARS, Ink, 26.dp) }) { RowStatus(false) }
+                ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Tile(Glyph.BARS) }) { RowStatus(false) }
+                RowDivider()
+                Last(parts, onPrivacy, onUpdates)
             }
         } else {
             Spacer(Modifier.height(12.dp))
             CardGroup { AddRow(onAdd) }
-        }
-        Spacer(Modifier.height(20.dp))
-        CardGroup {
-            ListRow("Privacy", onClick = onPrivacy, leading = { Icon(Glyph.FILE, Ink, 24.dp) }) { RowStatus(false) }
-        }
-        if (!parts.notable) {
-            Spacer(Modifier.height(12.dp))
-            UpdatesRow(parts, onUpdates)
+            Spacer(Modifier.height(16.dp))
+            CardGroup { Last(parts, onPrivacy, onUpdates) }
         }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             QuietButton("Run setup again", onClick = onRestart)
@@ -516,20 +531,26 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
 }
 
 @Composable
-private fun UpdatesRow(parts: Parts, onClick: () -> Unit) {
-    CardGroup {
-        ListRow("Updates", parts.summary, onClick, leading = { Icon(Glyph.CHECK, Ink, 22.dp) }) {
-            if (parts.notable) Box(Modifier.size(10.dp).clip(CircleShape).background(Brand)) else RowStatus(false)
-        }
+private fun UpdatesRow(parts: Parts, onClick: () -> Unit) = ListRow("Updates", parts.summary, onClick, leading = { Tile(Glyph.AGAIN) }) {
+    if (parts.notable) Box(Modifier.size(10.dp).clip(CircleShape).background(Brand)) else RowStatus(false)
+}
+
+/** What is seldom needed. Updates stand at the top instead while there is one. */
+@Composable
+private fun Last(parts: Parts, onPrivacy: () -> Unit, onUpdates: () -> Unit) {
+    ListRow("Privacy", onClick = onPrivacy, leading = { Tile(Glyph.FILE) }) { RowStatus(false) }
+    if (!parts.notable) {
+        RowDivider()
+        UpdatesRow(parts, onUpdates)
     }
 }
 
 @Composable
-private fun AddRow(onClick: () -> Unit) = ListRow("Add an agent", onClick = onClick, leading = { Icon(Glyph.PLUS, Brand, 24.dp) }) { RowStatus(false) }
+private fun AddRow(onClick: () -> Unit) = ListRow("Add an agent", onClick = onClick, leading = { Tile(Glyph.PLUS, Brand) }) { RowStatus(false) }
 
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+    Text(text, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
 }
 
 @Composable

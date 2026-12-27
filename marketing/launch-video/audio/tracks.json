@@ -1,0 +1,12 @@
+{
+  "favorite": {
+    "file": "favorite.mp3",
+    "title": "Favorite",
+    "by": "Alexander Nakarada",
+    "license": "CC BY 4.0, credit needed (see README)",
+    "source": "https://creatorchords.com/music/favorite/",
+    "bpm": 120,
+    "talk": 1.2,
+    "drop": 26.125
+  }
+}

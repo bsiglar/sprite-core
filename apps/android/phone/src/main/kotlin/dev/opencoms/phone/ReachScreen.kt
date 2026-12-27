@@ -140,7 +140,7 @@ internal fun ReachScreen(r: Reach, address: suspend (Boolean) -> Result<String>,
                     BigButton(if (busy) "One moment…" else if (r.command != null) "Show command" else "Show address", enabled = !busy) { ask(false) }
                 } else {
                     val text = r.command?.replace(Reach.ADDRESS, url) ?: url
-                    Text(text, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
+                    Text(text, color = Ink, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(16.dp))
                     BigButton(if (copied) "Copied" else "Copy", enabled = !busy) {
                         copyPrivately(context, text)

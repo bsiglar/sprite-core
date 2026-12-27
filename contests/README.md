@@ -19,6 +19,7 @@ Times are US Eastern. Rules were read from December 25 to 27, 2026. Read them ag
 
 - The feature it describes works, and the text says nothing that isn't in the "What we can claim" list.
 - The video shows the real app, is public on YouTube and stays under the contest's limit. Twilio, Nebius and Chroma forbid other companies' trademarks and copyrighted music without permission. Letters instead of logos may not be enough, because names are trademarks too, so use neutral agent names.
+- If the video has the marketing music, "Favorite", the text carries its credit (CC BY 4.0, see [Chroma](chroma/entry.md#text)). Chroma accepts licensed music. Twilio and Nebius want permission for copyrighted music; the license should count as that, but their videos are planned without music, which is safest.
 - Someone who has never seen OpenComs can try it with the steps we give.
 - The text says what changed since the contest began.
 - The owner has read it and submits it. Nobody else signs up, submits or writes to an organizer.

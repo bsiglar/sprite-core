@@ -3,9 +3,11 @@ import { onPath, resolveLaunch, run } from "../adapters/spawn.js";
 import { copilotAccount, grokAccount, type ToolAccount } from "../usage.js";
 import { loadConfig } from "../config.js";
 import { chatGptLinked } from "./chatgpt-auth.js";
+import { microsoftAccount, microsoftReady } from "./microsoft365-auth.js";
 import { localStatus, type LocalAgent } from "./local.js";
+import type { Place } from "./place.js";
 
-export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
+export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "opencode" | "kimi" | "microsoft365" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
 
 export interface Step { display: string; cmd: string; args: string[] }
 
@@ -17,6 +19,8 @@ export interface AccountStatus {
   problem?: string;
   /** the vendor's own tool says nobody is signed in (not just "couldn't tell") */
   signedOut?: boolean;
+  /** where an agent that runs by itself really is; left out when that isn't known */
+  runs?: Place;
   /** installed, but only a test message can tell whether it answers: nobody knows if someone is signed in, or if their plan is enough */
   unchecked?: boolean;
   /** someone is signed in, which doesn't yet mean their plan may be used */
@@ -48,15 +52,19 @@ export interface Account {
   login?: Step;
   /** sign-in the person can finish on any device, so on their phone: a page plus a code, or on linkHosts just the page */
   deviceLogin?: Step & { hosts: string[]; linkHosts?: string[] };
+  /** its sign-in asks questions in a terminal, so the phone can only say what to run */
+  signInThere?: true;
   /** before signing in with another account, for a tool that keeps only one */
   logout?: Step;
+  /** false = this copy has no way to link it at all, whatever the person does */
+  ready?: () => boolean;
   status(): Promise<AccountStatus>;
 }
 
 const win = process.platform === "win32";
 const npmInstall = (pkg: string): Step => ({ display: `npm install -g ${pkg}`, cmd: "npm", args: ["install", "-g", pkg] });
 
-async function cliStatus(bin: string, check?: () => Promise<{ linked: boolean; detail: string; signedOut?: boolean }>): Promise<AccountStatus> {
+async function cliStatus(bin: string, check?: () => Promise<Omit<AccountStatus, "installed">>): Promise<AccountStatus> {
   if (!(await onPath(bin))) return { linked: false, installed: false, detail: `\`${bin}\` isn't installed` };
   if (!check) return { linked: false, installed: true, unchecked: true, detail: "installed (sign-in is checked when you link)" };
   try {
@@ -155,23 +163,80 @@ export const ACCOUNTS: Account[] = [
     status: () => toolStatus("copilot", copilotAccount),
   },
   {
+    id: "opencode",
+    name: "OpenCode",
+    plans: "OpenCode Go, its free models, or what you set up in it",
+    planLink: true,
+    how: "Runs OpenCode on this computer, with the AI you set up in it. It starts with a free model, whose maker may learn from what you send.",
+    agents: ["opencode"],
+    bin: "opencode",
+    install: () => npmInstall("opencode-ai"),
+    login: { display: "opencode auth login", cmd: "opencode", args: ["auth", "login"] },
+    signInThere: true,
+    status: () => cliStatus("opencode"),
+  },
+  {
+    id: "kimi",
+    aliases: ["moonshot", "kimi-code"],
+    name: "Kimi Code",
+    plans: "Kimi membership",
+    planLink: true,
+    how: "Runs Moonshot's own Kimi Code on this computer, signed in with your Kimi account. Kimi allows this for your own, personal use.",
+    agents: ["kimi"],
+    bin: "kimi",
+    install: () => npmInstall("@moonshot-ai/kimi-code"),
+    login: { display: "kimi login", cmd: "kimi", args: ["login"] },
+    deviceLogin: { display: "kimi login", cmd: "kimi", args: ["login"], hosts: ["kimi.com", "kimi.ai"] },
+    status: () => cliStatus("kimi"),
+  },
+  {
+    id: "microsoft365",
+    aliases: ["m365", "365"],
+    name: "Microsoft 365 Copilot",
+    plans: "work or school, with a Microsoft 365 Copilot license",
+    planLink: true,
+    how: "Sign in with your work or school account in your browser. OpenComs then asks Copilot through Microsoft's own Chat API (a preview). Your organization's admin may have to approve OpenComs first. Not tested with a real account yet.",
+    agents: ["microsoft365"],
+    ready: () => microsoftReady(),
+    status: async () => {
+      if (!microsoftReady()) return { linked: false, detail: "not available yet: OpenComs isn't registered with Microsoft" };
+      const a = microsoftAccount();
+      // Being signed in doesn't mean there is a license: a test message shows that.
+      return a ? { linked: false, installed: true, unchecked: true, signedIn: true, detail: "signed in", ...(a.email ? { account: a.email } : {}) } : { linked: false, installed: true, signedOut: true, detail: "not signed in" };
+    },
+  },
+  {
     id: "gemini",
     aliases: ["google"],
     name: "Gemini",
-    plans: "Google AI Pro or Ultra",
-    planLink: false,
-    how: "Free Google AI Studio API key, pasted in the phone app.",
-    why: "Google's terms forbid other apps from using the Gemini/Antigravity CLI sign-in, and Google has suspended accounts for it. A free AI Studio key (aistudio.google.com/apikey) works instead.",
-    agents: [],
-    status: async () => ({ linked: false, detail: "plan linking not allowed by Google; use an AI Studio key in the phone app" }),
+    plans: "Google AI Pro or Ultra, or its free use",
+    planLink: true,
+    how: "Runs Google's own Antigravity CLI on this computer, signed in with your Google account. Google's terms allow running it from another app, for personal accounts; OpenComs never sees your Google login. Unless you turn that off in its settings, Google may use what you send to improve it.",
+    agents: ["gemini"],
+    bin: "agy",
+    // Google's words on this, with their date: docs/subscriptions.md, "Gemini". The installers: https://github.com/google-antigravity/antigravity-cli
+    install: () =>
+      win
+        ? { display: "irm https://antigravity.google/cli/install.ps1 | iex", cmd: "powershell", args: ["-NoProfile", "-Command", "irm https://antigravity.google/cli/install.ps1 | iex"] }
+        : { display: "curl -fsSL https://antigravity.google/cli/install.sh | bash", cmd: "bash", args: ["-c", "set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | bash"] },
+    // Its other way prints a page and waits for a code typed back in, which the phone can't do.
+    login: { display: "agy login", cmd: "agy", args: ["login"] },
+    status: () =>
+      cliStatus("agy", async () => {
+        const r = await run("agy", ["login", "--status"], { timeoutMs: 20_000 });
+        // Being signed in doesn't mean there is any use left: a test message shows that.
+        if (r.code === 0) return { linked: false, unchecked: true, signedIn: true, detail: "signed in with your Google account" };
+        if (/not signed in/i.test(r.stdout + r.stderr)) return { linked: false, signedOut: true, detail: "installed, not signed in" };
+        return { linked: false, unchecked: true, detail: "installed (sign-in is checked when you link)" };
+      }),
   },
   {
     id: "microsoft",
-    name: "Microsoft Copilot",
-    plans: "Microsoft 365 / Copilot Pro",
+    name: "Personal Copilot",
+    plans: "personal Microsoft account",
     planLink: false,
     how: "Not available.",
-    why: "Microsoft's consumer Copilot has no way for other apps to use it. GitHub Copilot (above) is the supported Copilot.",
+    why: "Microsoft gives other apps no way to use a personal Copilot account. GitHub Copilot works, and has a free plan.",
     agents: [],
     status: async () => ({ linked: false, detail: "no public way to connect" }),
   },
@@ -200,17 +265,17 @@ export const ACCOUNTS: Account[] = [
     plans: "whatever your Hermes uses",
     planLink: false,
     local: true,
-    how: "Your own Hermes Agent on this computer, through its API server.",
+    how: "Your own Hermes Agent, on this computer or another, through its API server.",
     agents: ["hermes"],
     status: () => localStatus("hermes", loadConfig().agents),
   },
   {
     id: "ollama",
     name: "Ollama",
-    plans: "free, runs on this computer",
+    plans: "free, with models you run yourself",
     planLink: false,
     local: true,
-    how: "The models you downloaded in Ollama on this computer.",
+    how: "The models you downloaded in Ollama, on this computer or another.",
     agents: ["ollama"],
     status: () => localStatus("ollama", loadConfig().agents),
   },
@@ -218,10 +283,10 @@ export const ACCOUNTS: Account[] = [
     id: "lmstudio",
     aliases: ["lm-studio"],
     name: "LM Studio",
-    plans: "free, runs on this computer",
+    plans: "free, with models you run yourself",
     planLink: false,
     local: true,
-    how: "The models you downloaded in LM Studio on this computer, through its server.",
+    how: "The models you downloaded in LM Studio, on this computer or another, through its server.",
     agents: ["lmstudio"],
     status: () => localStatus("lmstudio", loadConfig().agents),
   },

@@ -52,6 +52,9 @@ object Types {
 
     /** Phone and watch: the urgent call was answered or put off on the other one. */
     const val URGENT_STOP = "urgent.stop"
+
+    /** Phone and watch: the person read these messages on the other one. */
+    const val MSG_READ = "msg.read"
     const val MOOD = "mood"
     const val PAIR_ACCEPT = "pair.accept"
     const val SETUP_GET = "setup.get"
@@ -230,7 +233,7 @@ data class AgentInfo(
     val kind: String,
     val characterId: String,
     val online: Boolean,
-    /** AI account: claude, chatgpt, grok, copilot, gemini, openrouter, openclaw... */
+    /** AI account: claude, chatgpt, grok, copilot, microsoft365, gemini, openrouter, openclaw... */
     val vendor: String? = null,
     /** "subscription" (the person's own plan), "api-key" or "local" */
     val auth: String? = null,
@@ -439,6 +442,8 @@ object SetupActions {
     const val CANCEL = "cancel"
     const val UPDATE = "update"
     const val STARTUP = "startup"
+    /** look for agents that were added or removed since */
+    const val LOOK = "look"
 }
 
 /** Everything the phone may ask of the computer: no command, path or argument, on purpose. */
@@ -481,7 +486,13 @@ data class SetupVendorInfo(
     val account: String? = null,
     val plan: String? = null,
     val canSwitch: Boolean = false,
+    /** for an agent that runs by itself: where; null when the computer can't tell */
+    val runs: AgentPlace? = null,
 )
+
+/** [on]: "here" on the paired computer, or "elsewhere", which it only passes messages on to. [name]: that machine, if known. */
+@Serializable
+data class AgentPlace(val on: String, val name: String? = null)
 
 @Serializable
 data class SetupJob(
@@ -529,6 +540,14 @@ data class VoiceStateBody(
 @Serializable
 data class AboutBody(val version: String, val build: Int? = null)
 
+/** The messages the person read, by the id of their envelopes. */
+@Serializable
+data class MsgReadBody(val ids: List<String>) {
+    companion object {
+        const val MOST = 200
+    }
+}
+
 /** "I'm too old for that message." Never sent in answer to another one of these. */
 @Serializable
 data class UnsupportedBody(val type: String, val ref: String? = null)
@@ -550,4 +569,6 @@ data class SetupStateBody(
     val update: SetupUpdate? = null,
     /** null when the computer can't start OpenComs by itself */
     val startup: SetupStartup? = null,
+    /** true while it does what [SetupActions.LOOK] asked for */
+    val looking: Boolean? = null,
 )

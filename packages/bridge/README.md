@@ -38,8 +38,11 @@ these only over an encrypted pairing whose phone has proved it read the QR.
 | ChatGPT (Codex) | Plus, Pro | OpenAI's Codex CLI, signed in by you (`codex login`). | `npx opencoms link chatgpt --codex` |
 | Grok | X Subscription, SuperGrok, Cursor | xAI's Grok Build CLI (`grok login`, headless `grok -p`). | `npx opencoms link grok` |
 | GitHub Copilot | Free, Pro, Pro+ | GitHub's Copilot CLI (`copilot login`, `copilot -p`). | `npx opencoms link copilot` |
-| Gemini | AI Pro, Ultra | **Not possible.** Google's terms forbid other apps from using Gemini/Antigravity CLI sign-in. Use a free AI Studio key in the phone app. | |
-| Microsoft Copilot | M365, Copilot Pro | **Not possible.** No public way for apps to use it. | |
+| OpenCode | OpenCode Go, its free models, or any AI set up in it | OpenCode (`opencode acp`), with what you set up in it (`opencode auth login`, in a terminal). | `npx opencoms link opencode` |
+| Kimi Code | Kimi membership | Moonshot's Kimi Code CLI (`kimi login`, `kimi acp`). On Windows it needs Git for Windows. | `npx opencoms link kimi` |
+| Gemini | Google AI Pro, Ultra, or free | Google's own Antigravity CLI (`agy login`, `agy acp`), for personal Google accounts. Google may use what you send unless you turn that off in its settings. | `npx opencoms link gemini` |
+| Microsoft 365 Copilot | Work or school, with a Microsoft 365 Copilot license | Microsoft's Copilot Chat API (preview). Browser sign-in, tokens stay in `~/.opencoms/microsoft365.json` (0600). **Not tested with a real account, and off until there is an app registration**: [how to add one](../../docs/subscriptions.md#microsoft-365-copilot). | `npx opencoms link microsoft365` |
+| Personal Copilot | personal Microsoft account | **Not possible.** Microsoft gives other apps no way to use it. | |
 
 Agents that already run on this computer can be linked too, in the phone app or
 with `npx opencoms link <name>`. Nothing gets installed or signed in: OpenComs
@@ -134,6 +137,7 @@ system sets it for every program. Not available with `--local` or `--tunnel`.
 | Codex | `codex` | your plan | `codex` on PATH and signed in with ChatGPT. What it may do on this computer is chosen on the phone, see [Allow or deny from the phone](#modes). `codex app-server` stays open between messages, so replies are quick and streamed (`codex exec --json` if that can't start). Quick questions get brief thinking (`low`); when Codex says a message is real work, it does the job with your own Codex setting. `"codex": { "effort": "config" }` in the config always uses your setting, `"high"` and so on always that. |
 | Grok | `grok-build` | your plan | `grok` (Grok Build) on PATH and signed in. `GROK_BUILD_MODEL` to pin a model. |
 | Copilot | `copilot` | your plan | `copilot` on PATH and signed in. One Copilot session per thread (`--session-id`). |
+| Microsoft 365 Copilot | `microsoft365` | your work or school plan | an app registration and `npx opencoms link microsoft365`. One Microsoft conversation per thread. Words only: it does nothing on this computer. |
 | OpenClaw | `openclaw` | local | gateway at `OPENCLAW_GATEWAY_URL` (default `http://127.0.0.1:18789`) with `gateway.http.endpoints.chatCompletions.enabled: true`; `OPENCLAW_GATEWAY_TOKEN`, `OPENCLAW_AGENT`. Its other agents show up too. The names, the main agent and each one's model and thinking come from OpenClaw itself; `OPENCLAW_AGENT` picks another main one. |
 | OpenRouter | `openrouter` | API key | `OPENROUTER_API_KEY` (`OPENROUTER_MODEL`, default `openrouter/auto`) |
 | Grok (API key) | `grok` | API key | `XAI_API_KEY` (`XAI_MODEL`, default `grok-4.7`) |
@@ -151,13 +155,19 @@ Claude Code asks on the phone each time before it does something it needs permis
 
 - **Ask**: as above.
 - **Auto**: Claude Code's own [auto mode](https://code.claude.com/docs/en/permission-modes). Anthropic's safety check looks at each risky step. A step it stops goes to the phone as Allow or Deny, while Claude goes on with the rest. Allow tells Claude that you allow exactly that step, once; the check looks again and can still refuse a few things. After three stops in a row Claude waits for your answer. If the check isn't available, the bridge goes back to Ask.
-- **Full auto**: Claude Code's `bypassPermissions`. Nothing is checked, so text in an email or on a web page can make Claude do things. Claude Code still asks before it deletes a home folder or a whole disk, and it doesn't offer this mode to root.
+- **Full auto**: Claude Code's `bypassPermissions`. Nothing is checked except connectors (below), so text in an email or on a web page can make Claude do things. Claude Code still asks before it deletes a home folder or a whole disk, and it doesn't offer this mode to root.
 
 Codex has the same three. They replace its own sandbox and approval settings for what is asked from phone and watch, and a new choice counts from the next message.
 
 - **Ask**: Codex looks around in its read-only sandbox. Changing a file, going online or using a tool that acts goes to the phone.
 - **Auto**: Codex works in its folder by itself, with the extra folders and network access your config gives it. Anything beyond that goes to OpenAI's [automatic review](https://developers.openai.com/codex/agent-approvals-security), which allows or refuses it.
 - **Full auto**: no sandbox and no questions. This is where Codex starts if your own config already says `sandbox_mode = "danger-full-access"` and `approval_policy = "never"`; otherwise it starts at Ask.
+
+<a id="connectors"></a>**Mail, calendar and other connectors.** What a person connected to their Claude account (claude.ai connectors) or ChatGPT account (Codex apps) works here too. In every mode, also Full auto: what only reads goes ahead without a question, and everything else asks on the phone and watch. The connector itself says which of its tools only read; a tool that doesn't say counts as one that changes something.
+
+- Claude: an `ask` rule for `mcp__claude_ai_*` that OpenComs gives to its own `claude`. Rules that allow such a tool in Claude Code's settings don't skip the question. MCP servers added on the computer itself follow the mode, as before.
+- Codex: `apps._default` settings for its own `codex app-server`. An app or tool that the person set differently in Codex's config, for example with "don't ask again", keeps that. A Codex that is too old for this, or that has to run as `codex exec`, works without apps.
+- Tried December 27, 2026 with claude 2.1.358 and codex 0.180.0 and a pretend mailbox, not with a real account.
 
 If `codex app-server` can't start, Codex can't ask: it keeps the sandbox of the chosen mode, and what would need an OK doesn't happen.
 
@@ -166,6 +176,12 @@ Copilot has them too, under its own names Manual, Assisted and Allow All. OpenCo
 - **Ask**: looking around in its folder is free. Commands that change something, file changes and anything outside the folder go to the phone.
 - **Auto**: GitHub's [assisted permissions](https://docs.github.com/en/copilot/concepts/agents/allowing-safe-commands). A model checks each step, and what it doesn't allow goes to the phone.
 - **Full auto**: nothing is checked. This is where Copilot starts if `COPILOT_ALLOW_ALL` is set on the computer.
+
+OpenCode, Kimi Code and Gemini run through the same interface (`opencode acp`, `kimi acp`, `agy acp`). If that can't start or can't be set to ask, they don't answer.
+
+- **OpenCode** does everything without asking unless its settings say otherwise. So OpenComs brings two agents of its own for its own process (`OPENCODE_CONFIG_CONTENT`): one that asks, whatever the person's settings allow, and one for **Full auto**. There is no Auto, because OpenCode has no safety check of its own. While it asks, it can't start helper agents, since those follow their own rules.
+- **Kimi Code** has all three, as its own Default, YOLO and Auto. In **Auto** it does routine work by itself and asks about risky steps. "Always allow" rules in Kimi's own config still count.
+- **Gemini** has Ask and Google's own Auto, which needs the sandbox of Google's tool; without it the bridge asks. "Allow" rules in its own settings still count, and files in the system's temp folder need no OK. If those settings say `"toolPermission": "always-proceed"`, the bridge doesn't use it.
 
 Grok has no choice: grok 2.0.25 never asked through that interface, whatever mode it was started in (tried December 25, 2026). It also follows the `defaultMode` in Claude Code's settings. So OpenComs has Grok refuse every command and file change until the person turns on "Change things on my computer" on Grok's page (or runs `npx opencoms tools allow commands`). After that it acts without asking. While it is off, OpenComs also looks once at what a Grok version it doesn't know would offer its model, and doesn't start one that could still change something. Connected tools have their own switches and are off as well. A computer where Grok was already in use when this arrived keeps it on until the person changes it; pairing another phone turns it off.
 
@@ -207,7 +223,7 @@ npx opencoms                        run it; pair with the phone the first time
 npx opencoms [--relay URL | --local] [--agent id] [--new]
 
 Without the phone:
-npx opencoms link <account>         claude | chatgpt [--codex] | grok | copilot
+npx opencoms link <account>         claude | chatgpt [--codex] | grok | copilot | microsoft365
 npx opencoms accounts               which subscriptions are linked
 npx opencoms unlink <account>       stop using that subscription
 npx opencoms setup                  show a new pairing code, then run

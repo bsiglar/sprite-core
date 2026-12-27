@@ -10,6 +10,8 @@ importers:
 
   characters: {}
 
+  marketing/website: {}
+
   packages/bridge:
     devDependencies:
       '@modelcontextprotocol/sdk':

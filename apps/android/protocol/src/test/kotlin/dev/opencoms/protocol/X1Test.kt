@@ -59,6 +59,33 @@ class X1Test {
         assertEquals(false, X1.accepts(e("phone", Types.SETUP_DO, "x1")))
     }
 
+    @Test fun aChangedAgentConversationOrTimeIsNoticed() {
+        // Made by packages/relay/src/crypto.ts.
+        val dir = java.io.File(System.getProperty("fixtures.dir") ?: "../../../packages/protocol/fixtures")
+        val env = Envelope.decode(java.io.File(dir, "valid/encrypted-proof.json").readText())
+        val key = X1.deriveKey(aPriv, bPub, pair)
+        assertEquals("hi", X1.open(env, key, null).body["text"]!!.jsonPrimitive.content)
+        for (changed in listOf(env.copy(agent = "claude"), env.copy(thread = null), env.copy(ts = env.ts + 1)))
+            assertFailsWith<IllegalStateException> { X1.open(changed, key, null) }
+        val mine = X1.seal(key, env.copy(body = body("text" to "hello")))
+        assertEquals("hello", X1.open(mine, key, null).body["text"]!!.jsonPrimitive.content)
+        assertFailsWith<IllegalStateException> { X1.open(mine.copy(agent = "claude"), key, null) }
+    }
+
+    @Test fun aMessageWithoutProofCountsOnlyUntilTheComputerProvesOne() {
+        val key = X1.deriveKey(aPriv, bPub, pair)
+        val new = X1.seal(key, header.copy(type = Types.MSG_AGENT, agent = "claude", body = body("text" to "hello")))
+        val old = new.copy(body = JsonObject(new.body - "h"))
+        assertEquals("hello", X1.open(old, key, null).body["text"]!!.jsonPrimitive.content)
+        assertEquals(listOf(true, false), listOf(new, old).map(X1::proves))
+        assertEquals(false, X1.lacksProof(old, proven = false))
+        assertEquals(true, X1.lacksProof(old, proven = true))
+        assertEquals(false, X1.lacksProof(new, proven = true))
+        assertEquals(false, X1.lacksProof(old.copy(type = Types.SETUP_STATE), proven = true))
+        // Made by the relay itself (an agent that writes through its address): there is no computer to prove anything.
+        assertEquals(false, X1.lacksProof(old.copy(from = Senders.MCP, body = JsonObject(old.body + ("\$enc" to JsonPrimitive("x1s")))), proven = true))
+    }
+
     @Test fun roundTripAndTamperDetection() {
         val key = X1.deriveKey(aPriv, bPub, pair)
         val plain = header.copy(body = body("text" to "hello"))

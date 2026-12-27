@@ -69,7 +69,7 @@ internal fun VoiceSettingsScreen(hub: Hub, onBack: () -> Unit) {
 
 @Composable
 private fun Label(text: String) {
-    Text(text, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+    Text(text, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
 }
 
 @Composable
@@ -104,7 +104,7 @@ private fun VoiceMain(hub: Hub, center: VoiceCenter, onBack: () -> Unit, onEleve
         CardGroup {
             ListRow(
                 "Speech to text", if (hears == null) "Not set up" else "With ${hears.name}", onClick = onListening,
-                leading = { if (hears != null) AiBadge(Brands.of(hears.id), "idle", Modifier.size(52.dp)) else Icon(Glyph.MIC, Muted, 22.dp) },
+                leading = { if (hears != null) AiBadge(Brands.of(hears.id), "idle", Modifier.size(52.dp)) else Tile(Glyph.MIC) },
             ) { Icon(Glyph.NEXT, Muted, 18.dp) }
         }
         Label("Extra")
@@ -226,7 +226,7 @@ private fun KokoroVoices(center: VoiceCenter, onBack: () -> Unit) {
                     now.sounding -> if (now.muted) "Playing, but the volume is off" else "Playing"
                     else -> "Getting ready…"
                 }
-                ListRow(v.name, detail, onClick = { center.play(KokoroSpeech, v.id) }, leading = { Icon(Glyph.PLAY, Ink, 20.dp) }) { }
+                ListRow(v.name, detail, onClick = { center.play(KokoroSpeech, v.id) }, leading = { Tile(Glyph.PLAY) }) { }
             }
         }
         val context = LocalContext.current
@@ -238,7 +238,7 @@ private fun KokoroVoices(center: VoiceCenter, onBack: () -> Unit) {
                 best > 1f -> "Too slow on this phone" to Warn
                 else -> "Fast enough on this phone" to Good
             }
-            Text(text, color = color, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
+            Text(text, color = color, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
             if (!t.running) {
                 QuietButton("Copy details", Brand) { 
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Kokoro", center.kokoroDetails()))
@@ -261,7 +261,7 @@ private fun VoiceLink(center: VoiceCenter, service: SpeechService, onLinked: () 
     val own = service.id in settings.keys
     val shown = account(service)
 
-    Page(onBack, title = shown, bottom = {
+    Page(onBack, title = if (own) "$shown is linked" else "Link $shown", bottom = {
         BigButton(if (busy) "Checking…" else "Link", enabled = key.isNotBlank() && !busy) {
             busy = true
             error = null
@@ -272,9 +272,7 @@ private fun VoiceLink(center: VoiceCenter, service: SpeechService, onLinked: () 
         }
         if (own) QuietButton("Unlink", Bad) { center.unlink(service); onBack() }
     }) {
-        Spacer(Modifier.height(16.dp))
-        Heading(if (own) "$shown is linked" else "Link $shown")
-        Spacer(Modifier.height(20.dp))
+        if (own) Lead("Paste another key to change it.") else Spacer(Modifier.height(12.dp))
         listOf("Create a key.", "Paste it here.").forEachIndexed { i, s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill("${i + 1}", Brand)
@@ -296,7 +294,7 @@ private fun VoiceLink(center: VoiceCenter, service: SpeechService, onLinked: () 
             ElevenSpeech -> "Uses your ElevenLabs credits." // has its own page, ElevenConnect
             KokoroSpeech -> "Free."
         }
-        Text(bill, color = Muted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
+        Text(bill, color = Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
     }
 }
 
@@ -377,7 +375,7 @@ private fun VoiceBanner(ai: String, used: SpeechService?, listener: SpeechServic
                 used != null -> "${doing(used, listener)} for it."
                 else -> "It uses the phone's built-in voice."
             },
-            color = Muted, fontSize = 13.sp, lineHeight = 18.sp,
+            color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
         )
         if (about == null) return@Column
         Spacer(Modifier.height(10.dp))
@@ -395,8 +393,8 @@ private fun VoiceBanner(ai: String, used: SpeechService?, listener: SpeechServic
 internal fun CheckLine(what: String, linked: Boolean, part: VoiceCheck.Part?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(what, color = Ink, fontSize = 15.sp)
-            if (part is VoiceCheck.Failed) Text(part.why, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(what, color = Ink, fontSize = 16.sp)
+            if (part is VoiceCheck.Failed) Text(part.why, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
         }
         val (text, color) = when {
             !linked -> NEEDS_KEY to Warn
@@ -454,7 +452,7 @@ private fun VoicePick(hub: Hub, center: VoiceCenter, ai: String, onLink: (Speech
                         center.pickVoice(service, ai, v.id)
                         hub.tts.speak(Emotions.reply("Hi, this is how $name will sound."), Cast.byId(ai), agent = ai)
                     },
-                    leading = { Icon(Glyph.PLAY, Ink, 20.dp) },
+                    leading = { Tile(Glyph.PLAY) },
                 ) { Tick(v.id == chosen) }
             }
         }

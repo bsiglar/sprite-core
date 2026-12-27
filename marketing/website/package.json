@@ -1,0 +1,10 @@
+{
+  "name": "@opencoms/website",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test site.test.js"
+  }
+}

@@ -33,6 +33,7 @@ final class ProtocolTests: XCTestCase {
         MessageType.pong: EmptyBody.self,
         MessageType.mood: MoodBody.self,
         MessageType.urgentStop: EmptyBody.self,
+        MessageType.msgRead: MsgReadBody.self,
         MessageType.setupGet: EmptyBody.self,
         MessageType.setupDo: SetupDoBody.self,
         MessageType.setupState: SetupStateBody.self,

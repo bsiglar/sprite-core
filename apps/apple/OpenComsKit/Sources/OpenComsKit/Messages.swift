@@ -232,7 +232,7 @@ public struct PairAcceptBody: Codable, Equatable, Sendable {
 
 /// Everything the phone may ask of the computer: no command, path or argument, on purpose.
 public struct SetupDoBody: Codable, Equatable, Sendable {
-    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup }
+    public enum Action: String, Codable, Sendable { case link, unlink, cancel, update, startup, look }
 
     public var session: String
     public var action: Action
@@ -279,6 +279,15 @@ public struct SetupVendorInfo: Codable, Equatable, Sendable {
     public var plan: String?
     public var canSwitch: Bool?
     public var usage: VendorUsage?
+    /// for an agent that runs by itself: where; nil when the computer can't tell
+    public var runs: AgentPlace?
+}
+
+public struct AgentPlace: Codable, Equatable, Sendable {
+    /// here (on the paired computer) or elsewhere, which it only passes messages on to
+    public var on: String
+    /// that machine, if known
+    public var name: String?
 }
 
 public struct SetupJob: Codable, Equatable, Sendable {
@@ -311,6 +320,8 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
     public var update: SetupUpdate?
     /// nil when the computer can't start OpenComs by itself
     public var startup: SetupStartup?
+    /// true while it does what `look` asked for: find agents that were added or removed since
+    public var looking: Bool?
 }
 
 /// Does OpenComs start when the person signs in to the computer?
@@ -456,6 +467,14 @@ public struct ModelsSetBody: Codable, Equatable, Sendable {
 public struct ModelsStateBody: Codable, Equatable, Sendable {
     public var session: String
     @EmptyIfMissing public var agents: [AgentModels]
+}
+
+/// The messages the person read, by the id of their envelopes, `most` at a time.
+public struct MsgReadBody: Codable, Equatable, Sendable {
+    public static let most = 200
+    public var ids: [String]
+
+    public init(ids: [String]) { self.ids = ids }
 }
 
 // MARK: Versions

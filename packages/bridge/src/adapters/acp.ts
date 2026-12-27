@@ -1,5 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { describeAcp } from "./acp-actions.js";
+import { describeAcp, type AcpCall } from "./acp-actions.js";
 import { start } from "./spawn.js";
 import type { Adapter, AgentMode, AgentTurn, ChatMsg } from "./types.js";
 
@@ -117,6 +117,8 @@ interface Running {
   reject: (e: Error) => void;
   /** questions the person hasn't answered yet */
   asking: Set<AbortController>;
+  /** what it said about each thing it does, by its id: a question may only name the id */
+  calls: Map<string, AcpCall>;
   /** why the last thing it wanted didn't happen */
   no?: "denied" | "expired" | "nobody";
   stopped?: boolean;
@@ -129,12 +131,16 @@ export interface AcpAgent {
   timeoutMs?: number;
   startMs?: number;
   idleMs?: number;
+  /** how long to go without it after it failed to start */
+  retryMs?: number;
   args: string[];
   env?: Record<string, string>;
   /** its own setting for what it may do by itself, and the value for each mode */
-  modeOption: { id: string; values: Record<AgentMode, string> };
-  /** hand over the instructions. It reads them when a conversation is opened, new or old */
-  instruct: (system: string) => void;
+  modeOption: { id: string; values: Partial<Record<AgentMode, string>> & { ask: string } };
+  /** without that setting it wouldn't ask, so then it isn't used at all */
+  mustSetMode?: true;
+  /** hand over the instructions. It reads them when a conversation is opened, new or old. Left out: they go in front of the first message */
+  instruct?: (system: string) => void;
 }
 
 /** What only the adapter knows at the time of a message. */
@@ -159,6 +165,8 @@ export class AcpTalker {
   private queue = new Map<string, Promise<unknown>>();
   /** the instructions each conversation has been given */
   private told = new Map<string, string>();
+  /** why it can't be talked to this way, in its own words */
+  why?: string;
   /** sessions that were given a model or thinking: they keep it */
   private tuned = new Map<string, { model?: string; effort?: string }>();
 
@@ -189,8 +197,9 @@ export class AcpTalker {
       try {
         p = this.connect();
         await p.ready;
-      } catch {
-        this.offUntil = Date.now() + RETRY_MS;
+      } catch (e) {
+        this.why = (e as Error).message;
+        this.offUntil = Date.now() + (this.a.retryMs ?? RETRY_MS);
         return;
       }
       let session: { id: string; first: boolean } | undefined;
@@ -202,6 +211,7 @@ export class AcpTalker {
         // It died while it was idle, before it saw this message: once more with a new one.
         if (e instanceof AcpLost && !again) continue;
         // Most likely not signed in, or not allowed. The other way says so in words made for people.
+        this.why = (e as Error).message;
         if (!(e instanceof BadChoice)) return;
         throw new Error(`${this.a.name} failed: ${e.message.slice(0, 300)}`);
       } finally {
@@ -237,23 +247,24 @@ export class AcpTalker {
     let first = false;
     const where = { cwd: this.a.cwd ?? process.cwd(), mcpServers: [] };
     if (id && !p.open.has(id)) {
-      this.a.instruct(system);
+      this.a.instruct?.(system);
       const old = id;
       const r = await p.request("session/load", { ...where, sessionId: old }).catch((e) => {
         if (e instanceof AcpLost) throw e;
       });
       if (r) p.open.set(old, r.configOptions ?? []);
       else id = undefined; // it's gone: start over with what was said last
-      if (r) this.told.set(thread, system);
+      if (r && this.a.instruct) this.told.set(thread, system);
     }
     if (!id) {
-      this.a.instruct(system);
+      this.a.instruct?.(system);
       const r = await p.request("session/new", where);
       id = String(r.sessionId);
       first = true;
       p.open.set(id, r.configOptions ?? []);
       this.h.sessions.set(thread, id);
-      this.told.set(thread, system);
+      if (this.a.instruct) this.told.set(thread, system);
+      else this.told.delete(thread);
     }
     await this.work(p, id, mode);
     if (want.model) await this.set(p, id, "model", want.model).catch(bad);
@@ -267,11 +278,13 @@ export class AcpTalker {
     const o = this.a.modeOption;
     const now = () => p.open.get(id)?.find((x) => x.id === o.id)?.currentValue;
     const go = async (m: AgentMode) => {
-      if (now() === undefined) return m === "ask"; // an older one, which always asks
-      await this.set(p, id, o.id, o.values[m]).catch((e) => {
+      if (now() === undefined) return m === "ask" && !this.a.mustSetMode; // an older one, which always asks
+      const value = o.values[m];
+      if (value === undefined) return false;
+      await this.set(p, id, o.id, value).catch((e) => {
         if (e instanceof AcpLost) throw e;
       });
-      return now() === o.values[m];
+      return now() === value;
     };
     if (await go(mode)) return;
     // Its version or a company's rules. Ask instead, never do more than was chosen.
@@ -297,7 +310,9 @@ export class AcpTalker {
       };
       const r: Running = {
         asking: new Set(),
+        calls: new Map(),
         update: (u) => {
+          if ((u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") && u.toolCallId) r.calls.set(u.toolCallId, { ...r.calls.get(u.toolCallId), ...u });
           if (u.sessionUpdate === "agent_message_chunk" && typeof u.content?.text === "string") {
             // Copilot's own notes to its screen, e.g. the name of a file it wrote.
             if (!u.messageId && /^Info: /.test(u.content.text)) return;
@@ -344,9 +359,10 @@ export class AcpTalker {
       prompt.then(
         () => {
           if (r.stopped) return;
+          const silent = !said.trim();
           next();
           // Some stop right after a no, without a word.
-          const reply = r.no && !said ? [last, SAID_NO[r.no]].filter(Boolean).join("\n") : last;
+          const reply = r.no && silent ? [last, SAID_NO[r.no]].filter(Boolean).join("\n") : last;
           if (!reply) return r.reject(new Error(`${this.a.name} gave no answer`));
           done();
           resolve(reply);
@@ -363,7 +379,7 @@ export class AcpTalker {
     const reject = m.params?.options?.find((o: any) => o.kind === "reject_once")?.optionId;
     const refuse = reject ? { outcome: { outcome: "selected", optionId: reject } } : no;
     const r = p.running.get(m.params?.sessionId);
-    const it = r && describeAcp(m.params);
+    const it = r && describeAcp(m.params, r.calls.get(m.params.toolCall?.toolCallId));
     if (!r || r.stopped) return no;
     if (!it || !this.h.askFirst) {
       r.no = "nobody";

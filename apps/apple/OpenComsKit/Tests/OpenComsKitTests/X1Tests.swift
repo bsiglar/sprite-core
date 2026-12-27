@@ -99,8 +99,10 @@ final class X1Tests: XCTestCase {
     func testAMessageWithoutProofCountsOnlyUntilTheComputerProvesOne() throws {
         let key = SymmetricKey(data: try X1.unb64(shared))
         let new = try X1.seal(envelope(type: MessageType.msgAgent, ["text": "hello"]), key: key)
-        var old = new
-        old.body["h"] = nil
+        var old = new // from before `h`: no line break at the end of the encrypted text either
+        let nonce = Data(count: 24)
+        let c = try X1.encrypt(Data(#"{"text":"hello"}"#.utf8), key: key, nonce: nonce, aad: X1.aad(new))
+        old.body = ["$enc": .string("x1"), "n": .string(X1.b64(nonce)), "c": .string(X1.b64(c))]
         XCTAssertEqual(try X1.open(old, key: key, myPriv: nil).body["text"], .string("hello"))
         XCTAssertEqual([new, old].map(X1.proves), [true, false])
         XCTAssertFalse(X1.lacksProof(old, proven: false))
@@ -114,6 +116,20 @@ final class X1Tests: XCTestCase {
         mcp.from = Sender.mcp
         mcp.body["$enc"] = .string("x1s")
         XCTAssertFalse(X1.lacksProof(mcp, proven: true))
+    }
+
+    /// packages/protocol/fixtures/valid/encrypted-proof-marked.json, made by packages/relay/src/crypto.ts.
+    func testAProofThatWasTakenOffIsNoticedInTheFirstMessage() throws {
+        let env = try Envelope.decode(Data(#"{"v":0,"ts":1734650000000,"pair":"pr_test","id":"01JFAAAAAAAAAAAAAAAAAAAAAJ","from":"phone","type":"msg.user","agent":"openclaw:ginger","thread":"t_café","body":{"$enc":"x1","n":"_WsAZGuVEt4PMKr-OKB8IOI3MGvDXijJ","c":"BCQ46arPFLpcUr7X_tJGyaZY-mbXb-o_N1MC7h6X","h":"ILJ2keGDmV0KyezuKT6CzUUbWtFLnAN047TLjoO0ffI"}}"#.utf8))
+        let key = SymmetricKey(data: try X1.unb64(shared))
+        XCTAssertEqual(try X1.open(env, key: key, myPriv: nil).body["text"], .string("hi"))
+        for sealed in [env, try X1.seal(envelope(["text": "hello"]), key: key)] {
+            var stripped = sealed
+            stripped.body["h"] = nil
+            XCTAssertThrowsError(try X1.open(stripped, key: key, myPriv: nil)) {
+                XCTAssertEqual($0 as? X1Error, .removedProof)
+            }
+        }
     }
 
     func testBrokenBodiesThrowInsteadOfCrashing() {

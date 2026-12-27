@@ -18,6 +18,7 @@ import dev.opencoms.protocol.FilePartBody
 import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.MsgAgentBody
 import dev.opencoms.protocol.MsgAgentPartBody
+import dev.opencoms.protocol.MsgReadBody
 import dev.opencoms.protocol.MsgUserBody
 import dev.opencoms.protocol.Problem
 import dev.opencoms.protocol.Problems
@@ -157,7 +158,7 @@ class Hub(private val context: Context) {
     val connections: StateFlow<List<Connection>> = _connections.asStateFlow()
 
     /** Vendors picked on the "which agents do you use?" screen. */
-    private val _picked = MutableStateFlow(prefs.getStringSet(KEY_PICKED, emptySet())!!.toSet())
+    private val _picked = MutableStateFlow(prefs.getStringSet(KEY_PICKED, emptySet())!!.map { Vendors.familyOf(it)?.id ?: it }.toSet())
     val picked: StateFlow<Set<String>> = _picked.asStateFlow()
 
     private val _onboarded = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDED, false))
@@ -199,6 +200,7 @@ class Hub(private val context: Context) {
         val paired = relay.state.value != RelayState.UNPAIRED
         return when {
             vendorId == Vendors.computer.id -> paired
+            Vendors.byId(vendorId)?.style == ApiStyle.FAMILY -> Vendors.byId(vendorId)!!.members.any { isConnected(it.id) }
             // OpenClaw etc. count only when the computer actually reports that agent.
             Vendors.byId(vendorId)?.style == ApiStyle.COMPUTER ->
                 paired && computer.vendorState(vendorId) != "off" && _agents.value.any { it.vendor == vendorId || it.kind == vendorId }
@@ -236,12 +238,14 @@ class Hub(private val context: Context) {
             if (relayAgents.any { it.vendor == v.id && it.auth == "subscription" }) continue
             out += Contact(v.id, v.name, v.id, "API key · ${c.model}")
         }
+        val setup = computer.state.value
+        val pc = setup?.computer ?: "your computer"
         for (a in relayAgents) {
             val brandKey = a.vendor ?: a.id
             val detail = when (a.auth) {
                 "subscription" -> "your subscription"
-                "api-key" -> "API key on your computer"
-                else -> "on your computer"
+                "api-key" -> "API key on $pc"
+                else -> Places.short(Places.of(setup, a.vendor), pc)
             }
             // One OpenClaw can run several agents, so those go by their own names.
             val name = if (a.kind == Vendors.openclaw.id) a.name else Vendors.byId(brandKey)?.name ?: Brands.of(brandKey, a.name).name
@@ -290,11 +294,14 @@ class Hub(private val context: Context) {
             else -> Problems.Way.ON_COMPUTER
         }
         val vendor = c?.kind ?: contactId.removePrefix(PC)
-        return Problems.of(vendor, c?.name ?: Brands.of(vendor).name, raw, way)
+        return Problems.of(vendor, c?.name ?: Brands.of(vendor).name, raw, way).on(computer.state.value?.computer)
     }
 
+    /** Which of the computer's agents came or went. */
+    val agentNews: AgentNews = AgentNews(prefs.getString(KEY_NEWS, null)) { prefs.edit().putString(KEY_NEWS, it).apply() }
+
     /** Setup of the paired computer, run from here. */
-    val computer = ComputerLink(scope) { type, body -> sendToComputer(type, body) }
+    val computer = ComputerLink(scope, news = agentNews) { type, body -> sendToComputer(type, body) }
 
     /** What agents want to do that needs an OK. */
     val approvals = Approvals(scope) { type, body -> sendToComputer(type, body) }
@@ -316,6 +323,7 @@ class Hub(private val context: Context) {
     init {
         inbox.onDropped = { old -> files.shelf.delete(old.flatMap { it.attachments }.mapNotNull { it.id }) }
         scope.launch(Dispatchers.IO) { files.shelf.sweep(items.value.flatMap { it.attachments }.mapNotNullTo(HashSet()) { it.id }) }
+        inbox.onRead = { ids -> scope.launch { watchSender.send(readForWatch(ids), null) } }
         relay.start()
         // Ask the computer for its agents every time the link (re)connects, so a restarted
         // app or bridge never leaves the watch on the Demo fallback.
@@ -387,9 +395,6 @@ class Hub(private val context: Context) {
         val known = _agents.value.filter { who.isNotEmpty() && (it.id == who || it.vendor == who || it.kind == who) }
         return PC + ((known.firstOrNull { it.id == who || it.primary == true } ?: known.firstOrNull())?.id ?: agentId)
     }
-
-    fun brainLabel(characterId: String): String =
-        relayAgentFor(characterId)?.let { "on your computer" } ?: backendFor(characterId).label
 
     private fun onRelayEnvelope(env: Envelope) {
         if (env.from == Senders.BRIDGE) computer.onHeard()
@@ -478,6 +483,7 @@ class Hub(private val context: Context) {
                 val tail = parts.onFinal(body.replyTo, body.spoken)
                 when {
                     answerGoesToWatch(p?.fromWatch, quiet) -> scope.launch {
+                        if (p == null) seenHere(item)
                         if (watchSender.send(out, p?.sourceNode, announce = true)) sent.filter { it.kind == "image" }.forEach { pictureToWatch(it, p?.sourceNode) }
                     }
                     // Its message waits in the chat and in the inbox.
@@ -492,8 +498,13 @@ class Hub(private val context: Context) {
                 val text = a.text + (a.options?.takeIf { it.isNotEmpty() }?.let { " Options: " + it.joinToString(", ") + "." } ?: "")
                 val body = Emotions.reply("<<<surprised>>> $text")
                 val shown = Emotions.reply("<<<surprised>>> ${a.text}")
-                if (!arrived(ChatItem(env.id, character, false, a.text, "computer", reply = shown, kind = InboxKind.QUESTION, ask = a, askedBy = env.agent))) return
-                scope.launch { watchSender.send(Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = character), null, announce = true) }
+                val item = ChatItem(env.id, character, false, a.text, "computer", reply = shown, kind = InboxKind.QUESTION, ask = a, askedBy = env.agent)
+                if (!arrived(item)) return
+                scope.launch {
+                    seenHere(item)
+                    // The id it has here, so that either side can say which one was read.
+                    watchSender.send(Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = character).copy(id = env.id), null, announce = true)
+                }
             }
             Types.MOOD -> scope.launch { watchSender.send(env.copy(agent = characterForAgent(env.agent), from = Senders.PHONE), null) }
             else -> Log.i(TAG, "relay: ignoring ${env.type}")
@@ -506,6 +517,13 @@ class Hub(private val context: Context) {
     /** Looking at something else on this phone. A phone that was put down, with its screen off, still reads the answer out. */
     internal fun elsewhere(contactId: String) =
         showing.value.let { it != contactId && (it != null || context.getSystemService(android.os.PowerManager::class.java).isInteractive) }
+
+    private fun readForWatch(ids: List<String>) = Envelope.make(Types.MSG_READ, MsgReadBody(ids), from = Senders.PHONE)
+
+    /** It came into the chat on this screen, so it needn't wait on the watch. */
+    private fun seenHere(item: ChatItem) {
+        if (showing.value == item.agent) inbox.markItemRead(item.id)
+    }
 
     private fun approvalsForWatch(): Envelope =
         Envelope.make(Types.APPROVALS_STATE, Approvals.forWatch(approvals.state.value ?: ApprovalsStateBody("none", "unavailable")), from = Senders.PHONE)
@@ -560,7 +578,10 @@ class Hub(private val context: Context) {
                 if (relay.state.value != RelayState.UNPAIRED) requestAgents()
                 watchSender.send(agentsForWatch(), sourceNode)
                 if (approvals.state.value?.open?.isNotEmpty() == true) watchSender.send(approvalsForWatch(), sourceNode)
+                // It may have been out of reach when they were read.
+                inbox.lastRead.takeIf { it.isNotEmpty() }?.let { watchSender.send(readForWatch(it), sourceNode) }
             }
+            Types.MSG_READ -> inbox.readOnWatch(env.bodyAs<MsgReadBody>().ids).forEach(notifier::cancel)
             Types.APPROVALS_DO -> approvals.fromWatch(env.bodyAs())
             Types.PING -> scope.launch {
                 // The watch waits for an answer, and this app may have slept since the question.
@@ -569,7 +590,7 @@ class Hub(private val context: Context) {
             }
             Types.URGENT_STOP -> urgent.stop(tellWatch = false)
             Types.ABOUT -> watches.onAnswer(sourceNode, WatchVersion.Is(env.bodyAs()))
-            Types.UNSUPPORTED -> if (env.bodyAs<UnsupportedBody>().type != Types.APPROVALS_STATE) watches.onAnswer(sourceNode, WatchVersion.TooOld)
+            Types.UNSUPPORTED -> if (env.bodyAs<UnsupportedBody>().type !in setOf(Types.APPROVALS_STATE, Types.MSG_READ)) watches.onAnswer(sourceNode, WatchVersion.TooOld)
             else -> scope.launch {
                 Log.i(TAG, "too old for ${env.type}")
                 watchSender.send(Envelope.make(Types.UNSUPPORTED, UnsupportedBody(env.type, env.id), from = Senders.PHONE), sourceNode)
@@ -717,6 +738,7 @@ class Hub(private val context: Context) {
         private const val COMPUTER_MS = 8_000L
         private const val KEY_CONNECTIONS = "connections"
         private const val KEY_AGENTS = "relay_agents"
+        private const val KEY_NEWS = "agent_news"
         private const val KEY_WATCHES = "known_watches"
         private const val KEY_PICKED = "picked_vendors"
         private const val KEY_ONBOARDED = "onboarded"
