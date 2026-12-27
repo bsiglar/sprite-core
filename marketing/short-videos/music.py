@@ -91,7 +91,7 @@ band = band[:, :N]; x = effects[:, :N] + (0 if track else band); echo = np.zeros
 for k, (d, a) in enumerate(((.187, .15), (.251, .11), (.375, .08))):
     n = int(d * sr); echo[k % 2] += np.roll(x[1 - k % 2], n) * a * (1 if loop else (np.arange(N) >= n))
 x = x + echo
-if track:  # as loud as the band it replaces, so the sounds stay as clear as they were
+if track:  # a little under the band it replaces, as a real track is fuller and would cover the soft sounds
     seam = int(.25 * sr) if loop and start >= .25 else 0
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start - seam / sr), '-t', str(D + seam / sr), '-i', track, '-ac', '2', '-ar', str(sr), '-f', 'f32le', '-'], check=True, capture_output=True).stdout
     song = np.frombuffer(raw, '<f4').reshape(-1, 2).T.astype(float)
@@ -99,7 +99,7 @@ if track:  # as loud as the band it replaces, so the sounds stay as clear as the
     song = np.pad(song, ((0, 0), (0, max(0, N + seam - song.shape[1])))); lead, song = song[:, :seam], song[:, seam:seam + N].copy()
     if seam: k = np.linspace(0, 1, seam); song[:, -seam:] = song[:, -seam:] * np.sqrt(1 - k) + lead * np.sqrt(k)  # the end runs into the start
     if not loop: song[:, :sr // 50] *= np.linspace(0, 1, sr // 50); song[:, int(end * sr):] *= np.linspace(1, 0, N - int(end * sr)) ** .7
-    x += song * np.sqrt((band ** 2).mean() / (song ** 2).mean())
+    x += .72 * song * np.sqrt((band ** 2).mean() / (song ** 2).mean())
 x /= np.sqrt((x ** 2).mean()) * 6; x = np.tanh(x)
 if not loop: x[:, -int(.4 * sr):] *= np.linspace(1, 0, int(.4 * sr))
 x *= .82 / np.abs(x).max()
