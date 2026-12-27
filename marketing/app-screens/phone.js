@@ -290,11 +290,13 @@ const SCREENS = {
   },
   connected(env, s) {
     const a = agentOf(s.agent ?? 'claude');
-    let y = topBar(env, '');
-    bottom(env, s.next === false ? 'Done' : 'Next', `Unlink ${a.name}`, { color: Bad });
-    badge(env.x, a, W / 2, y + 44, 64, 'idle', env.t, env.logos);
-    y = picture(env, y + 96, 'done', a.accent, s.p ?? (env.t / 2.4) % 1) + 24;
-    heading(env, y, `${a.name} connected`, s.how ?? `Your ${a.name} plan`);
+    const top = topBar(env, ''), end = bottom(env, s.next === false ? 'Done' : 'Next', `Unlink ${a.name}`, { color: Bad });
+    const cy = (top + end - 219) / 2 + 74;
+    badge(env.x, a, W / 2, cy, 148, 'idle', env.t, env.logos);
+    disc(env.x, W / 2 + 46, cy + 46, 22, Bg);
+    disc(env.x, W / 2 + 46, cy + 46, 18, Good);
+    icon(env.x, 'check', W / 2 + 46, cy + 46, 20, Bg);
+    heading(env, cy + 86, `${a.name} connected`, s.how ?? `Your ${a.name} plan`);
   },
   /** ApprovalScreens.kt, ModeStep. `mode` = auto, ask or full */
   mode(env, s) {
@@ -406,13 +408,14 @@ const SCREENS = {
   updates(env, s) {
     const y = topBar(env, 'Updates') + 12;
     group(env, y, (s.parts ?? []).map((p, i) => ({
-      h: p.note ? 81 : 72, name: `part${i}`,
+      h: p.note ? 86 : 72, name: `part${i}`,
       draw(t) {
-        const h = p.note ? 81 : 72, top = t + (h - (p.note ? 57 : 39)) / 2;
-        icon(env.x, p.icon, L + 38, t + h / 2, p.icon === 'watch' ? 28 : 26, Ink);
-        text(env.x, p.name, L + 72, top, 200, type(16, { line: 21, weight: 500 }));
-        text(env.x, p.detail, L + 72, top + 21, 220, type(13, { line: 18, color: Muted }));
-        if (p.note) text(env.x, p.note, L + 72, top + 39, 220, type(13, { line: 18, color: Brand }));
+        const h = p.note ? 86 : 72, top = t + (h - (p.note ? 62 : 42)) / 2;
+        round(env.x, L + 18, t + h / 2 - 20, 40, 40, 12, Hairline);
+        icon(env.x, p.icon, L + 38, t + h / 2, 20, Ink);
+        text(env.x, p.name, L + 72, top, 200, type(17, { line: 22, weight: 500 }));
+        text(env.x, p.detail, L + 72, top + 22, 220, type(14, { line: 20, color: Muted }));
+        if (p.note) text(env.x, p.note, L + 72, top + 42, 220, type(14, { line: 20, color: Brand }));
         if (p.state === 'good') icon(env.x, 'check', R - 25, t + h / 2, 18, Good); else disc(env.x, R - 20, t + h / 2, 4, Brand);
       },
     })));
@@ -447,8 +450,10 @@ const SCREENS = {
     const foot = END - 8 - 48;
     round(x, L, foot, IN, 48, 24, Card);
     icon(x, 'play', L + 30, foot + 24, 22, Ink);
-    round(x, L + 60, foot + 16, IN - 170, 16, 8, alpha(Muted, 0.3));
-    round(x, L + 60, foot + 2, 4, 44, 2, Brand);
+    const far = IN - 176, on = far * clamp((s.at ?? 0) / s.length);
+    round(x, L + 64, foot + 22, far, 4, 2, Hairline);
+    if (on > 1) round(x, L + 64, foot + 22, on, 4, 2, Brand);
+    disc(x, L + 64 + on, foot + 24, 7, Brand);
     say(env, `${clock(s.at ?? 0)} / ${clock(s.length)}`, foot + 12, type(13, { color: Muted, align: 'right' }), IN - 18);
     clipped(x, (p) => p.rect(0, y0, W, foot - 8 - y0), () => {
       x.save();

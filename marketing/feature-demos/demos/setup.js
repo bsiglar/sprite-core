@@ -15,7 +15,7 @@ const steps = [
   [scan + D, (d) => ({ screen: 'scanner', camera: seen(d), found: part(scan + D + d, found, 0.2) })],
   [found + 0.5, { screen: 'linking', scene: 'scan', title: 'Checking your computer…' }],
   [found + 1.5, { screen: 'linking', scene: 'terminal', title: 'Saying hello to Claude…' }],
-  [linked, (d) => ({ screen: 'connected', p: Math.min(0.99, d / 1.6) })],
+  [linked, { screen: 'connected' }],
   [next + D, { screen: 'mode', mode: 'auto' }],
   [auto + D, (d) => ({ screen: 'watch', watch: 'Your watch', sent: auto + D + d > hello + 0.15 })],
 ];
