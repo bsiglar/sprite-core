@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.PositionIndicator
+import dev.opencoms.protocol.AnswerButton
 import dev.opencoms.protocol.Card
 import dev.opencoms.protocol.Cards
 import dev.opencoms.protocol.MsgAgentBody
@@ -48,6 +49,9 @@ internal val LocalDial = staticCompositionLocalOf { Dial() }
 
 /** Opens a web page on the phone. */
 internal val LocalOpenLink = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Does what a button in an answer offers. */
+internal val LocalOnButton = staticCompositionLocalOf<((AnswerButton) -> Unit)?> { null }
 
 /** Where the person is in one answer, and which picture they are looking at closely. */
 internal class ViewerState {
@@ -140,6 +144,7 @@ internal fun Viewer(state: ViewerState, pictures: List<ImageBitmap>, body: MsgAg
 private fun CardView(c: Card, accent: Color, center: Boolean) = when (c) {
     is Card.Words -> Block(c.block, accent, center)
     is Card.Link -> LinkLine(c.link, accent)
+    is Card.Buttons -> ButtonList(c.buttons, accent)
     is Card.Numbers -> Bars(c, accent)
     is Card.Rows -> RowCards(c, accent)
 }

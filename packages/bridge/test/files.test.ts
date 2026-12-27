@@ -228,6 +228,29 @@ describe("rich replies", () => {
     expect(s.flush()).toEqual([]);
   });
 
+  it("keeps buttons out of what is said", () => {
+    const md = "Friday at 3:00 or 4:30. Which one?\n\n[3:00](reply:) [4:30](reply:)\n[Dr. Lee](tel:+15550100)";
+    const b = toRichMsg(md, { files: undefined as never });
+    expect(b.text).toBe(md);
+    expect(b.segments.map((s) => s.text).join(" ")).toBe("Friday at 3:00 or 4:30. Which one?");
+    // the same while it is being written, one letter at a time
+    const s = new OpeningStream();
+    const said = [...md].flatMap((c) => s.push(c)).concat(s.flush()).map((p) => p.text).join(" ");
+    expect(said).toBe("Friday at 3:00 or 4:30. Which one?");
+    // and when the buttons are the last thing written
+    const t = new OpeningStream();
+    expect([...t.push("Which one?\n[3:00](reply:)"), ...t.flush()].map((p) => p.text)).toEqual(["Which one?"]);
+    // an ordinary link that starts a line is still said
+    const u = new OpeningStream();
+    expect([...u.push("[The docs](https://x.y) say so."), ...u.flush()].map((p) => p.text)).toEqual(["The docs say so."]);
+  });
+
+  it("tells an agent only about buttons the device has", () => {
+    expect(richPrompt(SHOWS, false)).not.toContain("buttons");
+    expect(richPrompt([...SHOWS, "reply"], false)).toContain("(reply:)");
+    expect(richPrompt([...SHOWS, "reply"], false)).not.toContain("tel:");
+  });
+
   it("tells an agent it can send files only when it can", () => {
     expect(richPrompt(SHOWS, true)).toContain("![short name](<full path>)");
     expect(richPrompt(SHOWS, false)).toContain("You can't send files");

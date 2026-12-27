@@ -35,6 +35,14 @@ pnpm --filter opencoms dev simulate --agent echo "opencoms://pair?..."
 
 Type a message and press Enter. Without `--agent echo` it talks to a real AI on this computer, on your plan. If you also use OpenComs on this computer, set `OPENCOMS_HOME` to another folder in both terminals first, so your real pairing stays untouched.
 
+## Find your way in the code
+
+The code map shows every file, what uses it, and the way a message takes. Install [Graphify](https://github.com/Graphify-Labs/graphify) once (`uv tool install graphifyy==0.9.133`, see [AGENTS.md](AGENTS.md#code-map-graphify) if you don't have uv), then:
+
+```bash
+pnpm code-map        # makes graphify-out/code-map.html; open it in a browser
+```
+
 ## The Android apps
 
 You need JDK 17 and the Android SDK (platform 36), which Android Studio installs. Open `apps/android`, or from that folder:

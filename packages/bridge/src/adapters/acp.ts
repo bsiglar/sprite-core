@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describeAcp, type AcpCall } from "./acp-actions.js";
-import { start } from "./spawn.js";
+import { InOrder } from "./in-order.js";
+import { byLine, start } from "./spawn.js";
 import type { Adapter, AgentMode, AgentTurn, ChatMsg } from "./types.js";
 
 /** The process stopped or never got going, so nothing is known about the request. */
@@ -32,12 +33,11 @@ class AcpProcess {
   private child: ChildProcessWithoutNullStreams;
   private waiting = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
   private n = 0;
-  private buf = "";
   private err = "";
 
   constructor(private a: AcpAgent, private onRequest: (p: AcpProcess, m: any) => Promise<object | undefined>) {
     this.child = start(a.bin, a.args, { cwd: a.cwd, env: a.env });
-    this.child.stdout.setEncoding("utf8").on("data", (d: string) => this.read(d));
+    this.child.stdout.setEncoding("utf8").on("data", byLine((line) => this.read(line)));
     this.child.stderr.setEncoding("utf8").on("data", (d: string) => (this.err = (this.err + d).slice(-2000)));
     this.child.stdin.on("error", () => {});
     this.child.on("error", (e) => this.lost(e.message));
@@ -80,26 +80,20 @@ class AcpProcess {
     for (const r of [...this.running.values()]) r.reject(e);
   }
 
-  private read(d: string) {
-    this.buf += d;
-    let i;
-    while ((i = this.buf.indexOf("\n")) >= 0) {
-      const line = this.buf.slice(0, i);
-      this.buf = this.buf.slice(i + 1);
-      let m: any;
-      try {
-        m = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (m.method && m.id !== undefined) void this.answer(m);
-      else if (m.method === "session/update") this.running.get(m.params?.sessionId)?.update(m.params.update ?? {});
-      else if (!m.method) {
-        const w = this.waiting.get(m.id);
-        this.waiting.delete(m.id);
-        if (m.error) w?.reject(new Error([m.error.message, typeof m.error.data === "string" ? m.error.data : m.error.data?.message].filter(Boolean).join(": ") || "failed"));
-        else w?.resolve(m.result);
-      }
+  private read(line: string) {
+    let m: any;
+    try {
+      m = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (m.method && m.id !== undefined) void this.answer(m);
+    else if (m.method === "session/update") this.running.get(m.params?.sessionId)?.update(m.params.update ?? {});
+    else if (!m.method) {
+      const w = this.waiting.get(m.id);
+      this.waiting.delete(m.id);
+      if (m.error) w?.reject(new Error([m.error.message, typeof m.error.data === "string" ? m.error.data : m.error.data?.message].filter(Boolean).join(": ") || "failed"));
+      else w?.resolve(m.result);
     }
   }
 
@@ -162,7 +156,7 @@ const SAID_NO = { denied: "Okay, I left that.", expired: "Nobody answered in tim
 export class AcpTalker {
   private process?: AcpProcess;
   private offUntil = 0;
-  private queue = new Map<string, Promise<unknown>>();
+  private queue = new InOrder();
   /** the instructions each conversation has been given */
   private told = new Map<string, string>();
   /** why it can't be talked to this way, in its own words */
@@ -175,12 +169,7 @@ export class AcpTalker {
   /** Undefined: this CLI can't be talked to this way now, and nothing was sent to it. */
   send(turn: AgentTurn, system: string, onStatus: (s: { state: "thinking" | "working"; note?: string }) => void): Promise<string | undefined> {
     // One after the other: a second message would replace the first.
-    const before = this.queue.get(turn.thread) ?? Promise.resolve();
-    const mine = before.catch(() => {}).then(() => this.answer(turn, system, onStatus));
-    this.queue.set(turn.thread, mine);
-    const forget = () => void (this.queue.get(turn.thread) === mine && this.queue.delete(turn.thread));
-    mine.then(forget, forget);
-    return mine;
+    return this.queue.run(turn.thread, () => this.answer(turn, system, onStatus));
   }
 
   close() {

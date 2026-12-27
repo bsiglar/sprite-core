@@ -11,6 +11,7 @@
     "postinstall": "pnpm --filter @opencoms/relay build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "code-map": "graphify update . && node docs/code-map/build.mjs",
     "lint": "biome lint --error-on-warnings",
     "lint:kotlin": "node scripts/lint-kotlin.mjs"
   },

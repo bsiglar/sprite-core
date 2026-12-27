@@ -1,6 +1,7 @@
 import type { Adapter, AgentMode, AgentTurn } from "./types.js";
 import { answerInFull, ASK_APPS, asksForApps, describeCodex, NO_APPS, type FileChange } from "./codex-actions.js";
 import { closestEffort, model, recommend } from "../models.js";
+import { InOrder } from "./in-order.js";
 import { onPath, run } from "./spawn.js";
 import type { CliOptions } from "./claude-code.js";
 import { CodexServer, ServerLost, type ServerEvent } from "./codex-server.js";
@@ -166,7 +167,7 @@ export class CodexAdapter implements Adapter {
   private spare?: { system: string; told: string; id: Promise<string> };
   /** by Codex thread */
   private running = new Map<string, Running>();
-  private queue = new Map<string, Promise<unknown>>();
+  private queue = new InOrder();
   /** by Codex thread */
   private size = new Map<string, number>();
   private resting = new Map<string, NodeJS.Timeout>();
@@ -194,14 +195,7 @@ export class CodexAdapter implements Adapter {
   /** Messages in one conversation are answered one at a time. */
   send(turn: AgentTurn, onStatus: OnStatus): Promise<string> {
     onStatus({ state: "thinking" });
-    const before = this.queue.get(turn.thread) ?? Promise.resolve();
-    const mine = before.catch(() => {}).then(() => this.answer(turn, onStatus));
-    this.queue.set(turn.thread, mine);
-    const forget = () => {
-      if (this.queue.get(turn.thread) === mine) this.queue.delete(turn.thread);
-    };
-    mine.then(forget, forget);
-    return mine;
+    return this.queue.run(turn.thread, () => this.answer(turn, onStatus));
   }
 
   /** Start codex and a first conversation, so the first message doesn't wait for either. */

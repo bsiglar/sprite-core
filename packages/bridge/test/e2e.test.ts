@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, ulid, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, parsePairingUrl } from "../src/index.js";
+import { existsSync, mkdirSync, mkdtempSync, utimesSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { RelayLink } from "../src/link.js";
 
 let relay: Relay;
@@ -159,6 +162,31 @@ describe("bridge behaviour", () => {
     expect(states.slice(0, 3)).toEqual(["open", "closed", "open"]);
   });
 
+  it("starts over when connecting gets no answer", async () => {
+    let asked = 0;
+    const mute = createServer().on("upgrade", () => void asked++);
+    await new Promise<void>((r) => mute.listen(0, "127.0.0.1", r));
+    const link = new RelayLink({ relayUrl: `http://127.0.0.1:${(mute.address() as AddressInfo).port}`, pair: "p_1", token: "b_p_1.x", onEnvelope: () => {}, connectMs: 100 });
+    cleanups.push(() => (link.close(), mute.closeAllConnections(), void mute.close()));
+    void link.connect();
+    await until(() => asked === 2);
+  });
+
+  it("deletes files that get a week old while it runs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    cleanups.push(() => vi.useRealTimers());
+    const filesDir = mkdtempSync(join(tmpdir(), "oc-files-"));
+    const bridge = new Bridge({ relayUrl: relay.url, pair: "p_1", token: "b_p_1.x", crypto: new BodyCrypto(false, "p_1"), bridgePub: "", adapters: [], filesDir });
+    cleanups.push(() => bridge.stop());
+    void bridge.start();
+    const old = join(filesDir, "in", ulid());
+    mkdirSync(old, { recursive: true });
+    const past = new Date(Date.now() - 8 * 24 * 3600_000);
+    utimesSync(old, past, past);
+    vi.advanceTimersByTime(24 * 3600_000);
+    expect(existsSync(old)).toBe(false);
+  });
+
   it("says once that the relay is full, and asks less and less often", async () => {
     let asked = 0;
     const full = createServer().on("upgrade", (_q, s) => (asked++, s.end("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")));
@@ -210,6 +238,57 @@ describe("bridge behaviour", () => {
     release();
     expect((await chat).body.text).toBe("Done.");
     expect(runs).toBe(1);
+  });
+
+  it.each(["no internet", "a relay in trouble"])("delivers an answer that was finished while there was %s", async (why) => {
+    let release!: () => void;
+    const slow = new FakeAdapter("slow");
+    slow.send = async () => {
+      await new Promise<void>((r) => (release = r));
+      return "Done.";
+    };
+    const { device, bridge } = await setup({ secure: true, adapters: [slow] });
+    const chat = device.chat("hi", "slow");
+    await until(() => !!release);
+    const posts = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      if (why === "no internet") throw new TypeError("fetch failed");
+      return new Response("", { status: 503 });
+    });
+    cleanups.push(() => posts.mockRestore());
+    (bridge.link as any).ws.terminate();
+    await until(() => !bridge.link.open);
+    release();
+    await until(() => bridge.link.holding);
+    expect(bridge.busy).toBe(true); // an update must not restart it now
+    expect((await chat).body.text).toBe("Done.");
+    expect(posts).toHaveBeenCalled();
+    expect(bridge.link.holding).toBe(false);
+  });
+
+  it("keeps an unsent answer overnight, and says when it gives one up", async () => {
+    const { p, device } = await setup({ secure: false, startBridge: false });
+    const said: string[] = [];
+    const link = new RelayLink({ relayUrl: relay.url, pair: p.pair, token: p.bridgeToken, onEnvelope: () => {}, log: (m) => said.push(m) });
+    cleanups.push(() => link.close());
+    const posts = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+    cleanups.push(() => posts.mockRestore());
+    for (const hours of [25, 9]) {
+      const env = makeEnvelope({ pair: p.pair, from: "bridge", type: "mood", body: { emotion: `${hours}` } });
+      await link.send(env, true);
+      (link as any).unconfirmed.get(env.id).at -= hours * 3600_000;
+    }
+    await link.connect();
+    expect((await device.next<{ emotion: string }>((e) => e.type === "mood")).body.emotion).toBe("9");
+    expect(said.at(-1)).toContain("dropped");
+  });
+
+  it("says so when a message can't be sent and nobody asked to keep it", async () => {
+    const link = new RelayLink({ relayUrl: "http://127.0.0.1:9", pair: "p_1", token: "b_p_1.x", onEnvelope: () => {} });
+    const env = makeEnvelope({ pair: "p_1", from: "bridge", type: "msg.agent", body: {} });
+    await expect(link.send(env)).rejects.toThrow();
+    const no = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("unlinked", { status: 401 }));
+    cleanups.push(() => no.mockRestore());
+    await expect(link.send(env, true)).rejects.toThrow("401");
   });
 
   it("relay holds messages while the bridge is offline and delivers on connect", async () => {

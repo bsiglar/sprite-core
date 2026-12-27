@@ -147,6 +147,8 @@ video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:32px;
 .setup>ol{display:grid;grid-template-columns:repeat(3,1fr);gap:36px 20px;margin-top:clamp(34px,4vw,56px)}
 .pic{height:270px;border-radius:32px;background:#f1f2f4;margin-bottom:24px;display:flex;align-items:center;justify-content:center;gap:22px;overflow:hidden;position:relative}
 .setup li p{color:var(--soft);margin:8px 0 10px;max-width:25em}
+.get{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 16px}
+.get .btn{min-height:46px;padding:0 20px;font-size:16px}
 .setup li a,.join li a{font-weight:600;text-underline-offset:4px}
 .icon{width:118px;height:118px;border-radius:32px;background:#21252d;color:var(--sun);display:grid;place-items:center}
 .icon.round{border-radius:50%}

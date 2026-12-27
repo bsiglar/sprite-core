@@ -4,7 +4,7 @@ import { ON_THE_WATCH, parseEmotions, SentenceStream, type ReplyPart } from "./e
 
 const MARKER = /<<<\s*[a-zA-Z][\w-]*?\s*>>>[ \t]*/g;
 /** A line that starts something to look at instead of listen to. */
-const BLOCK = /^(?:<<<[^>\n]*>>>|[ \t])*(?:#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|\||`{3}|~{3}|>|!\[|(?:-{3,}|\*{3,}|_{3,})[ \t]*$)/m;
+const BLOCK = /^(?:<<<[^>\n]*>>>|[ \t])*(?:#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|\||`{3}|~{3}|>|!\[|(?:\[[^\]\n]+\]\((?:reply|timer|tel|geo):[^)\n]*\)[\s,|·]*)+$|(?:-{3,}|\*{3,}|_{3,})[ \t]*$)/m;
 /** ![name](path) or ![name](<path with spaces>) */
 const PICTURE = /!\[([^\]\n]*)\]\((?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))\)/g;
 /** Text beyond this goes along as a file, because one message holds 256 KB encrypted. */
@@ -105,6 +105,8 @@ export class OpeningStream {
           this.over = true;
           return [...out, ...this.say(this.sentences.flush())];
         }
+        // A button isn't known as one until its line ends.
+        if (nl < 0 && /^\s*(?:<<<[^>]*>>>\s*)*\[/.test(whole)) return out;
         if (nl < 0 && !/^\s*(?:<<<[^>]*>>>\s*)*[^\s<][\s\S]{5,}/.test(whole)) return out;
       }
       out.push(...this.say(this.sentences.push(whole)));
@@ -119,6 +121,7 @@ export class OpeningStream {
   /** Everything left, at the end of a block of text. */
   flush(): ReplyPart[] {
     if (this.over) return [];
+    if (this.held !== "mid" && BLOCK.test(this.line)) this.line = "";
     const out = [...this.sentences.push(this.line), ...this.sentences.flush()];
     this.line = "";
     this.held = "start";
@@ -143,8 +146,25 @@ export function richPrompt(shows: string[], canSendFiles: boolean): string {
       ? "You can send pictures, videos, PDFs and any other file from this computer, up to 25 MB each: write ![short name](<full path>) on its own line. When the user would rather see or keep something, send it instead of describing it."
       : "You can't send files or pictures yourself. When a picture or page on the web helps, link to it.",
     "The user can send you pictures and files too.",
+    ...buttonsPrompt(shows),
     "You may set your face by putting a marker before a sentence: <<<happy>>>, <<<sad>>>, <<<surprised>>>, <<<focused>>>, <<<thinking>>>.",
   ].join("\n");
+}
+
+const BUTTON_USE: Record<string, string> = {
+  reply: "[4:30](reply:) sends its own words, 4:30, as the user's answer: offer 2 to 4 of one to three words when you ask something with a few clear answers",
+  timer: "[Pasta](timer:600) starts a timer of 600 seconds",
+  tel: "[Dr. Lee](tel:+15550100) calls that number",
+  geo: "[Corner Bakery](geo:0,0?q=Corner%20Bakery%2C%20Main%20St) opens the map there",
+};
+
+function buttonsPrompt(shows: string[]): string[] {
+  const has = Object.keys(BUTTON_USE).filter((k) => shows.includes(k));
+  if (!has.length) return [];
+  return [
+    `You can offer buttons: put links like these alone on a line of their own, after a blank line. ${has.map((k) => BUTTON_USE[k]).join("; ")}. ` +
+      "Buttons are not read aloud, so your sentences must make sense without them. Nothing happens until the user taps, so never say it's done. Use a number or place only when you know it.",
+  ];
 }
 
 /** Tells an agent that reads files itself where they are. */

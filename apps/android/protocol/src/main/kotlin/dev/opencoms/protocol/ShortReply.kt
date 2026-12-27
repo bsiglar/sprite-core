@@ -82,7 +82,7 @@ private val MdBlock.plain: String
         is MdBlock.Quote -> spans.plain
         is MdBlock.Code -> text
         is MdBlock.Table -> rows.joinToString(" ") { r -> r.joinToString(" ") { it.plain } }
-        MdBlock.Rule -> ""
+        MdBlock.Rule, is MdBlock.Buttons -> ""
     }
 
 private val List<Span>.plain: String get() = joinToString("") { it.text }
