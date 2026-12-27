@@ -731,4 +731,3 @@ private fun openWatchCompanion(context: Context) {
         ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=wear%20os%20companion"))
     runCatching { context.startActivity(launch) }
 }
-

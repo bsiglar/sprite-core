@@ -512,7 +512,7 @@ class WatchHub(private val context: Context) {
         readHere(opened.mapNotNull { it.id })
         NotificationManagerCompat.from(context).cancel(agent.hashCode())
         val body = last.takeIf { it.spoken.isNotBlank() } ?: return
-        speaker.speak(body, Cast.byId(agent), agent = agent)
+        say(body, agent, false, 0)
     }
 
     private fun buzz() {

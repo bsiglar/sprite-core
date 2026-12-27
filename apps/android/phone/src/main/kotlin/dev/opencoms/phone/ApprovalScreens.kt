@@ -65,7 +65,7 @@ private fun now(): Long {
     return now
 }
 
-/** In the agent's chat: who asks, for whom, and what. Long ones are read on their own page before they can be allowed. */
+/** In the agent's chat: who asks, for whom, and what. A long one is cut short, with all of it a tap away. */
 @Composable
 internal fun ApprovalCard(a: Approval, sending: String?, onRead: () -> Unit, onLess: (() -> Unit)? = null, onAnswer: (Boolean) -> Unit) {
     if (!a.isOpen) {
@@ -85,8 +85,11 @@ internal fun ApprovalCard(a: Approval, sending: String?, onRead: () -> Unit, onL
         if (a.text?.contains(a.summary) == false) Text(a.summary, color = Muted, fontSize = 14.sp, lineHeight = 19.sp, maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         Text(a.text ?: a.summary, color = Ink, fontSize = 15.sp, lineHeight = 21.sp, maxLines = if (whole) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(14.dp))
-        if (whole) Answers(a, sending, ready = true, onAnswer) else PlainButton("Read all", Ink, Hairline, Modifier.fillMaxWidth(), onClick = onRead)
+        if (whole) Spacer(Modifier.height(14.dp))
+        else Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onRead), contentAlignment = Alignment.CenterStart) {
+            Text("Read all", color = Brand, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Answers(a, sending, onAnswer)
         if (onLess != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QuietButton("Ask me less", onClick = onLess) }
     }
 }
@@ -109,22 +112,13 @@ internal fun ApprovalBanner(open: List<Approval>, onRead: (Approval) -> Unit) {
     }
 }
 
-/** Everything that will be sent. Allow works once the end has been on screen. */
+/** Everything that will be sent, with the answers always in reach. */
 @Composable
 internal fun ApprovalPage(a: Approval, sending: String?, onBack: () -> Unit, onAnswer: (Boolean) -> Unit) {
     BackHandler(onBack = onBack)
-    val scroll = rememberScrollState()
-    // maxValue is only known after the first layout
-    var laidOut by remember(a.seen) { mutableStateOf(false) }
-    var read by remember(a.seen) { mutableStateOf(false) }
-    LaunchedEffect(a.seen) {
-        delay(50)
-        laidOut = true
-    }
-    if (laidOut && scroll.value >= scroll.maxValue - 8) LaunchedEffect(a.seen) { read = true }
     Column(Modifier.fillMaxSize()) {
         TopBar("${a.agentName} needs your OK", left = { BackButton(onBack) })
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 16.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
             Text(a.title, color = Ink, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
             recipients(a)?.let { To(it) }
             Spacer(Modifier.height(16.dp))
@@ -141,13 +135,12 @@ internal fun ApprovalPage(a: Approval, sending: String?, onBack: () -> Unit, onA
                 when {
                     !a.isOpen -> outcome(a)
                     !a.canAllow -> "Can't show all of it"
-                    !read -> "Scroll to the end"
                     else -> timeLeft(a, now())
                 },
                 color = Muted, fontSize = 14.sp,
             )
             Spacer(Modifier.height(10.dp))
-            if (a.isOpen) Answers(a, sending, read, onAnswer) else BigButton("Done", onClick = onBack)
+            if (a.isOpen) Answers(a, sending, onAnswer) else BigButton("Done", onClick = onBack)
         }
     }
 }
@@ -158,11 +151,11 @@ private fun To(names: String, maxLines: Int = Int.MAX_VALUE) {
 }
 
 @Composable
-private fun Answers(a: Approval, sending: String?, ready: Boolean, onAnswer: (Boolean) -> Unit) {
+private fun Answers(a: Approval, sending: String?, onAnswer: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PlainButton(if (sending == ApprovalActions.DENY) "Denying…" else "Deny", Ink, Hairline, Modifier.weight(1f), sending == null) { onAnswer(false) }
         if (a.canAllow) {
-            PlainButton(if (sending == ApprovalActions.ALLOW) "Allowing…" else "Allow", Bg, Good, Modifier.weight(1f), ready && sending == null) { onAnswer(true) }
+            PlainButton(if (sending == ApprovalActions.ALLOW) "Allowing…" else "Allow", Bg, Good, Modifier.weight(1f), sending == null) { onAnswer(true) }
         }
     }
 }

@@ -113,8 +113,12 @@ export interface Segment {
 export const FILE_KINDS = ["image", "video", "audio", "file"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
+/** Addresses of the buttons an answer can hold, such as [4:30](reply:). SPEC.md, "Buttons". */
+export const BUTTONS = ["reply", "timer", "tel", "geo"] as const;
+export type ButtonKind = (typeof BUTTONS)[number];
+
 /** What a device can say it shows, in msg.user `shows`. */
-export const SHOWS = ["markdown", ...FILE_KINDS] as const;
+export const SHOWS = ["markdown", ...FILE_KINDS, ...BUTTONS] as const;
 
 /**
  * Something sent along with a message. A file's contents are never in here: the

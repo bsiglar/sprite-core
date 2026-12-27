@@ -40,8 +40,7 @@ Agents: `claude chatgpt codex gemini grok copilot openrouter openclaw hermes oll
 | page `{ type: 'recorder' }`, `{ type: 'settings', version, offer, busy }` | |
 | page `{ type: 'messages', from: [{ agent, count, shown }] }` | The first page while messages wait. |
 | `count`, `replied: { agent, shown }`, `volume: 0.6` | On top of a page |
-| `ask: { from, title, to, about, text, scroll, shown }` | A request. Buttons `allow` and `deny` are at `scroll: 1` |
-| `ask: { whole: true, agent, from, title, to, text, cut, note, shown }` | The same from app 0.1.838 on: all on one screen, with the buttons side by side |
+| `ask: { from, title, to, about, text, scroll, shown }` | A request, with `allow` and `deny` always in place. A long one ends in "Read all" (`read`); with `scroll` above 0, or `reading: true`, all of it moves behind the buttons. `agent` = whose logo, if not the page's. `badge: false` leaves it out |
 | `recording: { seconds, marks, paused, stopping, dim }` | The recording screen |
 | `asleep: { agent, note }` | The wrist is turned away |
 

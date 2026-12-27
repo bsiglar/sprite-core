@@ -32,7 +32,7 @@ const PICTURES = {
 };
 
 const said = "What's left on my calendar today?", told = "Two things left today: a dentist visit at 3, and dinner with Sam at 7.";
-const mail = { whole: true, from: "Mail", title: "Send an email", to: "sam@example.com", text: "Hi Sam, still on for Saturday at 9? I'll bring the coffee." };
+const mail = { agent: "openclaw", badge: !!logos, from: "Mail", title: "Send an email", to: "sam@example.com", text: "Hi Sam, still on for Saturday at 9? I'll bring the coffee." };
 const ramp = (t, from, len) => Math.min(1, Math.max(0, (t - from) / len));
 const smooth = (k) => k * k * (3 - 2 * k);
 // Seconds, then what the watch shows and the words next to it at each moment.

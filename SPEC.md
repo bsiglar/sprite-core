@@ -45,7 +45,7 @@ A pager / walkie-talkie for your AI agents, on your watch.
 
 | Component | Path | Tech | Job |
 |---|---|---|---|
-| protocol | `packages/protocol` | TypeScript + JSON Schema (`apps/android/protocol` is the Kotlin copy, kept in step by hand and tested with the same fixtures) | The envelope and message types below. Single source of truth. |
+| protocol | `packages/protocol` | TypeScript + JSON Schema (`apps/android/protocol` is the Kotlin copy, kept in step by hand and tested with the same fixtures; `apps/apple/OpenComsKit` is the Swift one) | The envelope and message types below. Single source of truth. |
 | relay | `packages/relay` | TypeScript (Node, deployable to Fly/Cloudflare; self-hostable via Docker) | Mailbox per paired user, end-to-end encrypted envelopes, FCM push, remote MCP endpoint. Never sees plaintext or provider credentials. |
 | bridge | `packages/bridge` | TypeScript, published as `npx opencoms` | Runs next to your agents. Connects out to the relay (no open ports). Adapters per agent. Local MCP server. Pairing QR. |
 | android | `apps/android` | Kotlin, Gradle, one project with `phone` and `wear` modules sharing the package name `dev.opencoms` | Phone: pairing, inbox, history, TTS, settings, FCM. Watch: character carousel, hold-to-talk, inbox, playback, notifications, tile/complication. |
@@ -106,7 +106,7 @@ All traffic is JSON **envelopes**. Between devices and bridge, `body` is end-to-
 
 Rules
 - Every `msg.user` gets a `status: received` within 1 s or the device shows "agent offline" and keeps it queued.
-- The header is readable to the relay but not changeable. `v`, `id`, `pair`, `from` and `type` are associated data of the encrypted body, and `h` in the body proves `agent`, `thread` and `ts` (packages/relay/README.md). A receiver drops a message whose proof is wrong. Versions before `h` send none, so a body without it counts until that side has sent its first one with `h`; from then on, and until the next pairing, it is dropped too. Only `setup.*` still counts without, because it names no agent and is how the phone updates a computer that went back to an older version. Messages to and from a connector agent have no such proof: the relay reads or writes those itself.
+- The header is readable to the relay but not changeable. `v`, `id`, `pair`, `from` and `type` are associated data of the encrypted body, and `h` in the body proves `agent`, `thread` and `ts` (packages/relay/README.md). A receiver drops a message whose proof is wrong. A sender of `h` also ends the encrypted text with a line break, so a receiver that finds the line break but no `h` knows that the proof was taken off, and drops the message. Versions before `h` send neither, so a body without it counts until that side has sent its first one with `h`; from then on, and until the next pairing, it is dropped too. Only `setup.*` still counts without, because it names no agent and is how the phone updates a computer that went back to an older version. Messages to and from a connector agent have no such proof: the relay reads or writes those itself.
 - `wake: true` asks the relay to wake a phone that isn't listening. The bridge sets it only on something the person should see now (a finished answer, a question, a new request for their OK), because Google slows down an app whose urgent pushes show nothing. The push itself says only that there is mail. `wake` isn't encrypted or authenticated, so it must never decide anything but whether to push. The relay also wakes for `msg.agent` and `ask` without it, for older bridges.
 - `urgent` on a `msg.agent` says in at most 80 characters why it can't wait. The phone then rings like a call, with Answer and Later, but only for agents the person has allowed to, at most 3 times in 24 hours and at least 10 minutes apart, whoever sends. The phone enforces that. Otherwise, and on a phone that doesn't know `urgent`, it is a normal message. The sender may count too, so that it can tell the agent. The phone passes `urgent` to the watch only when it rings itself. Answer or Later on either of them stops the other with `urgent.stop`.
 - `msg.read` names messages by the envelope `id` they had between phone and watch, 200 at most, so the phone passes a message on to the watch under the id it keeps it by. The receiver stops showing them as new and takes down their notifications. It may come twice, before the message itself, or for messages the receiver never had, which it ignores. The phone repeats the latest ones when a watch asks for the agents, because the watch may have been out of reach. It never goes to the relay.
@@ -140,6 +140,16 @@ Rules
 - `file.get` works only for an `id` the other side offered. It can't name a path, and a received `name` is a label, never a path.
 - The watch shows and reads aloud only the first sentences of `segments` (3 at most, about 20 seconds); all of `text` is one tap away there and always in the phone's chat. The bridge tells every agent so in its standing instructions, through the agent's own option for instructions where it has one, not inside the person's message: result first in 1 to 3 spoken sentences, a decision as one question, details below, and nothing less done than at a desk.
 - `shows` says what the device can show in the reply: `markdown` and attachment kinds. Only then is `msg.agent.text` markdown, with its line breaks. `segments` is what's read aloud: the plain opening, up to the first heading, list, table, code block or picture.
+- **Buttons:** a line of markdown that holds only links to these addresses is a row of buttons. `shows` names the ones the device has: `reply`, `timer`, `tel`, `geo`. A bridge asks for no others, and leaves such a line out of `segments`, because nobody wants to hear it.
+
+  | Button | A tap |
+  |---|---|
+  | `[4:30](reply:)` | sends its own label as the person's next message |
+  | `[Pasta](timer:600)` | starts a timer of that many seconds, 1 to 86400 |
+  | `[Dr. Lee](tel:+15550100)` | opens the dialer with the number filled in |
+  | `[Corner Bakery](geo:0,0?q=Corner%20Bakery%2C%20Main%20St)` | opens the map there |
+
+  Nothing happens without a tap. The device shows the time, number or place it will use next to the label, because an answer can carry text the agent read somewhere else. A device that doesn't know an address shows the label as plain text, and never opens any other kind of address.
 - Pictures on the web arrive as links the person can tap. A device never loads one by itself, because an address can carry private text away.
 
 ## 4. Integrations (many paths, side by side)

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Text
 import dev.opencoms.protocol.Brands
 import dev.opencoms.protocol.MsgAgentBody
+import dev.opencoms.ui.NameTag
 import kotlinx.serialization.Serializable
 import kotlin.math.cos
 import kotlin.math.sin
@@ -79,6 +80,8 @@ internal fun MessagesPage(from: List<Pair<Contact, Int>>, onOpen: (Contact) -> U
                     Box(Modifier.fillMaxSize().padding(size * 0.03f).clip(CircleShape).background(Color(0xFF181D25))) { LogoFace(Brands.of(contact.kind, contact.name), size) }
                     // keeps dark logos visible on black
                     Box(Modifier.fillMaxSize().padding(size * 0.03f).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape))
+                    // Without the names below, the tag tells them apart.
+                    if (from.size > 4) NameTag(Brands.of(contact.kind, contact.name), 8.dp, Modifier.align(Alignment.BottomCenter))
                     Box(Modifier.align(Alignment.TopEnd)) { CountBadge(count, (d * 0.105f).coerceAtMost(size * 0.42f)) }
                 }
                 // Two agents can share a logo. With more of them there's no room for names.
