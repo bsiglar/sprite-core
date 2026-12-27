@@ -31,8 +31,8 @@ afterEach(async () => {
 
 it("the phone can set up exactly the AIs whose plan can be linked and the local agents, as the protocol says", async () => {
   expect(ACCOUNTS.filter((a) => a.planLink || a.local).map((a) => a.id)).toEqual([...SETUP_VENDORS]);
-  // The protocol lands first: it already has opencode and kimi. Back to toEqual([...SETUP_VENDORS]) once the bridge links them.
-  expect((await import(protocol("src/types.ts"))).SETUP_VENDORS.filter((v: string) => !["opencode", "kimi"].includes(v))).toEqual([...SETUP_VENDORS]);
+  // The protocol lands first: it already has these three. Each leaves this list when the bridge can link it.
+  expect((await import(protocol("src/types.ts"))).SETUP_VENDORS.filter((v: string) => !["opencode", "kimi", "microsoft365"].includes(v))).toEqual([...SETUP_VENDORS]);
 });
 
 it("finds an AI by its company's name too", () => {
