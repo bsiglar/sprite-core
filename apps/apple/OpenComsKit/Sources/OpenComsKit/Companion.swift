@@ -292,7 +292,7 @@ public final class Companion {
 
     // MARK: Hearing
 
-    func receive(_ e: Envelope) {
+    @_spi(Tests) public func receive(_ e: Envelope) {
         do {
             switch e.type {
             case MessageType.agentsListResult:

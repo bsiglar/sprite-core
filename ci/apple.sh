@@ -10,7 +10,24 @@ if [ "${1:-}" = app ]; then
   xcrun simctl bootstatus "$id" -b >/dev/null
   xcrun simctl install "$id" "$app"
   bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-  SIMCTL_CHILD_OPENCOMS_LINK=$OPENCOMS_LINK SIMCTL_CHILD_OPENCOMS_SAY="Hello from $shot" xcrun simctl launch "$id" "$bundle"
+  picture() {
+    xcrun simctl io "$id" screenshot "/tmp/$1.png" >/dev/null
+    sips -Z 1100 "/tmp/$1.png" >/dev/null
+    echo "SHOT-BEGIN $1.png"; base64 -b 2000 -i "/tmp/$1.png"; echo "SHOT-END"
+  }
+  xcrun simctl launch "$id" "$bundle"
+  sleep 8
+  picture "$shot-connect"
+  said=$'Hello from '$shot$'\n\n## A list\n- **bold** and `code`\n- [a link](https://example.com)\n\n```\nlet answer = 42\n```'
+  export SIMCTL_CHILD_OPENCOMS_LINK=$OPENCOMS_LINK SIMCTL_CHILD_OPENCOMS_SAY=$said
+  SIMCTL_CHILD_OPENCOMS_REQUEST=$(python3 -c '
+import json, time
+now = int(time.time() * 1000)
+text = "mkdir -p notes\n" + "\n".join(f"echo line {n} >> notes/list.txt" for n in range(1, 13))
+request = dict(id="r1", seen="s1", agent="echo", agentName="Echo", title="Run a command", summary="Write a list to notes/list.txt", text=text, expiresAt=now + 300000, canAllow=True, state="open")
+print(json.dumps({"v": 0, "id": "01HZZZZZZZZZZZZZZZZZZZZZZZ", "ts": now, "pair": "p", "from": "bridge", "type": "approvals.state", "body": {"session": "a", "access": "on", "items": [request]}}))')
+  export SIMCTL_CHILD_OPENCOMS_REQUEST
+  xcrun simctl launch --terminate-running-process "$id" "$bundle"
   chats="$(xcrun simctl get_app_container "$id" "$bundle" data)/Library/Application Support/OpenComs/chats.json"
   ok=1
   for _ in $(seq 60); do
@@ -21,10 +38,8 @@ items = json.load(open(sys.argv[1]))["items"]
 sys.exit(not any(not i["mine"] and sys.argv[2] in i["text"] for i in items))' "$chats" "Hello from $shot" 2>/dev/null && { ok=0; break; }
     sleep 1
   done
-  sleep 2
-  xcrun simctl io "$id" screenshot "/tmp/$shot.png" >/dev/null
-  sips -Z 1100 "/tmp/$shot.png" >/dev/null
-  echo "SHOT-BEGIN $shot.png"; base64 -b 2000 -i "/tmp/$shot.png"; echo "SHOT-END"
+  sleep 3
+  picture "$shot-chat"
   xcrun simctl shutdown "$id"
   [ $ok = 0 ] || echo "::error title=No answer::The app on $shot paired or talked without an answer from the computer program"
   exit $ok

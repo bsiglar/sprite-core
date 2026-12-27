@@ -67,6 +67,10 @@ struct OpenComsApp: App {
         while !companion.contacts.contains(where: { $0.id == "echo" }) { try? await Task.sleep(for: .milliseconds(200)) }
         companion.showing = "echo"
         companion.send(said, to: "echo")
+        // A request for a picture of it: the echo agent never asks for anything.
+        guard let request = ProcessInfo.processInfo.environment["OPENCOMS_REQUEST"] else { return }
+        while companion.items.last?.mine != false { try? await Task.sleep(for: .milliseconds(200)) }
+        if let e = try? JSONDecoder().decode(Envelope.self, from: Data(request.utf8)) { companion.receive(e) }
     }
     #endif
 }
