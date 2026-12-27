@@ -58,6 +58,19 @@ For something big, open an issue first so we agree on it before you build it. A 
 
 Written with an AI? Fine, just check it yourself first. Point your agent at [AGENTS.md](AGENTS.md).
 
+## Add an agent
+
+Ideas are in the [README](README.md#ais-you-could-add). First check that the company lets other apps use its plan, and link the page that says so in your pull request. We only run the company's own, unmodified tool, signed in by the person; [docs/subscriptions.md](docs/subscriptions.md) has the rule and what we found so far.
+
+1. **Protocol.** If people should link it from the phone, its id goes into the protocol first, in its own pull request.
+2. **Computer.** If its tool speaks the [Agent Client Protocol](https://agentclientprotocol.com), it's one small block in `packages/bridge/src/adapters/acp-agents.ts`: copy Kimi Code's. Otherwise write an adapter next to it (interface in `types.ts`). List it in `index.ts`, and add how it is installed and signed in to `packages/bridge/src/accounts/`.
+3. **Asking first.** Before it runs a command or changes a file, it must ask on the phone, and a "no" must stop it. Try this with the real tool: some never ask, or let the person's own settings skip it.
+4. **Tests** with a fake version of the tool, like `packages/bridge/test/acp-agents.test.ts`.
+5. **Phone.** Its entry in `Vendors.kt`, and its badge (["Adding an agent"](characters/README.md#adding-an-agent)).
+6. **Docs.** Its row in `packages/bridge/README.md` and in `docs/subscriptions.md`, and take it off the README's list.
+
+Say in the pull request whether you tried it with a real account. If you can't do the phone part, send the rest and say so.
+
 ## Test the apps
 
 Install the newest build ([docs/INSTALL.md](docs/INSTALL.md)), use it, and [report what goes wrong](https://github.com/tylerwarburton/sprite-core/issues/new/choose). The version is at the top of each app. Reports are public: leave out private messages, keys and pairing links.
