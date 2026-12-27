@@ -38,7 +38,7 @@ export const screens = ctx => {
     job: (sent, answered, t) => phone({ screen: 'home', t, agent: 'claude', typing: sent >= 1 && !answered, chat: [{ me: true, text: 'Check all 14 pages of the report and fix the charts.', shown: sent }] }),
     inbox: (open, first, second, t) => phone({
       screen: 'inbox', t, k: open, from: { screen: 'home', agent: 'claude', typing: true, chat: [{ me: true, text: 'Check all 14 pages of the report and fix the charts.' }] },
-      days: [{ day: 'Today', mail: [{ agent: 'chatgpt', text: 'I found three. The 2019 is the best deal.', time: '9:41 PM', shown: second }, { agent: 'claude', text: 'The report is ready. I fixed the two broken charts.', time: '9:40 PM', shown: first }].filter(m => m.shown > 0) }, { day: 'Yesterday', mail: [{ agent: 'openclaw', text: 'Backups ran fine this week.', time: '6:12 PM', read: true }] }],
+      days: [{ day: 'Today', mail: [{ agent: 'chatgpt', text: 'I found three. The 2019 is the best deal.', time: '9:41 PM', shown: second }, { agent: 'claude', text: 'The report is ready. I fixed the two broken charts.', time: '9:40 PM', shown: first }].filter(m => m.shown > .05) }, { day: 'Yesterday', mail: [{ agent: 'openclaw', text: 'Backups ran fine this week.', time: '6:12 PM', read: true }] }].filter(d => d.mail.length),
     }),
     /** `near` 0 to 1: the camera finds the code. */
     scan: near => phone({ screen: 'scanner', found: near > .95 ? 1 : 0, camera: (x, w, h) => { x.fillStyle = '#1B2532'; x.fillRect(0, 0, w, h); x.translate(w / 2 + (1 - near) * 70, h * .44 + (1 - near) * 60); x.rotate((1 - near) * .22); x.fillStyle = '#0B0F15'; x.fillRect(-w, -190, w * 2, 380); code(x, 0, 0, 120 + 40 * near); } }),

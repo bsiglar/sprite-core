@@ -9,9 +9,9 @@ const FOV = 20, WATCH = 4.7, PHONE = 16, LAPTOP = 32;
 /** The kit's watch in each video, dressed differently. */
 const LOOKS = {
   dial: { model: 'classic', metal: 'silver', band: '#20252D' },
-  talk: { model: 'classic', metal: 'graphite', band: '#B24A30' },
-  allow: { model: 'classic', metal: 'silver', band: '#D09A00' },
-  record: { model: 'classic', metal: 'graphite', band: '#A9ADB4' },
+  talk: { model: 'slim', metal: 'graphite', band: '#E07A5F' },
+  allow: { model: 'pebble', metal: 'silver', band: '#FFCA25' },
+  record: { model: 'slim', metal: 'silver', band: '#E4E7EC' },
 };
 
 // The hand comes in from the lower right, so it hides little of the screen.
@@ -29,7 +29,7 @@ export async function makeDevices(S, { logos }) {
     const z = size * H / (2 * tan * px), u = 2 * tan * z / H;
     o.visible = px > 2; o.position.set((x - W / 2) * u, (H / 2 - y) * u, -z); o.rotation.set(rx, ry, rz); o.updateMatrixWorld(true);
   };
-  const finger = add(makeFinger({ skin: '#8A4F33' }));
+  const finger = add(makeFinger());
   /** The hand comes from the lower right and leaves the same way. */
   const aside = k => { finger.position.x += k * 7; finger.position.y -= k * 8; };
   /** The finger's soft shadow on the glass. It gathers as the finger comes down. */
