@@ -22,7 +22,9 @@ import dev.opencoms.protocol.Attachment
 import dev.opencoms.protocol.Brands
 import dev.opencoms.protocol.Emotions
 import dev.opencoms.protocol.ModelsStateBody
+import dev.opencoms.protocol.MsgAgentBody
 import dev.opencoms.protocol.Recording
+import dev.opencoms.protocol.Segment
 import dev.opencoms.protocol.SetupStateBody
 import dev.opencoms.protocol.SetupVendorInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,6 +96,10 @@ class StorePicturesTest {
         return ChatItem("s${next++}", "pc:$agent", false, r.text, "computer", reply = r, attachments = files)
     }
 
+    /** With a table or other formatting, which a spoken reply doesn't keep. */
+    private fun written(agent: String, md: String) =
+        ChatItem("s${next++}", "pc:$agent", false, md, "computer", reply = MsgAgentBody(md, listOf(Segment("Here you go.")), summary = "Here you go."))
+
     @Test fun chat() {
         force(hub.inbox, "_chats", listOf(
             said("claude-code", "What's left on my calendar today?", "watch"),
@@ -110,13 +116,14 @@ class StorePicturesTest {
     @Test fun inbox() {
         fun left(agent: String, text: String, kind: InboxKind, ts: Long, unread: Boolean, ask: AskBody? = null) =
             hub.inbox.add(ChatItem("i${next++}", "pc:$agent", false, text, "computer", ts = ts, kind = kind, reply = Emotions.reply(text), ask = ask), unread)
+        show(); press("Inbox") // first, or the chat behind it would count as reading Claude's messages
         val hotel = "The hotel wants an answer today. Should I book it?"
         left("openclaw", "Backups ran fine this week.", InboxKind.NOTE, at(18, 5, 1), false)
         left("chatgpt", "Your trip plan is ready: four days, two museums a day, and one free afternoon.", InboxKind.TASK_DONE, at(16, 40, 1), false)
         left("claude-code", "The report is ready. I checked all 14 pages and fixed the two broken charts.", InboxKind.TASK_DONE, at(9, 12), true)
         left("grok-build", "Rain starts at 4 today. Take the early train.", InboxKind.NOTE, at(9, 30), true)
         left("claude-code", hotel, InboxKind.QUESTION, at(9, 41), true, AskBody("q_1", hotel, listOf("Book it", "Not yet"), false, System.currentTimeMillis() + 24 * 3_600_000L))
-        show(); press("Inbox"); shot("inbox")
+        settle(); shot("inbox")
         rule.onNodeWithText(hotel).assertExists()
     }
 
@@ -156,7 +163,7 @@ class StorePicturesTest {
     @Test fun files() {
         force(hub.inbox, "_chats", listOf(
             said("claude-code", "What else would grow here?", files = listOf(balcony())),
-            answer("claude-code", "**Three that like the sun**\n\n| Plant | Water | Height |\n|---|---|---|\n| Lavender | Weekly | 50 cm |\n| Rosemary | Weekly | 80 cm |\n| Olive | Monthly | 150 cm |\n\nStart with lavender. It's the *easiest* one."),
+            written("claude-code", "**Three that like the sun**\n\n| Plant | Water | Height |\n|---|---|---|\n| Lavender | Weekly | 50 cm |\n| Rosemary | Weekly | 80 cm |\n| Olive | Monthly | 150 cm |\n\nStart with lavender. It's the *easiest* one."),
         ))
         show(); shot("files")
         rule.onNodeWithText("Lavender").assertExists()
@@ -199,6 +206,7 @@ class StorePicturesTest {
 
     @Test fun setup() {
         force(hub, "_onboarded", false)
+        force(hub, "_agents", emptyList<AgentInfo>())
         show(); tap("Get started"); tap("Claude"); tap("ChatGPT"); shot("pick")
         tap("Continue"); tap("Claude"); tap("Use my Claude plan"); shot("command")
         rule.onNodeWithText("npx opencoms").assertExists()
