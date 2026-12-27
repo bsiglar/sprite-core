@@ -1,0 +1,3 @@
+opencode-logo-dark.svg
+  url:  https://opencode.ai/brand/files/opencode-logo-dark.svg
+  page: https://opencode.ai/brand

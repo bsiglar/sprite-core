@@ -1,0 +1,6 @@
+copilot-app-icon-512.png
+  url:  https://play-lh.googleusercontent.com/LO0qJeIk4uKo6HJB5fkMpipB9x4BedNr0YegnCJKOxsX8SNZIoY-NC8-KL-cLQyUgmmKFyZRa0cdyaNkDsyBveg=s512
+  page: https://play.google.com/store/apps/details?id=com.microsoft.office.officehubrow (Microsoft's own listing of the Microsoft Copilot app)
+copilot-studio.ico (original name favicon.ico)
+  url:  https://copilotstudio.microsoft.com/favicon.ico
+  page: https://copilotstudio.microsoft.com (site icon)
