@@ -96,3 +96,14 @@ it("hands on nothing that isn't an address", async () => {
   }
   expect(ran).toEqual([]);
 });
+
+it("says so when one may still have the address", async () => {
+  const { w } = world(["claude", "codex", "grok"]);
+  const said: Record<string, string> = { claude: "No user-scoped MCP server found with name: opencoms", codex: "config.toml is locked", grok: "" };
+  w.run = async (cmd) => ({ code: 1, stdout: "", stderr: said[cmd]! });
+  expect(await setReach(undefined, w)).toEqual([
+    { name: "Claude Code", ok: true, line: "Claude Code: wasn't connected" },
+    { name: "Codex and the ChatGPT desktop app", ok: false, line: "Codex and the ChatGPT desktop app: couldn't remove it (config.toml is locked)" },
+    { name: "Grok Build", ok: false, line: "Grok Build: couldn't remove it" },
+  ]);
+});

@@ -310,7 +310,6 @@ function startArgs(): string[] {
   ];
 }
 
-/** For a local agent that isn't at its usual place. The key is typed in, so it doesn't stay in the terminal's history. */
 /** Connects the person's other chats on this computer, or takes that back, and remembers which. */
 async function connectChats(on: boolean) {
   const p = loadConfig().pairing;
@@ -327,6 +326,7 @@ function connectedChats(): string[] | undefined {
   return reach && reach.pair === pairing?.pair ? reach.agents : undefined;
 }
 
+/** For a local agent that isn't at its usual place. The key is typed in, so it doesn't stay in the terminal's history. */
 async function saveAddress(vendor: string, url: string): Promise<boolean> {
   const id = accountById(vendor)?.id;
   if (!id || !isLocalAgent(id) || !/^https?:\/\/./i.test(url)) return false;

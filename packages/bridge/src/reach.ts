@@ -90,7 +90,14 @@ export async function setReach(url: string | undefined, w: ReachWorld = realWorl
     const done = (ok: boolean, what: string) => void lines.push({ name: t.name, ok, line: `${t.name}: ${what}` });
     try {
       // Also before adding: the address may have been replaced, and a second one of the same name is refused.
-      const gone = t.remove ? (await w.run(t.cmd, t.remove).catch(() => undefined))?.code === 0 : !url && (await inFile(t.file!(), undefined, w));
+      let gone = false;
+      if (t.remove) {
+        const r = await w.run(t.cmd, t.remove).catch((e: Error) => ({ code: 1, stdout: "", stderr: e.message }));
+        gone = r.code === 0;
+        // Each says in its own words that there was nothing to remove. Anything else, and it may still have the address.
+        const said = `${r.stderr}\n${r.stdout}`.trim();
+        if (!url && !gone && !/\bno\b.*\bserver\b|not found/i.test(said)) throw new Error(said);
+      } else if (!url) gone = await inFile(t.file!(), undefined, w);
       if (!url) {
         done(true, gone ? "removed" : "wasn't connected");
         continue;
