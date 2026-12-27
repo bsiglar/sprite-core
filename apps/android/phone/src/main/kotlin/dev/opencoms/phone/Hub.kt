@@ -237,12 +237,14 @@ class Hub(private val context: Context) {
             if (relayAgents.any { it.vendor == v.id && it.auth == "subscription" }) continue
             out += Contact(v.id, v.name, v.id, "API key · ${c.model}")
         }
+        val setup = computer.state.value
+        val pc = setup?.computer ?: "your computer"
         for (a in relayAgents) {
             val brandKey = a.vendor ?: a.id
             val detail = when (a.auth) {
                 "subscription" -> "your subscription"
-                "api-key" -> "API key on your computer"
-                else -> "on your computer"
+                "api-key" -> "API key on $pc"
+                else -> Places.short(Places.of(setup, a.vendor), pc)
             }
             // One OpenClaw can run several agents, so those go by their own names.
             val name = if (a.kind == Vendors.openclaw.id) a.name else Vendors.byId(brandKey)?.name ?: Brands.of(brandKey, a.name).name
@@ -291,7 +293,7 @@ class Hub(private val context: Context) {
             else -> Problems.Way.ON_COMPUTER
         }
         val vendor = c?.kind ?: contactId.removePrefix(PC)
-        return Problems.of(vendor, c?.name ?: Brands.of(vendor).name, raw, way)
+        return Problems.of(vendor, c?.name ?: Brands.of(vendor).name, raw, way).on(computer.state.value?.computer)
     }
 
     /** Setup of the paired computer, run from here. */
@@ -389,9 +391,6 @@ class Hub(private val context: Context) {
         val known = _agents.value.filter { who.isNotEmpty() && (it.id == who || it.vendor == who || it.kind == who) }
         return PC + ((known.firstOrNull { it.id == who || it.primary == true } ?: known.firstOrNull())?.id ?: agentId)
     }
-
-    fun brainLabel(characterId: String): String =
-        relayAgentFor(characterId)?.let { "on your computer" } ?: backendFor(characterId).label
 
     private fun onRelayEnvelope(env: Envelope) {
         if (env.from == Senders.BRIDGE) computer.onHeard()

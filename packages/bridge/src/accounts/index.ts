@@ -4,6 +4,7 @@ import { copilotAccount, grokAccount, type ToolAccount } from "../usage.js";
 import { loadConfig } from "../config.js";
 import { chatGptLinked } from "./chatgpt-auth.js";
 import { localStatus, type LocalAgent } from "./local.js";
+import type { Place } from "./place.js";
 
 export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
 
@@ -17,6 +18,8 @@ export interface AccountStatus {
   problem?: string;
   /** the vendor's own tool says nobody is signed in (not just "couldn't tell") */
   signedOut?: boolean;
+  /** where an agent that runs by itself really is; left out when that isn't known */
+  runs?: Place;
   /** installed, but only a test message can tell whether it answers: nobody knows if someone is signed in, or if their plan is enough */
   unchecked?: boolean;
   /** someone is signed in, which doesn't yet mean their plan may be used */
@@ -200,17 +203,17 @@ export const ACCOUNTS: Account[] = [
     plans: "whatever your Hermes uses",
     planLink: false,
     local: true,
-    how: "Your own Hermes Agent on this computer, through its API server.",
+    how: "Your own Hermes Agent, on this computer or another, through its API server.",
     agents: ["hermes"],
     status: () => localStatus("hermes", loadConfig().agents),
   },
   {
     id: "ollama",
     name: "Ollama",
-    plans: "free, runs on this computer",
+    plans: "free, with models you run yourself",
     planLink: false,
     local: true,
-    how: "The models you downloaded in Ollama on this computer.",
+    how: "The models you downloaded in Ollama, on this computer or another.",
     agents: ["ollama"],
     status: () => localStatus("ollama", loadConfig().agents),
   },
@@ -218,10 +221,10 @@ export const ACCOUNTS: Account[] = [
     id: "lmstudio",
     aliases: ["lm-studio"],
     name: "LM Studio",
-    plans: "free, runs on this computer",
+    plans: "free, with models you run yourself",
     planLink: false,
     local: true,
-    how: "The models you downloaded in LM Studio on this computer, through its server.",
+    how: "The models you downloaded in LM Studio, on this computer or another, through its server.",
     agents: ["lmstudio"],
     status: () => localStatus("lmstudio", loadConfig().agents),
   },

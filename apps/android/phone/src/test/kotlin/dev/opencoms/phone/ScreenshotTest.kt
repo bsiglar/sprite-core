@@ -38,6 +38,7 @@ import dev.opencoms.protocol.AgentInfo
 import dev.opencoms.protocol.AgentModeInfo
 import dev.opencoms.protocol.AgentModel
 import dev.opencoms.protocol.AgentModels
+import dev.opencoms.protocol.AgentPlace
 import dev.opencoms.protocol.AgentTool
 import dev.opencoms.protocol.AgentTools
 import dev.opencoms.protocol.ModelsSetBody
@@ -349,9 +350,11 @@ class ScreenshotTest {
         press("Settings"); computer(); tap("OpenClaw"); shot("49-agent-models")
         rule.onNodeWithText("gpt-6.3-astra").assertExists()
         rule.onNodeWithText("Thinking: off").assertExists()
-        press("Back"); tap("Connection details"); shot("52-details-openclaw")
+        press("Back"); hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(SetupVendorInfo("openclaw", "linked", runs = AgentPlace("elsewhere", "home-server"))))); settle()
+        tap("Connection details"); shot("52-details-openclaw")
         rule.onNodeWithText("Mail").assertExists()
         rule.onNodeWithText("grok-4.7").assertExists()
+        rule.onNodeWithText("home-server").assertExists()
         hub.models.clear()
     }
 
@@ -364,13 +367,14 @@ class ScreenshotTest {
         show()
         fun now(job: SetupJob? = null, ollama: String = "off", vararg more: SetupVendorInfo) {
             hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", listOf(
-                SetupVendorInfo("claude", "linked"), SetupVendorInfo("openclaw", "not_installed"), SetupVendorInfo("hermes", "not_installed"), SetupVendorInfo("ollama", ollama),
+                SetupVendorInfo("claude", "linked"), SetupVendorInfo("openclaw", "not_installed"), SetupVendorInfo("hermes", "not_installed"), SetupVendorInfo("ollama", ollama, runs = AgentPlace("elsewhere", "home-server").takeIf { ollama != "not_installed" }),
             ) + more, job, startup = SetupStartup(false))); settle()
         }
         now()
         tap("Add agent"); shot("53-add-agent")
         rule.onNodeWithText("Claude").assertDoesNotExist()
-        rule.onNodeWithText("Found").assertExists()
+        rule.onNodeWithText("Found on home-server").assertExists()
+        rule.onAllNodesWithText("Not found on DESKTOP-1").assertCountEquals(2)
         // This computer never mentioned LM Studio, so it's too old for it.
         tap("LM Studio"); shot("54-update-for-agent")
         rule.onNodeWithText("Update your computer").assertExists()
@@ -384,6 +388,7 @@ class ScreenshotTest {
         force(hub, "_agents", hub.agents.value + AgentInfo("ollama", "Ollama", "ollama", "agent", true, "ollama", "local")); settle()
         hub.models.onState(ModelsStateBody("m_1", listOf(AgentModels("ollama", models = listOf(AgentModel("qwen3:8b", "qwen3:8b", isDefault = true), AgentModel("gpt-oss:20b", "gpt-oss:20b")))))); settle(); shot("57-ollama")
         rule.onNodeWithText("Ollama connected").assertExists()
+        rule.onNodeWithText("Runs on home-server, through DESKTOP-1").assertExists()
         rule.onNodeWithText("qwen3:8b").assertExists()
         tap("Done"); rule.onNodeWithText("Add agent").assertExists()
         press("Settings"); shot("58-settings-computer"); tap("DESKTOP-1"); shot("59-computer")
