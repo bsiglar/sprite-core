@@ -225,7 +225,7 @@ class ScreenshotTest {
         show(); shot("1-welcome")
         tap("Get started")
         rule.onNodeWithText("Which agents do you use?").assertExists()
-        rule.onAllNodesWithText("Your plan").assertCountEquals(4)
+        rule.onAllNodesWithText("Your plan").assertCountEquals(6)
         rule.onAllNodesWithText("Free API key").assertCountEquals(1)
         tap("Claude"); tap("ChatGPT"); shot("2-pick")
         tap("Continue"); shot("3-first")
