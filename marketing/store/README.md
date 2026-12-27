@@ -4,9 +4,9 @@ Makes the phone pictures, watch pictures and the wide banner for the store listi
 
 1. Push a branch. Its build takes the screens (`StorePicturesTest.kt` in the phone and watch apps, with made-up chats and letters instead of company logos) and prints them in its log.
 2. `npm install`, and once `npx playwright install chromium`. You also need `ffmpeg`, the `gh` command and the free [Inter](https://rsms.me/inter/) font.
-3. `node screens.js <CI run id>`, then `node make.js`. The pictures land in `out/`.
+3. `node screens.js <CI run id>` takes the screens, `python3 devices.py` puts them on the 3D devices (needs `pip install bpy pillow`, about a minute a picture), and `node make.js` adds the words. The pictures land in `out/`.
 
-Words, colors and which watch stands where: `pictures.json`. Chats: the two tests. The watches are our own drawings of no real model.
+Words, colors and which device stands where: `pictures.json`. Chats: the two tests. The devices come from [the 3D kit](../kit/README.md).
 
 ## Google Play's rules
 

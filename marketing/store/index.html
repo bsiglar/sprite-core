@@ -2,21 +2,13 @@
 <style>
 *{box-sizing:border-box;margin:0}body{background:#888}
 #p{position:relative;overflow:hidden;font-family:"Inter Display",Inter,sans-serif}
-.t{position:absolute;left:0;right:0;top:92px;text-align:center;font-weight:800;font-size:104px;line-height:1.04;letter-spacing:-3.5px;white-space:pre-line}
-.ph{position:absolute;background:#0b0e13;border-radius:86px;padding:14px;box-shadow:0 0 0 3px #39424f inset,0 40px 90px #0005,0 10px 24px #0003}
-.ph img{display:block;width:100%;border-radius:72px}
-.w{position:absolute;filter:drop-shadow(0 34px 34px #0007)}
-#f{position:relative;width:1024px;height:500px;overflow:hidden;background:#FFCA25;font-family:"Inter Display",Inter,sans-serif;color:#0D1117}
-</style><div id=p></div><script src=bundle.js></script>
+.t{position:absolute;left:0;right:0;top:84px;text-align:center;font-weight:800;font-size:104px;line-height:1.04;letter-spacing:-3.5px;white-space:pre-line}
+.d{position:absolute;inset:0;width:1080px;height:1920px;filter:drop-shadow(0 46px 40px #0005)}
+</style><div id=p></div>
 <script>
-const load=n=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(Error(n));i.src='screens/'+n+'.png'});
-async function phone(o,W,H){const s=W/1080,el=document.getElementById('p');el.style.cssText=`width:${W}px;height:${H}px;background:${o.bg};color:${o.ink}`;
- const im=await load(o.screen),top=372*s,h=H-top-44*s,w=(h-28)*im.width/im.height+28;
- const x=o.watch?70*s:(W-w)/2;
- el.innerHTML=`<div class=t></div><div class=ph style="left:${x}px;top:${top}px;width:${w}px"><img src="${im.src}"></div>`;
- el.querySelector('.t').textContent=o.title;el.querySelector('.t').style.cssText=`top:${88*s}px;font-size:${108*s}px`;
- if(o.watch){const q=o.watch,i=new Image;i.src=store.shoot(q.kind,await load(q.screen),q.ry);await i.decode();i.className='w';const k=q.w/560*s;i.style.cssText=`width:${1200*.6*k}px;left:${q.x*s-600*.6*k+40*s}px;top:${q.y*s-700*.6*k}px`;el.append(i)}
- await Promise.all([...el.querySelectorAll('img')].map(i=>i.decode()));await document.fonts.ready}
+async function phone(o){const el=document.getElementById('p');el.style.cssText=`width:1080px;height:1920px;background:${o.bg};color:#0D1117`;
+ el.innerHTML='<img class=d><div class=t></div>';el.querySelector('.t').textContent=o.title;
+ const i=el.querySelector('img');i.src='layers/'+o.name+'.png?'+Date.now();await i.decode();await document.fonts.ready}
 const AG=[['C','#E07A5F','#fff'],['GPT','#10A37F','#fff'],['Gr','#E9EBEF','#15161A'],['OC','#F2545B','#fff']];
 async function feature(){const el=document.getElementById('p');el.style.cssText='width:1024px;height:500px;background:#FFCA25;color:#0D1117';
  let h='<svg width=1024 height=500 style="position:absolute;inset:0">';
