@@ -40,6 +40,8 @@ export interface BridgeConfig {
   models?: Record<string, Choice>;
   /** set up with a version that starts out fast: until the person chooses, agents use the recommended model and little thinking */
   quick?: true;
+  /** the tools whose other chats may message the phone, by name (reach.ts), and the pairing whose address they have. Left out: that's off */
+  reach?: { pair: string; agents: string[] };
   /** this computer's key for answering OpenClaw's approval requests; there only while that's turned on */
   openclawKey?: string;
 }

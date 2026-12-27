@@ -14,7 +14,7 @@ import { ApprovalDesk } from "./approvals.js";
 import { OpenClawApprovals } from "./openclaw-approvals.js";
 import { Bridge, type BridgeOptions } from "./bridge.js";
 import { addInstallDirs, SetupHost } from "./setup.js";
-import { setReach } from "./reach.js";
+import { openPage, setReach } from "./reach.js";
 import { isRunning, takeOver } from "./single.js";
 import { findStartup } from "./startup.js";
 import { assignCharacters, defaultCharactersDir, loadCharacters } from "./characters.js";
@@ -57,7 +57,7 @@ Without the phone
   npx opencoms simulate <opencoms://pair?...>   Terminal stand-in for the phone app
   npx opencoms relay            Run a standalone relay (self-hosting)
   npx opencoms mcp-url          Print your personal MCP connector URL (--new replaces it)
-  npx opencoms reach on|off     Let your other Claude Code, Codex, ChatGPT desktop and Grok chats on this
+  npx opencoms reach on|off     Let your other chats with agents (Claude Code, Codex, Grok...) on this
                                 computer message you too. Run it again after replacing the address
   npx opencoms reset            Forget the pairing
 
@@ -270,9 +270,9 @@ async function main() {
       if (act !== "on" && act !== "off") return console.log("npx opencoms reach on    lets your other chats on this computer message you\nnpx opencoms reach off   takes that back");
       if (act === "on" && !cfg.pairing) return console.log("Not paired yet. Run `npx opencoms` first.");
       await addInstallDirs();
-      const lines = await setReach(act === "on" ? await agentAddress(cfg.pairing!) : undefined);
+      const lines = await connectChats(act === "on");
       for (const l of lines) console.log(l.line);
-      if (!lines.length) console.log("Found no Claude Code, Codex or Grok here.");
+      if (!lines.length) console.log("Found no agents here that can do this.");
       else if (act === "on") console.log("Start a new chat there and ask it: send me a test message with OpenComs.");
       if (lines.some((l) => !l.ok)) process.exitCode = 1;
       return;
@@ -311,6 +311,22 @@ function startArgs(): string[] {
 }
 
 /** For a local agent that isn't at its usual place. The key is typed in, so it doesn't stay in the terminal's history. */
+/** Connects the person's other chats on this computer, or takes that back, and remembers which. */
+async function connectChats(on: boolean) {
+  const p = loadConfig().pairing;
+  const lines = await setReach(on && p ? await agentAddress(p) : undefined);
+  // Connected now, or not taken out.
+  const agents = lines.filter((l) => l.ok === on).map((l) => l.name);
+  updateConfig((c) => (p && agents.length ? (c.reach = { pair: p.pair, agents }) : delete c.reach));
+  return lines;
+}
+
+/** An address from an earlier pairing is dead, so those don't count. */
+function connectedChats(): string[] | undefined {
+  const { reach, pairing } = loadConfig();
+  return reach && reach.pair === pairing?.pair ? reach.agents : undefined;
+}
+
 async function saveAddress(vendor: string, url: string): Promise<boolean> {
   const id = accountById(vendor)?.id;
   if (!id || !isLocalAgent(id) || !/^https?:\/\/./i.test(url)) return false;
@@ -473,6 +489,16 @@ async function start(cfg: BridgeConfig) {
   const starter = local ? undefined : findStartup(PACKAGE);
   const setup = new SetupHost({
     updater,
+    reach: {
+      agents: connectedChats,
+      set: async (on) => {
+        await addInstallDirs();
+        const failed = (await connectChats(on)).filter((l) => !l.ok).map((l) => l.line);
+        if (failed.length) return failed.join(". ");
+        return on && !connectedChats() ? "Found no agents there that can do this." : undefined;
+      },
+      page: async (vendor) => openPage(vendor, await agentAddress(loadConfig().pairing!)),
+    },
     startup: starter && { isOn: () => starter.isOn(), set: (on) => (on ? starter.turnOn(startArgs()) : starter.turnOff(background)) },
     allowed: () => secure && !!loadConfig().pairing?.verified,
     choices: () => loadConfig().accounts ?? {},
