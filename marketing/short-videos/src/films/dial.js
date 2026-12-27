@@ -1,5 +1,5 @@
 // "Turn the dial." Each click of the dial brings the next agent, and its name fills the picture.
-import { INK, WHT, back, clamp, ease, mix, out, part, spring } from '../stage.js';
+import { INK, WHT, back, clamp, ease, held, mix, out, part, spring } from '../stage.js';
 import { AGENTS } from '../screens.js';
 const CLICKS = [1.5, 2.25, 3, 3.5, 4];
 const BG = { claude: '#D9684A', chatgpt: '#0E8F6E', grok: '#4A5568', openclaw: '#C9343B', gemini: '#3E6FE0', copilot: '#5B4BC4' };
@@ -18,9 +18,9 @@ export default {
     w.place(S.cx, mix(S.H + S.d, S.cy, inn), S.d * hit, .1 + Math.sin(t * 1.7) * .03, -.2 + Math.sin(t * 1.3) * .1, 0);
     w.dial(turn);
     w.screen(A => A.face(last, a, n ? ease(clamp((t - at) / .3)) : 1));
-    // The hand takes hold of the dial, turns with every click and lets go.
-    const grip = back(part(t, .75, .5), .8) * (1 - ease(part(t, 4.75, .5)));
-    if (grip > .01) w.twist(turn, grip);
+    // The hand takes hold of the dial and turns with every click. After the second one it reaches back for more, as nobody turns that far in one go.
+    const near = held(t, 1.2, 4.6, .6), again = ease(part(t, 2.5, .42));
+    if (near > 0) w.twist(turn - again * Math.PI / 6, near, held(t, 1.38, 4.4, .25) * (1 - .5 * Math.sin(Math.PI * again)));
     return () => {
       S.lines([['Turn the dial.', .25, { out: 1.4 }]], t);
       if (n && t < 4.8) S.lines([[NAME[a], at, { size: S.name === 'wide' ? 1.2 : 1.35, col: WHT }]], t, { step: 0 });

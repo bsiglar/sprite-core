@@ -14,8 +14,8 @@ const LOOKS = {
   record: { model: 'slim', metal: 'silver', band: '#E4E7EC' },
 };
 
-// The hand comes in from the lower right, so it hides little of the screen.
-const HAND = { side: .72, lean: .1 };
+// How far the hand is from the glass, in centimetres: out of the picture, and just before it touches.
+const AWAY = 9, OVER = .9;
 
 export async function makeDevices(S, { logos }) {
   await Promise.all([loadKit('/marketing/kit/models/'), loadScreens({ logos })]);
@@ -30,13 +30,8 @@ export async function makeDevices(S, { logos }) {
     o.visible = px > 2; o.position.set((x - W / 2) * u, (H / 2 - y) * u, -z); o.rotation.set(rx, ry, rz); o.updateMatrixWorld(true);
   };
   const finger = add(makeFinger());
-  /** The hand comes from the lower right and leaves the same way. */
-  const aside = k => { finger.position.x += k * 7; finger.position.y -= k * 8; };
-  /** The finger's soft shadow on the glass. It gathers as the finger comes down. */
-  const shade = (o, u, v, lift) => {
-    const x = o.ctx, w = o.canvas.width, k = Math.max(0, 1 - lift / 5), r = w * (.13 + lift * .05), cx = w * (u + .02 + lift * .03), cy = w * (v + .05 + lift * .04); if (!k) return;
-    x.save(); x.translate(cx, cy); x.rotate(-.25); x.scale(1, 2.1); const q = x.createRadialGradient(0, r * .3, 0, 0, r * .3, r); q.addColorStop(0, `rgba(0,0,0,${.5 * k})`); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(-r, -r, 2 * r, 3 * r); x.restore();
-  };
+  /** The watch sways, but the arm keeps coming from the lower right. */
+  const side = o => (.25 - o.rotation.y) * 1.1;
   const once = (k, make) => cache[k] ??= make();
 
   return {
@@ -49,10 +44,10 @@ export async function makeDevices(S, { logos }) {
         place: placer(o, WATCH),
         dial: a => o.setDial(a),
         screen: draw => o.setScreen(ctx => { spots = draw(screens(ctx)) ?? {}; }),
-        /** The finger at a button by its name, or at a spot [u, v] of the screen from the top left. Call it after screen(). near: 0 far away, 1 there. */
-        tap: (spot, near, down) => { finger.visible = true; const [u, v] = spots[spot] ?? spot; const lift = (1 - near) * 3 + (down ? 0 : .35 * near); shade(o, u, v, lift); finger.touch(o, u, v, lift, HAND); aside(1 - near); },
-        /** The finger on the dial. grip: 0 far away, 1 holding it. */
-        twist: (a, grip) => { finger.visible = true; finger.turn(o, a, (1 - grip) * 3, { ...HAND, start: 1.55 }); aside(1 - grip); },
+        /** The finger at a button by its name, or at a spot [u, v] of the screen from the top left. Call it after screen(). near: 0 out of the picture, 1 there. press: 0 above the glass, 1 on it. It touches a button beside its word. */
+        tap: (spot, near, press) => { finger.visible = true; const at = spots[spot], [u, v] = at ? [at[0] + .17, at[1] + .01] : spot; finger.touch(o, u, v, (1 - near) * AWAY + (1 - press) * OVER, { side: side(o) }); },
+        /** The finger on the dial, angle from where it took hold. near and press as above. */
+        twist: (angle, near, press) => { finger.visible = true; finger.turn(o, angle, (1 - near) * AWAY + (1 - press) * OVER, { side: side(o) }); },
       };
     }),
     phone: () => once('phone', () => { const o = add(makePhone({ model: 'slab' })); return { place: placer(o, PHONE), screen: draw => o.setScreen(ctx => draw(screens(ctx))) }; }),

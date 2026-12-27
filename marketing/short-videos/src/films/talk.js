@@ -1,5 +1,5 @@
 // "Hold. Ask. Let go." One question and its answer, as fast as it feels.
-import { COR, INK, WHT, YEL, back, clamp, ease, mix, out, part, spring } from '../stage.js';
+import { COR, INK, WHT, YEL, back, clamp, ease, held, mix, out, part, spring } from '../stage.js';
 const Q = "What's left on my calendar today?", R = 'Two things left today: a dentist visit at 3, and dinner with Sam at 7.';
 export default {
   id: 'talk', dur: 9, end: 7.4,
@@ -15,7 +15,7 @@ export default {
     // Whole words appear, the way speech is heard.
     const n = Math.round(clamp((t - 1.3) / 1.4) * Q.length), said = n >= Q.length ? n : Q.lastIndexOf(' ', n) + 1;
     w.screen(A => t < .9 ? A.face('claude') : t < 1.45 ? A.listening('claude', level) : t < 3 ? A.you('claude', Q, said, level, part(t, 1.45, .35)) : t < 3.9 ? A.thinking('claude', Q, t) : A.reply('claude', R, Q, part(t, 3.9, .35)));
-    const f = part(t, .45, .42) * (1 - part(t, 3, .4)); if (f > 0) w.tap([.54, .8], ease(f), hold);
+    const near = held(t, .75, 3.1, .55); if (near > 0) w.tap([.62, .74], near, held(t, .9, 3, .22));
     return () => {
       const big = { size: S.name === 'wide' ? 1.15 : 1 };
       if (S.name === 'wide') S.lines([['Hold.', .85, { ...big, out: 6.1 }], ['Ask.', 1.4, { ...big, col: COR, out: 6.1 }], ['Let go.', 2.95, { ...big, out: 6.1 }]], t);
