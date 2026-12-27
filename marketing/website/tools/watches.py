@@ -1,7 +1,7 @@
-"""Draws the watches on the website with the 3D kit: see-through, straight from the front, with a black screen.
+"""Draws the watches and the phone on the website with the 3D kit: see-through, straight from the front, with a black screen.
 The page draws the app on top. A few minutes in all. Needs `pip install bpy` and ImageMagick.
 
-    python3 watches.py            # all four pictures
+    python3 watches.py            # all five pictures
     python3 watches.py slim 30    # one of them, small, for a look
 """
 import os
@@ -54,6 +54,19 @@ def draw(name, scale):
                     os.path.join(here, '../img', name + '.webp')], check=True)
 
 
+def draw_phone(scale):
+    tmp = tempfile.mkdtemp()
+    black, png = os.path.join(tmp, 'black.png'), os.path.join(tmp, 'phone.png')
+    subprocess.run(['convert', '-size', '64x139', 'xc:black', black], check=True)
+    s = kit.studio(1100, 2300, clear=True, samples=48, distance=FAR)
+    s.camera.data.lens = 100
+    kit.phone(black, frame='#3A3E46')
+    kit.save(png, scale)
+    subprocess.run(['convert', png, '-resize', '900x', '-quality', '86', '-define', 'webp:alpha-quality=95', '-define', 'webp:method=6',
+                    os.path.join(here, '../img/phone.webp')], check=True)
+
+
 if __name__ == '__main__':
-    for n in sys.argv[1:2] or PICTURES:
-        draw(n, int(sys.argv[2]) if len(sys.argv) > 2 else 100)
+    size = int(sys.argv[2]) if len(sys.argv) > 2 else 100
+    for n in sys.argv[1:2] or [*PICTURES, 'phone']:
+        draw_phone(size) if n == 'phone' else draw(n, size)
