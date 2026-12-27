@@ -6,10 +6,10 @@ export const MONO = '"Roboto Mono", monospace';
 export const AGENTS = {
   claude: { name: 'Claude', accent: '#E07A5F', mark: 'claude', surface: '#F5F4ED', ink: '#A8482A', letters: 'C' },
   chatgpt: { name: 'ChatGPT', accent: '#10A37F', mark: 'chatgpt', surface: '#0D0D0D', ink: '#FFFFFF', letters: 'GPT' },
-  codex: { name: 'Codex', accent: '#10A37F', mark: 'codex', surface: '#FFFFFF', ink: '#0D0D0D', letters: '</>' },
+  codex: { name: 'Codex', accent: '#10A37F', mark: 'codex', surface: '#FFFFFF', ink: '#0D0D0D', letters: '</>', tag: 'Codex' },
   gemini: { name: 'Gemini', accent: '#4F8EF7', mark: 'gemini', surface: '#1E1F20', ink: '#8AB4F8', letters: 'Ge' },
   grok: { name: 'Grok', accent: '#D0D3D8', mark: 'grok', surface: '#050505', ink: '#FFFFFF', letters: 'Gr' },
-  copilot: { name: 'GitHub Copilot', accent: '#3FA9F5', mark: 'github', surface: '#24292F', ink: '#FFFFFF', letters: 'C' },
+  copilot: { name: 'GitHub Copilot', accent: '#3FA9F5', mark: 'github', surface: '#24292F', ink: '#FFFFFF', letters: 'C', tag: 'Copilot' },
   openrouter: { name: 'OpenRouter', accent: '#7C7FF2', mark: 'openrouter', surface: '#FFFFFF', ink: '#6420E0', letters: 'OR', cleared: true },
   openclaw: { name: 'OpenClaw', accent: '#F2545B', mark: 'openclaw', surface: '#1A1A1F', ink: '#FF7A7A', letters: 'OC' },
   hermes: { name: 'Hermes Agent', accent: '#C9A227', mark: 'hermes', surface: '#0D1117', ink: '#FFFFFF', letters: 'H' },
@@ -230,6 +230,15 @@ export function icon(x, name, cx, cy, size, color) {
 // ---------------------------------------------------------------- agents
 export const inkOf = (a, logos) => (hasLogo(a, logos) ? a.ink : light(a.accent) > 0.35 ? '#15161A' : '#FFFFFF');
 
+/** NameTag.kt: our own small word below a logo that two agents share. [s] = the letters' size. */
+function nameTag(x, a, cx, cy, s) {
+  if (!a.tag) return;
+  const dark = light(a.surface) > 0.5, o = { size: s, line: s * 1.2, weight: 600, color: dark ? '#F2F4F7' : '#15161A' };
+  const w = widthOf(x, a.tag, o) + s, h = s * 1.44;
+  round(x, cx - w / 2, cy - h / 2, w, h, h / 2, dark ? '#15161A' : '#F2F4F7', 'rgba(255,255,255,.22)');
+  label(x, a.tag, cx, cy, o);
+}
+
 /** LogoFace.kt: the logo, or the letters, fills a whole round of [d]. */
 export function logoFace(x, a, cx, cy, d, logos) {
   const r = d / 2;
@@ -239,6 +248,7 @@ export function logoFace(x, a, cx, cy, d, logos) {
       x.fillStyle = a.surface;
       x.fillRect(cx - r, cy - r, d, d);
       x.drawImage(face, cx - r, cy - r, d, d);
+      if (d >= 150) nameTag(x, a, cx, cy + d * 0.265, d * 0.06);
       return;
     }
     const g = x.createLinearGradient(0, cy - r, 0, cy + r);
@@ -278,6 +288,7 @@ export function badge(x, a, cx, cy, s, state, t, logos) {
     label(x, a.letters, 0, 0, { size: s * ([0, 0.32, 0.25][a.letters.length] ?? 0.19), weight: 600, color: light(a.accent) > 0.55 ? '#15161A' : '#FFFFFF' });
   }
   ring(x, 0, 0, r, s * 0.012, 'rgba(255,255,255,.14)');
+  if (logo && s >= 36) nameTag(x, a, 0, s * 0.38, clamp(s * 0.17, 8, 18));
   const o = r * 1.13;
   if (state === 'thinking') {
     ring(x, 0, 0, o, s * 0.03, alpha(a.accent, 0.18));

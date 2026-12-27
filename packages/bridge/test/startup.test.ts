@@ -18,13 +18,18 @@ beforeEach(() => {
   pkg = join(home, "npx", "node_modules", "opencoms");
   mkdirSync(join(pkg, "dist"), { recursive: true });
   writeFileSync(join(pkg, "package.json"), JSON.stringify({ version: "0.2.0", type: "module" }));
-  // Says how it was started.
-  writeFileSync(join(pkg, "dist", "cli.js"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(join(home, "ran.json"))}, JSON.stringify({ args: process.argv.slice(2), path: process.env.PATH, key: process.env.OPENROUTER_API_KEY, cwd: process.cwd() }));`);
+  // Says how it was started. It leaves the folder first and names the file when it is closed: Windows can't delete a folder that a program is still in.
+  const ran = JSON.stringify(join(home, "ran.json"));
+  writeFileSync(join(pkg, "dist", "cli.js"), `import { renameSync, writeFileSync } from "node:fs";
+const how = JSON.stringify({ args: process.argv.slice(2), path: process.env.PATH, key: process.env.OPENROUTER_API_KEY, cwd: process.cwd() });
+process.chdir(${JSON.stringify(tmpdir())});
+writeFileSync(${ran} + ".new", how);
+renameSync(${ran} + ".new", ${ran});
+`);
 });
 afterEach(() => {
   delete process.env.OPENCOMS_HOME;
-  // Windows keeps the folder until the program started in it has ended.
-  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  rmSync(home, { recursive: true, force: true });
 });
 
 const files = (dir = home): string[] => readdirSync(dir, { recursive: true }).map(String).sort();

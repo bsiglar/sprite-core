@@ -79,7 +79,6 @@ for n, t in enumerate(C['turns']):
 a = C['allowTap']
 scene('allow', .45)
 for i in (0, .42): put(C['buzz'] + i, buzz(), .55)
-put(C['read'], whoosh(.35, 2500), .16)
 put(a - 1, riser(1), .55, 0, .3)
 put(a, boom(), .5); put(a, crash(), .5, 0, .2); put(a, pop(520), .35)
 for i, m in enumerate((74, 78, 81, 86)): put(a + i * .07, bell(m), .12, (-.3, .3)[i % 2], .5)

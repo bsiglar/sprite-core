@@ -324,6 +324,8 @@ class WatchActivity : ComponentActivity() {
         if (screenOn != null) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                // It was already on its way when the app came back.
+                if (screenOn !== this) return
                 leaving?.cancel()
                 leaving = lifecycleScope.launch {
                     delay(BACK_MS)

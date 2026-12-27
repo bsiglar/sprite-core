@@ -1,22 +1,20 @@
 ---
-title: "One app, many AI agents: what it takes to connect tools that never agreed on anything"
+title: "One app, many AI agents: the hard part was asking permission"
 published: false
-description: "Every company's AI agent starts, streams and asks permission in its own way. Here is how OpenComs puts them behind one small interface."
+description: "Claude waits for your OK. Grok doesn't know how to ask. Notes from putting a dozen AI agents behind one interface, on a watch."
 tags: ai, typescript, opensource, agents
 cover_image: images/cover-agents.jpg
 ---
 
-Claude Code, Codex, Grok Build, Gemini, GitHub Copilot and OpenClaw can all do roughly the same thing: take a task in plain words, use tools and report back. From the outside they look interchangeable.
+Ask Claude Code to delete a file and it can stop and wait for your OK. Give Grok Build the same job from another program and it goes ahead. In our tests it never asked, whichever mode we started it in.
 
-Then you try to write one program that talks to all of them.
+We ran into this while building [OpenComs](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl), an open source app that puts AI agents on an Android phone and a Wear OS watch. You turn the dial to pick an agent, hold the screen and talk. For that to work, a dozen tools from different companies have to look the same from your wrist. Sending them a question was easy. Most of the work went into what they do next.
 
-[OpenComs](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl) puts AI agents on an Android phone and a Wear OS watch. On the watch you turn the dial to another agent and hold to talk, and it shouldn't matter who made it. Below is what sits behind that, and where the agents refused to be the same.
+![The watch turns from Claude to ChatGPT to Grok, and each shows its answer.](images/dial.gif)
 
-## Use the vendor's own tool
+## Borrowing the plan you already have
 
-People already pay for a Claude or ChatGPT plan. Asking them for an API key as well means a second bill for the same assistant. So the first choice was to use the plan, in the way each vendor allows.
-
-For most of them, that means running the vendor's own command line tool, unmodified, signed in by you. OpenComs starts it on your computer and never asks for your password.
+If you pay for Claude or ChatGPT, you don't want a second bill for an API key. So where a company allows it, OpenComs starts that company's own command line tool on your computer, unmodified and signed in by you. It never sees your password.
 
 | Agent | How OpenComs talks to it | Paid by |
 |---|---|---|
@@ -30,15 +28,15 @@ For most of them, that means running the vendor's own command line tool, unmodif
 | OpenClaw, Hermes, Ollama, LM Studio | The local server each one offers | Whatever you set up there |
 | OpenRouter | Its API | An API key |
 
+Claude, ChatGPT, Codex, Grok and OpenClaw have answered on a real phone or watch. The rest are built and pass their tests, but nobody has confirmed an answer on a device yet.
+
+Personal Microsoft Copilot isn't on the list because Microsoft offers no interface for it, and its terms rule out automated use.
+
 ![Four ways in: command line tools, local servers and web APIs through the bridge, and agents that run elsewhere through the relay.](images/adapters.jpg)
 
-One big name is missing. Microsoft gives other apps no way to use a personal Copilot, and its terms forbid programs. There is an interface for the work and school version, but ours isn't tested, so it's switched off.
+## What an adapter looks like
 
-Claude, ChatGPT, Codex, Grok and OpenClaw have answered on real devices. The others are built, but nobody has confirmed a real answer on a phone or watch yet.
-
-## The interface
-
-Each agent is one adapter. The required part is small: some names, "can this be used here?" and "answer this message".
+A program called the bridge runs on your computer and holds one adapter per agent. An adapter has to say whether its agent can be used here, and how to send it a message. This one is complete:
 
 ```ts
 import type { Adapter, AgentTurn } from "./types.js";
@@ -66,23 +64,13 @@ export class MyAgent implements Adapter {
 }
 ```
 
-Everything else is optional: streaming, listing models, taking pictures, asking for permission. An adapter that leaves something out doesn't break anything. The phone just doesn't offer it.
+Streaming, model lists, pictures and permission requests are optional. If an adapter leaves one out, the phone doesn't show it.
 
-That keeps the phone and watch simple. They don't know what a Codex sandbox is. They know that this agent can take pictures and that one can't.
+Copilot, Gemini, OpenCode and Kimi Code were less work than the others because all four speak the [Agent Client Protocol](https://agentclientprotocol.com), which was made for code editors. They share one adapter. Each adds a short block with its command, the names of its permission modes and how to sign in.
 
-## Some of them already share a language
+## Three words for a dozen permission systems
 
-GitHub Copilot, Gemini, OpenCode and Kimi Code all speak the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). It was made so that code editors can talk to any coding agent. A watch turns out to be a very small editor.
-
-So these four share one piece of code that starts the tool, sends a message and passes on its questions. What's left for each is a short block: the command, the names of its permission modes and how to sign in.
-
-A shared protocol doesn't make them behave the same, though. OpenCode does everything without asking, unless its settings say otherwise, and those settings can sit in several files. So OpenComs starts it with a profile of its own that asks, and checks before each message that this profile is in use. If it isn't, the message isn't sent.
-
-## Permission is where they differ most
-
-Here is the question that matters when an agent works on your computer while you're out: what may it do without asking?
-
-Every tool has its own answer, under its own names. OpenComs shows three choices:
+An agent on your computer can delete files and send mail while you're in the supermarket. Each tool has its own settings for what it may do without asking. On the phone we wanted three choices:
 
 | | Claude Code | Codex | Copilot |
 |---|---|---|---|
@@ -90,29 +78,41 @@ Every tool has its own answer, under its own names. OpenComs shows three choices
 | **Auto** | Its auto mode, with Anthropic's safety check | Works in its folder, and OpenAI's automatic review decides the rest | Assisted |
 | **Full auto** | Nothing is checked, except as below | No sandbox, no questions | Allow All |
 
-Not every tool offers all three. OpenCode has no safety check of its own, so there is no Auto. Google's tool can only be told to stop asking when it starts, so there is no Full auto for Gemini.
+The same word still hides differences. If Claude's safety check stops a step in Auto, the question comes to your phone and you can overrule it. If OpenAI's review refuses a step in Codex, it stays refused. OpenCode has no safety check, so we don't offer Auto for it. Google's tool can only be told to stop asking when it starts, so Gemini has no Full auto.
 
-The names match, but the behavior underneath doesn't quite. When Claude's safety check stops a step in Auto, you get to decide on your phone. When OpenAI's review refuses one, it stays refused. It's better to say so than to pretend that the word "Auto" makes them equal.
+OpenCode also runs everything without asking unless its settings say otherwise, and those settings can be spread over several files. OpenComs starts it with a profile that asks, then checks before each message that the profile is really in use. If it isn't, the message isn't sent.
 
-One rule holds for all of them: **if anything goes wrong, fall back to asking, never to something freer.** No answer counts as no.
+When something breaks, every adapter has to fall back to asking. If you don't answer a request, the agent is told no.
 
-There is one exception to Full auto: your mail and calendar. If you connected them to your Claude or ChatGPT account, those agents can use them here too (tested with a pretend mailbox so far). Reading goes ahead. Sending, changing or deleting asks you first, in every mode, unless you allowed that app in Codex's own settings. Running a build unattended is one thing. Sending mail as you is another.
+Mail and calendar have a rule of their own. If you connected them to your Claude or ChatGPT account, those agents can read them here too. Sending, changing or deleting asks you first even in Full auto, unless you allowed that app in Codex's own settings. We've only tested this with a pretend mailbox so far.
 
-### The one that couldn't ask
+## Grok can't ask, so at first it may only look
 
-Grok Build was the hard case. In our tests with version 2.0.25, it never stopped to ask through the interface that programs use, whatever mode it was started in. It ran commands and used connected tools straight away.
+Back to the tool that never asks. We tried Grok Build 2.0.25 in each of its modes, through the interface other programs use. It ran commands and called connected tools straight away.
 
-There was no "Ask" to offer. So Grok gets a switch instead. Until you turn on "Change things on my computer" on a new setup, OpenComs starts it with rules that refuse every command and file change, and offers it only tools that look things up.
+Calling that "Ask" would have been a lie, so Grok gets a switch instead. On a new setup, "Change things on my computer" is off. OpenComs then starts Grok with rules that refuse every command and file change, and offers it only tools that look things up.
 
-Connected tools were trickier. Grok's rules can refuse tools by pattern, and a refusal beats any permission. So "allow only these two" can't be written directly. It has to be turned around into patterns that, together, match every name *except* those two. The code builds them letter by letter from the names you allowed.
+Connected tools (MCP servers) needed a trick. Grok can refuse tools by pattern, and a refusal beats any permission. That means you can't write "refuse everything, but allow this one". You have to refuse every *other* name.
 
-If Grok updates to a version whose patterns haven't been checked, connected tools stay off until they have been.
+Say you want to allow only a tool called `kb__get`. These are the patterns our code produces, where `[!k]` means "any character except k":
 
-## A protocol for agents that have no tools
+```
+[!k]*      k[!b]*     k
+kb[!_]*    kb         kb_[!_]*
+kb_        kb__[!g]*  kb__
+kb__g[!e]* kb__g      kb__ge[!t]*
+kb__ge     kb__get?*
+```
 
-Agents should also be able to write first: "the build is done", "which of these two?". The tidy way is to give each one a tool to call. But not every agent accepts tools from outside, and a local model may have none.
+Anything that starts with another letter is refused, then anything whose second letter is wrong, and so on to the end. The last pattern catches longer names, such as `kb__get_all`. One name gets through.
 
-They can all write text, though. So every agent is told that it can put this in a reply:
+It depends on how Grok reads patterns, so the bridge checks the version first. If you run one we haven't tried, connected tools stay off.
+
+## Letting an agent write first
+
+We wanted agents to be able to come back later with "the build is done" or "which of these two?". Normally you'd give them a tool for that, but some don't accept tools from outside, and a small local model may not use tools at all.
+
+All of them can write text. So each one is told that it can put this in a reply:
 
 ```
 <<<question in="5m" choices="Tea | Coffee">>>
@@ -120,40 +120,36 @@ Tea or coffee?
 <<<end>>>
 ```
 
-The bridge takes the block out of the reply, waits five minutes and puts the question in your inbox. Your answer goes back to that agent as its next message. The agent needs no timer and no tools, and the time survives a restart of the bridge, because it's kept in a file.
+The bridge cuts the block out, waits five minutes and puts the question in your inbox. Your answer goes back to the agent as its next message. The timer is kept in a file, so it survives a restart. It's a crude format, but all it asks of an agent is to write three lines of text.
 
-It isn't elegant, but it works with anything that can follow an instruction.
+Agents that run somewhere else can reach you through a server of ours, the relay, which has tools like `notify_me` and `ask_me`. Be aware of what that costs you: the relay handles those messages in readable form, while messages between your own phone and computer are encrypted end to end. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
 
-Agents that run elsewhere have another way in. The relay speaks the Model Context Protocol, with tools such as `notify_me`, `ask_me` and `check_inbox`. You give such an agent your personal address. That path has a privacy cost: the relay handles those messages in readable form, unlike the ones between your phone and computer. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
+## 34 seconds to say "I'm Codex"
 
-## Speed was a design problem, not a network problem
+An early version took 34 seconds to answer "Who are you?" through Codex. The network had almost nothing to do with it.
 
-Early on, asking Codex "Who are you?" took 34 seconds. The network had almost nothing to do with it:
+![Asking Codex who it is took 34 seconds at first, and 4.4 seconds after the changes.](images/codex-time.jpg)
 
-- A new Codex process was started for each message.
-- It used the thinking level from the computer's own settings, which was set very high for real work.
-- It searched the web and read documentation to find out who it was.
+We were starting a new Codex process for every message. It was using the thinking level from the computer's own settings, which was turned up very high for real work. And it had read documentation and searched the web to find out who it was.
 
-Now the process stays open, quick questions get little thinking, and Codex says itself when something is real work and deserves the full setting. The same question took 4.4 seconds in one run on the same computer. That's one measurement, not a benchmark, but the lesson holds: **starting the agent and letting it overthink cost far more than sending the message.**
+Now the process stays open and quick questions get little thinking. When Codex sees that a request is real work, it says so and the bridge runs it at the full setting. The same question on the same computer then took 4.4 seconds. We measured each once, so don't read it as a benchmark.
 
-Replies are also streamed where the agent allows it, sentence by sentence, so the voice can start before the answer is finished.
+## Telling an agent it's on a wrist
 
-## Telling an agent that it's on a wrist
+Left alone, an agent answers a watch the way it answers a desk, with four paragraphs and a table. We tell each one that you're on a watch, that only the start is read aloud and that the rest is on your phone.
 
-The last thing they have in common is that none of them expects a screen the size of a coin. Without help you get four paragraphs and a table.
-
-So each agent is told that you're on a watch, that the first sentences are read aloud and that the rest is on the phone. The instruction includes a line we'd recommend to anyone building something similar:
+The prompt also has this line, which is worth copying if you build something similar:
 
 > This changes how you report, not what you can do.
 
-Without that thought, "be brief" easily becomes "do less". The work should be as thorough as at a desk. Only the report gets shorter.
+It's there so that "keep it short" isn't taken as "do less of the work".
 
-## Add yours
+## If your agent is missing
 
-If your agent has a command line or an HTTP address, it can be an adapter. An agent that speaks ACP needs only its short block, and an OpenAI-style chat endpoint is mostly configuration, because the code for both exists.
+Anything with a command line or an HTTP address can become an adapter. If it speaks the Agent Client Protocol or offers an OpenAI-style chat endpoint, most of the code is already there.
 
-Start in [`packages/bridge/src/adapters`](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/bridge/src/adapters). [AGENTS.md](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/AGENTS.md) lists every place a new agent touches. It's written for AI agents, so you can also point yours at it and let it add itself.
+The adapters are in [`packages/bridge/src/adapters`](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/bridge/src/adapters), and [AGENTS.md](https://github.com/tylerwarburton/sprite-core/blob/claude/project-thread-wgjjcl/AGENTS.md) lists every file a new agent touches. That file is written for AI agents, so you could ask yours to add itself. OpenComs is an early test build, and if yours turns out to have a fourth idea of what "ask" means, [we'd like to hear about it](https://github.com/tylerwarburton/sprite-core/issues/new/choose).
 
 ---
 
-*Drafted with AI and checked against the code of OpenComs 0.1.17 on December 27, 2026. Product names belong to their owners. OpenComs is MIT licensed and isn't affiliated with any of them.*
+*Drafted with AI and checked against the code of OpenComs 0.1.17 on December 27, 2026. The screens are from the app, with made-up messages. Product names belong to their owners. OpenComs is MIT licensed and isn't affiliated with any of them.*

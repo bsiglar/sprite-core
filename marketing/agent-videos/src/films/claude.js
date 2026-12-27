@@ -1,11 +1,11 @@
 // Claude does a chore on the computer and asks before it changes anything.
-import { INK, WHT, YEL, beside, out, part, rings, stand, talk, words, page } from '../story.js';
+import { INK, WHT, YEL, beside, part, rings, stand, talk, words, page } from '../story.js';
 const Q = 'Sort my Downloads folder.', A = 'Done. Your pictures and PDFs have their own folders now.', TAP = 9.5;
 const ASK = { from: 'Claude', title: 'Run a command', about: 'Sort Downloads by type', text: 'cd ~/Downloads\nmkdir Pictures PDFs\nmv *.jpg *.png Pictures\nmv *.pdf PDFs' };
 export default {
   id: 'claude', dur: 20, end: 18, color: '#D9684A', maker: 'Anthropic',
   look: { model: 'classic', metal: 'silver', band: '#20252D' },
-  sounds: [[0, 'whoosh'], [2.4, 'press'], [4.6, 'release'], [6, 'buzz'], [6.35, 'buzz'], [7.4, 'scroll'], [TAP, 'press'], [TAP + .1, 'chord'], [14, 'whoosh'], [16, 'whoosh']],
+  sounds: [[0, 'whoosh'], [2.4, 'press'], [4.6, 'release'], [6, 'buzz'], [6.35, 'buzz'], [TAP, 'press'], [TAP + .1, 'chord'], [14, 'whoosh'], [16, 'whoosh']],
   voices: [['claude-ask', 2.7], ['claude-reply', 11]],
   draw(t, S, D) {
     const ok = t >= TAP + .08, buzz = (t > 6 && t < 6.25) || (t > 6.35 && t < 6.6) ? 1 : 0;
@@ -14,9 +14,8 @@ export default {
     rings(S, t, 2.6, 4.6, '#EC7F62'); rings(S, t, 11, 13.9, WHT);
     if (buzz) for (const s of [0, Math.PI]) for (let i = 0; i < 3; i++) { S.g.strokeStyle = YEL; S.g.lineWidth = 11; S.g.lineCap = 'round'; S.g.beginPath(); S.g.arc(S.cx, S.cy, S.d * (.6 + i * .055), s - .3, s + .3); S.g.stroke(); }
     stand(t, S, D, { hold: [[2.4, 4.6], [TAP, TAP + .15]], phone: [14, 15.95], tilt: -.05, shake: buzz });
-    const scroll = out(part(t, 7.4, 1)); D.watch.dial(scroll * 1.5);
     const s = t >= 16 ? page('claude') : talk(t, { agent: 'claude', q: Q, a: A, press: 2.4, ask: 2.7, asked: 4.2, let: 4.6, answer: 10.9 });
-    if (t >= 5.95 && t < TAP + .7) Object.assign(s, { ask: { ...ASK, scroll, shown: part(t, 5.95, .25) * (1 - part(t, TAP + .4, .3)) }, press: { allow: part(t, TAP - .06, .08) * (1 - part(t, TAP + .2, .2)) } });
+    if (t >= 5.95 && t < TAP + .7) Object.assign(s, { ask: { ...ASK, shown: part(t, 5.95, .25) * (1 - part(t, TAP + .4, .3)) }, press: { allow: part(t, TAP - .06, .08) * (1 - part(t, TAP + .2, .2)) } });
     D.watch.screen(s);
     D.watch.tap(t, [.58, .84], 2.4, 4.6); D.watch.tap(t, 'allow', TAP, TAP + .15);
     D.phone.screen({ screen: 'home', agent: 'claude', t, chat: [{ me: true, text: Q, watch: true, shown: 1 }, { text: A, shown: part(t, 14.6, .3) }] });

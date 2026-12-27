@@ -177,22 +177,16 @@ export const seen = (d) => (x, w, h) => {
   ornament(x, cx - 85 * s, cy - 85 * s, 170 * s, '#0B0E13', '#fff');
 };
 export const MAIL = { kind: 'openclaw', name: 'Mail' };
-/** A request on the watch: comes at [t0], is read from [read] to [read2], and answered at [tap] with `name`. */
-export function request({ ask, agent, pages, come, read, read2, tap, name = 'allow', note = 'Sending…', gone = tap + 1, from }) {
-  const page = pages ?? [{ agent }], span = (read2 - read) / 2;
-  const scroll = [[0, 0], [read, 0], [read + span * 0.8, 0.5], [read + span * 1.2, 0.5], [read2, 1]];
-  const half = 0.75;
-  const moves = [{ t: read, until: read + span * 0.8, turn: true, base: 0, by: half }, { t: read + span * 1.2, until: read2, turn: true, base: half, by: half },
-    { t: tap, at: onWatch({ pages: page, ask: { ...ask, scroll: 1 } }, name), name }];
-  const clicks = [0.15, 0.4, 0.65].flatMap((k) => [read + span * k, read + span * (1.2 + k)]);
+/** A request on the watch, all on one screen: comes at `come` and is answered at `tap` with `name`. Keep it short enough to fit, or it ends in "Read all". */
+export function request({ ask, agent, come, tap, name = 'allow', note = 'Sending…', gone = tap + 1 }) {
+  const pages = [{ agent }], moves = [{ t: tap, at: onWatch({ pages, ask }, name), name }];
   return {
     moves,
-    sounds: [[come, 'buzz'], ...clicks.map((c) => [c, 'tick']), [tap, 'tap']],
+    sounds: [[come, 'buzz'], [tap, 'tap']],
     shake: (t) => (t > come && t < come + 0.5 ? Math.sin(t * 150) * 0.03 : 0),
-    dial: (t) => track(scroll, t) * 1.5,
     state(t, base = {}) {
       const shown = appear(t, come, 0.25) * (1 - appear(t, gone, 0.3));
-      return { t, pages: page, page: from ?? 0, ...base, press: pressed(moves, t), ask: shown > 0 ? { ...ask, scroll: track(scroll, t), shown, note: t > tap + 0.25 ? note : null } : null };
+      return { t, pages, ...base, press: pressed(moves, t), ask: shown > 0 ? { ...ask, shown, note: t > tap + 0.25 ? note : null } : null };
     },
   };
 }

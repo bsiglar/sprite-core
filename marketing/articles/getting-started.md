@@ -6,9 +6,11 @@ tags: tutorial, ai, wearos, android
 cover_image: images/cover-start.jpg
 ---
 
-This guide puts the AI agents you already use on your phone and watch with [OpenComs](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl), a free, open source app. The phone part is quick. The watch takes longer, because the app isn't on Google Play yet.
+At the end of this guide you hold your watch, ask Claude, ChatGPT or Grok something, and hear the answer. It uses [OpenComs](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl), a free, open source app, and the plans you already have.
 
-You can stop after step 4 and use it on the phone alone.
+![You hold the watch and ask what's left on your calendar, let go, and the answer appears.](images/talk.gif)
+
+The watch is the slow part, because the app isn't on Google Play yet. If you don't have one, stop after step 4 and use the phone alone.
 
 ## What you need
 
@@ -33,7 +35,7 @@ You can add more later, so one is enough to start.
 
 ## 3. Run one command on your computer
 
-This is the only step on the computer, and you do it once. The phone shows it for Windows, Mac or Linux.
+You only do this once. The phone shows the command for Windows, Mac or Linux.
 
 <img src="images/step-computer.png" width="300" alt="The phone app says: Now your computer, once. Open PowerShell, type npx.cmd opencoms, and scan the code that appears.">
 
@@ -50,22 +52,22 @@ A QR code appears in the terminal, and the same code opens in your browser. On t
 
 The phone and computer don't have to be on the same Wi-Fi, and you don't have to change your router or firewall.
 
-Keep the terminal window open. It's the connection between your phone and your agents.
+Keep the terminal window open: closing it disconnects your phone from your agents. (Once everything works, **Settings** > your computer > **Start with the computer** saves you from starting it by hand.)
 
 ## 4. Let it link your agents
 
-The agents you picked now link by themselves, one after another. OpenComs sends each one a test message, and a green check means it answered. A row only stops when it needs you:
+The agents you picked now link one after another. OpenComs sends each one a test message, and a green check means it answered. If a row stops, it needs something from you:
 
 - **Sign in.** You sign in with the company itself. For Claude, ChatGPT and Gemini, that page opens **on the computer**. For Grok and GitHub Copilot, you finish it on the phone.
 - **Install.** The agent's own command line tool isn't on the computer yet. The phone shows the exact command and asks first.
 - **Link.** There is something to read first. With a Gemini plan, for example, Google may use what you send, unless you turn that off in its settings.
 - **Choose.** Copilot is several products. Only GitHub Copilot can be linked today.
 
-One question is left: how much may they do on your computer by themselves? **Ask me** is the safe one to start with. **Auto** leaves it to the agent's own safety check. You can change it for each agent later.
+Then you choose how much they may do on your computer by themselves. Start with **Ask me**. **Auto** leaves the decision to the agent's own safety check, and you can switch any agent to it later.
 
-That uses the plans you already have. An API key is billed separately, and you find it on the agent's own page.
+All of this runs on your existing plans. If you use an API key instead, you enter it on the agent's own page, and the company bills it separately.
 
-If you don't have a watch, tap **Next: your watch**, then **Later**. Open an agent in the app and ask it something. When it answers, the hard part is done.
+If you don't have a watch, tap **Next: your watch**, then **Later**. Open an agent in the app and ask it something.
 
 ## 5. Put it on your watch
 
@@ -88,8 +90,6 @@ When the app is on the watch, the phone notices and asks you to say hello. Hold 
 After that the watch updates itself: open OpenComs on it, go to the last page and tap **Update**. The first time, allow it to install apps.
 
 ## 6. Talk
-
-![Three watch screens: hold and talk, let go, hear the answer.](images/talk.jpg)
 
 1. Open OpenComs on the watch and turn the dial, or swipe, to pick an agent.
 2. **Hold** anywhere on the screen and talk.
@@ -116,13 +116,11 @@ Good first things to try:
 | The phone doesn't find the watch | Pair the watch with the phone first, in Galaxy Wearable or the app for your watch. |
 | A message arrives late | The test builds can't wake a sleeping phone yet. Open the app and it comes in. |
 
-Tired of starting the command? In the app, open **Settings**, tap your computer and turn on **Start with the computer**.
-
 ## What happens to your messages
 
 Your agents run on your own computer, signed in as you. Messages between your phone and computer pass through a relay server, encrypted so that the relay can't read them. The company behind each agent still sees what you ask it, as usual.
 
-There's one exception to know about. If you give your personal OpenComs address to an agent that runs somewhere else, the relay handles that agent's messages in readable form. Nothing in this guide uses that. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
+There is one exception. If you give your personal OpenComs address to an agent that runs somewhere else, the relay handles that agent's messages in readable form. Nothing in this guide uses that. [The relay's README](https://github.com/tylerwarburton/sprite-core/tree/claude/project-thread-wgjjcl/packages/relay#readme) has the details.
 
 To stop, press Ctrl+C on the computer and tap **Unlink my computer** in the app.
 
