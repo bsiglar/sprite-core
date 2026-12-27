@@ -42,8 +42,10 @@ export interface SetupState {
   looking?: true;
 }
 
-export interface SetupDo { session: string; action: "link" | "unlink" | "cancel" | "update" | "startup" | "look"; vendor?: SetupVendor; install?: boolean; switch?: true; on?: boolean }
+export interface SetupDo { session: string; action: "link" | "unlink" | "cancel" | "update" | "startup" | "look" | "reach" | "page"; vendor?: SetupVendor; install?: boolean; switch?: true; on?: boolean }
 
+/** Whose own page for adding a connector the computer may open. */
+const PAGE_VENDORS = ["claude", "chatgpt", "grok", "gemini"];
 const DO_KEYS = ["session", "action", "vendor", "install", "switch", "on"];
 
 /** Strict on purpose: an unknown action, vendor or field means the request is dropped. */
@@ -52,10 +54,11 @@ export function parseSetupDo(body: unknown): SetupDo | null {
   const b = body as Record<string, unknown>;
   if (Object.keys(b).some((k) => !DO_KEYS.includes(k))) return null;
   if (typeof b.session !== "string") return null;
-  if (b.action !== "link" && b.action !== "unlink" && b.action !== "cancel" && b.action !== "update" && b.action !== "startup" && b.action !== "look") return null;
-  if (b.action === "startup") return typeof b.on === "boolean" && b.vendor === undefined && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
+  if (b.action !== "link" && b.action !== "unlink" && b.action !== "cancel" && b.action !== "update" && b.action !== "startup" && b.action !== "look" && b.action !== "reach" && b.action !== "page") return null;
+  if (b.action === "startup" || b.action === "reach") return typeof b.on === "boolean" && b.vendor === undefined && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
   if (b.on !== undefined) return null;
   if (b.action === "update" || b.action === "look") return b.vendor === undefined && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
+  if (b.action === "page") return PAGE_VENDORS.includes(b.vendor as string) && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
   if (b.vendor !== undefined && !SETUP_VENDORS.includes(b.vendor as SetupVendor)) return null;
   if (b.action !== "cancel" && b.vendor === undefined) return null;
   if (b.install !== undefined && typeof b.install !== "boolean") return null;
@@ -195,6 +198,8 @@ export class SetupHost {
       await this.setStartup(r.on!);
       return this.snapshot();
     }
+    // This version can't do these yet, and says so by leaving `reach` out of its state.
+    if (r.action === "reach" || r.action === "page") return this.snapshot();
     if (r.action === "look") {
       if (!this.looking && !this.running) void this.lookNow();
       return this.snapshot();
