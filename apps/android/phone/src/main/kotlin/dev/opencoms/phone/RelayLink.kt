@@ -317,7 +317,7 @@ class RelayLink(private val context: Context, private val scope: CoroutineScope,
             }
             if (code == 404) error("Your phone can't show it yet. On your computer, run npx opencoms mcp-url (Windows: npx.cmd).") // an older relay
             if (code !in 200..299) error("That didn't work. Try again in a few minutes.")
-            Protocol.json.decodeFromString(AddressResp.serializer(), text).mcpUrl
+            currentAddress(Protocol.json.decodeFromString(AddressResp.serializer(), text).mcpUrl)
         }
     }
 

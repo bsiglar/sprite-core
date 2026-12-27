@@ -8,8 +8,12 @@
  */
 
 /** The project's hosted relay (Cloudflare Workers, packages/relay/worker). OPENCOMS_RELAY overrides it. */
-// Swap here if the relay moves (e.g. to a custom domain). Paired bridges stay on the address they were paired on (keepRelay), so keep the old one running.
-export const HOSTED_RELAY_URL = "https://opencoms-relay.tylerw9954.workers.dev";
+// Paired bridges stay on the address they were paired on (keepRelay), so keep FORMER_RELAY_URL running: it is the same relay.
+export const HOSTED_RELAY_URL = "https://relay.opencoms.app";
+export const FORMER_RELAY_URL = "https://opencoms-relay.tylerw9954.workers.dev";
+
+/** The same address for agents, by the name the relay has now. */
+export const currentAddress = (url: string) => (url.startsWith(`${FORMER_RELAY_URL}/`) ? HOSTED_RELAY_URL + url.slice(FORMER_RELAY_URL.length) : url);
 
 export type RelayChoice = { mode: "local"; tunnel: boolean } | { mode: "hosted" | "custom"; url: string };
 

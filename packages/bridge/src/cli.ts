@@ -397,7 +397,7 @@ async function start(cfg: BridgeConfig) {
     log("OpenComs was already running in another window. That one has stopped; this one takes over.");
     cfg = loadConfig(); // it may have saved something since we started
   }
-  let choice = keepRelay(chooseRelay(flags, cfg.relayUrl), cfg.pairing);
+  let choice = keepRelay(chooseRelay(flags, cfg.relayUrl), flags.new ? undefined : cfg.pairing);
   if (choice.mode !== "local" && !(await relayReachable(choice.url))) {
     if (cfg.pairing?.deviceName && cfg.pairing.relayUrl === choice.url) {
       // Another relay would mean pairing the phone again, over what may be a minute without internet.

@@ -45,7 +45,13 @@ import java.util.concurrent.TimeUnit
 internal val PRIVACY_POLICY: String? = null
 
 /** Reports go to the project, whichever relay the phone is paired through. */
-internal const val PROJECT_RELAY = "https://opencoms-relay.tylerw9954.workers.dev"
+internal const val PROJECT_RELAY = "https://relay.opencoms.app"
+
+/** What the same relay was called before. Phones paired there stay there. */
+private const val FORMER_RELAY = "https://opencoms-relay.tylerw9954.workers.dev"
+
+/** The same address for agents, by the name the relay has now. */
+internal fun currentAddress(url: String): String = if (url.startsWith("$FORMER_RELAY/")) PROJECT_RELAY + url.removePrefix(FORMER_RELAY) else url
 
 /** [id] is what the relay knows (packages/relay/src/reports.ts). */
 internal enum class ReportReason(val id: String, val label: String) {
