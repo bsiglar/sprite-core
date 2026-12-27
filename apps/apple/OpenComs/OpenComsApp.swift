@@ -62,6 +62,7 @@ struct OpenComsApp: App {
     private func followScript() async {
         guard let text = ProcessInfo.processInfo.environment["OPENCOMS_LINK"] else { return }
         companion.allowsPlainHttp = true
+        companion.showsTestAgent = true
         do throws(Trouble) { try await companion.pair(companion.check(text), deviceName: "Simulator") } catch { refused = error.text }
         guard let said = ProcessInfo.processInfo.environment["OPENCOMS_SAY"] else { return }
         while !companion.contacts.contains(where: { $0.id == "echo" }) { try? await Task.sleep(for: .milliseconds(200)) }

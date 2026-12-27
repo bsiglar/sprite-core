@@ -71,6 +71,8 @@ public final class Companion {
     @ObservationIgnored private let calls: RelayCalls
     /// only for tests against a relay on the same computer
     @ObservationIgnored @_spi(Tests) public var allowsPlainHttp = false
+    /// The computer always offers the agent that only repeats. It isn't an AI, so people don't see it.
+    @ObservationIgnored @_spi(Tests) public var showsTestAgent = false
     @ObservationIgnored private var pairing: Pairing?
     @ObservationIgnored private var relay: RelayLink?
     /// messages without an answer so far, id to contact
@@ -100,7 +102,7 @@ public final class Companion {
     }
 
     public var contacts: [Contact] {
-        let known = agents.map { Contact(id: $0.id, name: $0.name, online: $0.online) }
+        let known = agents.filter { $0.kind != "mock" || showsTestAgent }.map { Contact(id: $0.id, name: $0.name, online: $0.online) }
         // An agent that was unlinked, or wrote from elsewhere: what it said is still there.
         let others = Set(items.map(\.agent)).subtracting(agents.map(\.id)).sorted()
         return known + others.map { Contact(id: $0, name: name(of: $0), online: Agents.isConnector($0)) }

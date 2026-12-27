@@ -68,6 +68,13 @@ struct CompanionTests {
         #expect(Companion(secrets: secrets, chats: chats).items == [])
     }
 
+    @Test func theAgentThatOnlyRepeatsIsNotShownAsAnAI() throws {
+        let c = try companion(paired: false)
+        let echo = #"{"agents":[{"id":"echo","name":"echo","kind":"mock","characterId":"echo","online":true}]}"#
+        c.receive(try message("agents.list.result", echo))
+        #expect(c.contacts == [])
+    }
+
     @Test func aMessageThatNeverLeftSaysSoAndCanGoAgain() async throws {
         let c = try companion()
         c.activate()
@@ -143,6 +150,7 @@ struct CompanionTests {
         let text = try #require(realLink)
         let c = Companion(secrets: secrets, chats: chats)
         c.allowsPlainHttp = true
+        c.showsTestAgent = true
         let code = try c.check(text)
         try await c.pair(code, deviceName: "test")
         c.activate()
