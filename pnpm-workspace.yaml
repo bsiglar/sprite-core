@@ -1,3 +1,4 @@
 packages:
   - "packages/*"
   - "characters"
+  - "marketing/website"

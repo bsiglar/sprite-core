@@ -5,3 +5,4 @@
 *.cmd text eol=crlf
 # Vendor brand files stay exactly as downloaded.
 characters/logos/vendor-kits/** -text
+marketing/website/logos/** -text
