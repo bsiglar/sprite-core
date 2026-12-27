@@ -58,15 +58,34 @@ class Recorder(private val context: Context, private val scope: CoroutineScope, 
     /** Switched on in the phone app. */
     val on: StateFlow<Boolean> = _on.asStateFlow()
 
+    private val prefs = context.getSharedPreferences("opencoms_recorder", Context.MODE_PRIVATE)
+
     /** Switched on in the phone app: note where it records. */
     @Volatile var places = false
+        private set
+
+    /** Chosen in the phone app too: the exact place, or only the general area. */
+    @Volatile var exact = true
         private set
 
     /** What the person said to [PlaceLog.WHY]. Null until then, and again when the app was closed. */
     @Volatile var placesOk: Boolean? = null
 
     /** Said before Android asks, so ask only once that was read. */
-    val explainPlaces: Boolean get() = places && placesOk == null && !PlaceLog.allowed(context)
+    val explainPlaces: Boolean get() = placesOk == null && placesToAsk.isNotEmpty()
+
+    /** What Android still has to allow. Whoever allowed only the general area here is asked for the exact place once, not every time. */
+    val placesToAsk: List<String> get() = when {
+        !places -> emptyList()
+        !PlaceLog.allowed(context) -> PlaceLog.permissions(exact && PlaceLog.exactOffered(context))
+        exact && PlaceLog.exactOffered(context) && !PlaceLog.exactAllowed(context) && !prefs.getBoolean(ASKED, false) -> PlaceLog.permissions(true)
+        else -> emptyList()
+    }
+
+    fun answered(ok: Boolean) {
+        placesOk = ok
+        if (exact) prefs.edit().putBoolean(ASKED, true).apply()
+    }
 
     val now: StateFlow<RecordingNow?> get() = core.now
 
@@ -103,6 +122,9 @@ class Recorder(private val context: Context, private val scope: CoroutineScope, 
         val map = DataMapItem.fromDataItem(item).dataMap
         _on.value = map.getBoolean(RecorderWire.KEY)
         places = map.getBoolean(RecorderWire.PLACES)
+        exact = map.getBoolean(RecorderWire.EXACT, true)
+        // Chosen again later, it's a new wish.
+        if (!exact) prefs.edit().remove(ASKED).apply()
     }
 
     val elapsed: Long get() = core.elapsed
@@ -239,6 +261,7 @@ class Recorder(private val context: Context, private val scope: CoroutineScope, 
 
     companion object {
         internal const val TAG = RecorderCore.TAG
+        private const val ASKED = "asked_exact"
         private const val RETRY_MS = 60_000L
         private const val OPEN_MS = 30_000L
         private const val PING_MS = 5_000L

@@ -1,11 +1,18 @@
 package dev.opencoms.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,7 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,13 +39,13 @@ private enum class Closer { MENU, VOICES, AGAIN }
 /** Everything that can be done with a recording later, as often as wanted. The sound itself never changes. */
 @Composable
 internal fun AnalyzePage(
-    center: RecorderCenter, r: SavedRecording, linked: Boolean, onBack: () -> Unit,
+    center: RecorderCenter, r: SavedRecording, linked: Boolean, onSplit: (Int) -> Unit, onBack: () -> Unit,
 ) {
     var at by rememberSaveable { mutableStateOf(Closer.MENU) }
     val leave = { center.seen(); if (at == Closer.MENU) onBack() else at = Closer.MENU }
     when (at) {
         Closer.VOICES -> VoicesPage(center, r, leave)
-        Closer.AGAIN -> AgainPage(leave) { why -> at = Closer.MENU; center.writeAgain(r.id, why) }
+        Closer.AGAIN -> AgainPage(r, leave, onSplit) { people -> at = Closer.MENU; center.writeAgain(r.id, people) }
         Closer.MENU -> {
             BackHandler(onBack = leave)
             val working by center.working.collectAsStateWithLifecycle()
@@ -174,20 +185,67 @@ private fun Consent(title: String, text: String, yes: String, onDone: () -> Unit
     }
 }
 
-/** Its only page: what is wrong decides how the speech service listens. */
+private enum class Wrong { ASK, WHO, COUNT }
+
+/** What is wrong decides what helps. Only what sends the sound again costs anything. */
 @Composable
-private fun AgainPage(onBack: () -> Unit, onStart: (Again) -> Unit) {
-    BackHandler(onBack = onBack)
-    Page(onBack, title = "Write it down again") {
-        Spacer(Modifier.height(24.dp))
-        Heading("What is wrong?", "ElevenLabs gets the sound again. It costs as much as the first time. Your names and the text you have now are kept.")
-        Spacer(Modifier.height(24.dp))
-        CardGroup {
-            Again.entries.forEachIndexed { i, why ->
-                if (i > 0) RowDivider()
-                ListRow(why.title, why.detail, onClick = { onStart(why) }, leading = { Icon(Glyph.MIC, Ink, 24.dp) }) { RowStatus(false) }
+private fun AgainPage(r: SavedRecording, onBack: () -> Unit, onSplit: (Int) -> Unit, onStart: (people: Int?) -> Unit) {
+    var at by rememberSaveable { mutableStateOf(Wrong.ASK) }
+    /** those who said enough to be two */
+    val mixed = remember(r) { r.people.filter { p -> r.lines.orEmpty().count { it.who in p } > 1 }.map { it.first() } }
+    val back = { if (at == Wrong.ASK) onBack() else at = Wrong.ASK }
+    BackHandler(onBack = back)
+    when (at) {
+        Wrong.ASK -> Page(back, title = "Write it down again") {
+            Spacer(Modifier.height(24.dp))
+            Heading("What is wrong?", "Your names and the text you have now are kept.")
+            Spacer(Modifier.height(24.dp))
+            CardGroup {
+                if (mixed.isNotEmpty()) {
+                    ListRow("Two people became one", "Tick the wrong lines yourself. Free", onClick = { if (mixed.size == 1) onSplit(mixed[0]) else at = Wrong.WHO }, leading = { Icon(Glyph.CHECK, Ink, 24.dp) }) { RowStatus(false) }
+                    RowDivider()
+                }
+                ListRow("Too many people", "Say how many talked", onClick = { at = Wrong.COUNT }, leading = { Icon(Glyph.PLUS, Ink, 24.dp) }) { RowStatus(false) }
+                RowDivider()
+                ListRow("The words are wrong", "Starts at once. $COSTS", onClick = { onStart(null) }, leading = { Icon(Glyph.MIC, Ink, 24.dp) }) { RowStatus(false) }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        Wrong.WHO -> Page(back, title = "Two people became one") {
+            Spacer(Modifier.height(24.dp))
+            Heading("Whose lines are mixed up?")
+            Spacer(Modifier.height(24.dp))
+            CardGroup {
+                mixed.forEachIndexed { i, who ->
+                    if (i > 0) RowDivider()
+                    ListRow(r.label(who), null, onClick = { onSplit(who) }, leading = { Face(r.label(who), r.known(who) != null) }) { RowStatus(false) }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        Wrong.COUNT -> {
+            var people by rememberSaveable { mutableStateOf((r.people.size - 1).coerceAtLeast(1)) }
+            Page(back, title = "Too many people", bottom = { BigButton("Write it down again") { onStart(people) } }) {
+                Spacer(Modifier.height(24.dp))
+                Heading("How many people talked?", "$COSTS.")
+                Spacer(Modifier.height(24.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Step("−", "One less") { people = (people - 1).coerceAtLeast(1) }
+                    Text("$people", color = Ink, fontSize = 56.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, modifier = Modifier.width(120.dp))
+                    Step("+", "One more") { people = (people + 1).coerceAtMost(MOST_PEOPLE) }
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
+
+@Composable
+private fun Step(sign: String, label: String, onClick: () -> Unit) = Box(
+    Modifier.size(56.dp).clip(CircleShape).background(Card).clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+    contentAlignment = Alignment.Center,
+) { Text(sign, color = Ink, fontSize = 26.sp) }
+
+private const val COSTS = "ElevenLabs charges the same as the first time"
+/** as many as the speech service can tell apart */
+private const val MOST_PEOPLE = 32

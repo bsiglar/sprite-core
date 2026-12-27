@@ -241,7 +241,7 @@ class RecorderCore(
     fun place(lat: Double, lon: Double, accuracy: Float?, time: Long) {
         val n = _now.value ?: return
         if (n.recording.places.size >= MAX_PLACES) return
-        note(n, n.recording.copy(places = n.recording.places + Place(elapsed, lat, lon, accuracy, time)))
+        note(n, n.recording.with(Place(elapsed, lat, lon, accuracy, time)))
     }
 
     /** [why] for whoever reads it later: [STOPPED], or what went wrong. */
