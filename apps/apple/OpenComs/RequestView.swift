@@ -22,7 +22,7 @@ struct RequestCard: View {
                 Text(request.summary).font(.subheadline).foregroundStyle(Color.muted).lineLimit(whole ? nil : 2)
             }
             Text(request.text ?? request.summary).lineLimit(whole ? nil : 3)
-            if !whole { Button("Read all") { reading = true }.font(.subheadline.weight(.semibold)).frame(minHeight: 40) }
+            if !whole { Button("Read all") { reading = true }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.brand).frame(minHeight: 40) }
             Answers(request: request, companion: companion)
         }
         .foregroundStyle(Color.ink)

@@ -43,7 +43,7 @@ struct Badge: View {
             .font(.headline)
             .foregroundStyle(Color.ink)
             .frame(width: 42, height: 42)
-            .background(Color.hairline, in: .circle)
+            .background(Color.muted.opacity(0.25), in: .circle)
             .accessibilityHidden(true)
     }
 }

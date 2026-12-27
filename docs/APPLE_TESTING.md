@@ -2,7 +2,7 @@
 
 You build the app yourself, on your Mac. Your own Claude can do nearly all of it. Plan about an hour, most of it waiting for Xcode to download.
 
-**You are the first.** The connection is tested against the real computer program, but only on Linux. Nobody has run the app on a real iPhone or iPad yet, nor the computer part on a real Mac. If something fails, it is most likely us, not you.
+**You are the first.** The app passes its tests in the iPhone and iPad simulators, talking to the computer program on GitHub's Macs. Nobody has run it on a real iPhone or iPad yet, or with a real AI on a Mac, and the one-command build below hasn't run on a real device either. If something fails, it is most likely us, not you.
 
 ## You need
 

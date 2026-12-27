@@ -18,7 +18,8 @@ struct HomeView: View {
             .safeAreaInset(edge: .top) {
                 VStack(spacing: 0) {
                     TroubleLine(companion: companion)
-                    RequestBanner(requests: companion.requests, companion: companion)
+                    // Anyone in the list says so in their own row.
+                    RequestBanner(requests: companion.requests.filter { r in !companion.contacts.contains { $0.id == r.agent } }, companion: companion)
                 }
             }
             .refreshable { companion.refresh() }
