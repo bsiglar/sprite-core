@@ -1,0 +1,34 @@
+# Feature demos
+
+One short video for each feature: this is the screen, the dial turns, this is the next screen, a finger taps a button. The app is drawn live by [app-screens](../app-screens/README.md) on the devices of the [3D kit](../kit/README.md).
+
+| Demo | Shows | Seconds |
+|---|---|---|
+| `talk` | Hold, ask, let go, the answer | 14 |
+| `switch` | One turn of the dial for each agent | 13 |
+| `approve` | An agent asks to send an email; read it, allow it | 14 |
+| `record` | Record, mark, stop, read it on the phone. Says "Experimental" | 18.5 |
+| `update` | One tap on the phone, one on the watch | 16 |
+| `setup` | From Get started to a hello on the watch | 29 |
+| `messages` | Who left something, tap to hear it. Its screen isn't merged yet (`claude/project-thread-2yugxe`) | 14 |
+
+## Make them
+
+Needs Node, ffmpeg and python3 with numpy. The first time: `npm install`, and `npx playwright install chromium` (or set `CHROMIUM` to a browser you have).
+
+```bash
+node render.js                         # all of them, into dist/
+node render.js talk switch --tall      # two of them, upright, 1080 x 1920
+node render.js talk --stills 2,5.5     # only pictures at these seconds, to look at a change quickly
+```
+
+`--logos cleared` (the default) shows a logo only where its owner allows it, `letters` none (contests, stores), `all` every one (drafts only). See app-screens. `--kit file` tries other devices with the same calls.
+
+## Change them
+
+- The app changed: change its function in `app-screens`, then render again. A button that is gone stops the render, so a finger never taps nothing.
+- Words, times, camera: `demos/<name>.js`. Times are seconds. `captions` = [from, to, words, small words]; `moves` = what the finger does; `sounds` = what is heard when.
+- `stage.js` holds the camera, finger, words and ending; `steps.js` turning the dial and talking; `sound.py` makes all sound from nothing, so there is no music licence.
+- A new demo: a file in `demos/`, and a line in `player.js`.
+
+Everything on screen is made up. The code on the laptop only looks like a QR code. Videos aren't kept in git.
