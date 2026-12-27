@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -17,8 +18,11 @@ import dev.opencoms.protocol.Approval
 import dev.opencoms.protocol.ApprovalsStateBody
 import dev.opencoms.protocol.Brands
 import dev.opencoms.protocol.Emotions
+import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.Recording
 import dev.opencoms.protocol.RecordingNow
+import dev.opencoms.protocol.Senders
+import dev.opencoms.protocol.Types
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Before
@@ -88,6 +92,16 @@ class StorePicturesTest {
             rule.onRoot().performTouchInput { swipeLeft(durationMillis = 100) }; settle(); shot("face-$name")
         }
         rule.onNodeWithText("Hold to talk to OpenClaw").assertExists()
+    }
+
+    /** The first page while something waits: who left a message. */
+    @Test fun messages() {
+        hub.shown = null
+        for (name in listOf("openclaw", "chatgpt", "claude")) {
+            hub.onEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply("It's done."), from = Senders.PHONE, agent = "pc:$name"))
+        }
+        show(); shot("messages")
+        rule.onNodeWithContentDescription("Message from Claude").assertExists()
     }
 
     @Test fun approval() {
