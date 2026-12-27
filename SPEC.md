@@ -176,7 +176,7 @@ MCP tools (same on local bridge MCP and remote relay MCP)
 - `notify_me(text, character?, emotion?, image?)`
 - `ask_me(question, options?, expires_in_s=900, default?)` → waits up to 30 s, then returns `{questionId, status}`; Tasks-capable clients get a task handle.
 - `get_answer(questionId)`
-- `check_inbox()` → messages you sent this agent from the watch while it wasn't running (this is how connector-only agents pick up watch-initiated messages).
+- `check_inbox(character?)` → messages you sent this agent from the watch while it wasn't running (this is how connector-only agents pick up watch-initiated messages).
 - `reply(messageId, text)`
 - `set_mood(emotion)` → makes the character react without a message.
 
