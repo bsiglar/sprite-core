@@ -1,17 +1,20 @@
 // Turns an article into text to paste: <name>.medium.html and <name>.dev.md.
-// Run: node marketing/articles/make-posts.mjs <article.md> <commit with its pictures> <folder>
+// Run: node marketing/articles/make-posts.mjs [--without-gaps] <article.md> <commit with its pictures> <folder>
+// A comment in an article marks a gap to fill in. --without-gaps leaves it out instead of stopping.
 // The pictures are linked at that commit, so they keep working when the files change here.
-// Medium has no tables, only two sizes of heading, and wants AI help named in the first two paragraphs.
+// Medium has no tables, only two sizes of heading, and wants AI help named in the first two paragraphs and under pictures.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const [file, commit, out] = process.argv.slice(2);
+const skip = process.argv.includes("--without-gaps");
+const [file, commit, out] = process.argv.slice(2).filter((a) => a !== "--without-gaps");
 if (!out) { console.error("make-posts.mjs <article.md> <commit> <folder>"); process.exit(1); }
 const REPO = "tylerwarburton/sprite-core";
 const pictures = `https://raw.githubusercontent.com/${REPO}/${commit}/marketing/articles/images/`;
 const articles = `https://github.com/${REPO}/blob/claude/project-thread-wgjjcl/marketing/articles/`;
 
-const [, front, text] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(file, "utf8").replaceAll("images/", pictures).replace(/\]\(([a-z-]+\.md)\)/g, `](${articles}$1)`));
+const [, front, whole] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(file, "utf8").replaceAll("images/", pictures).replace(/\]\(([a-z-]+\.md)\)/g, `](${articles}$1)`));
+const text = skip ? whole.replace(/<!--[\s\S]*?-->\n*/g, "") : whole;
 if (text.includes("<!--")) throw new Error("There is still a comment in it. Fill in the gap or delete it first.");
 const field = (name) => new RegExp(`^${name}: "?(.*?)"?$`, "m").exec(front)[1];
 const name = basename(file, ".md");
@@ -24,7 +27,7 @@ const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/
 const inline = (s) => s.split(/(`[^`]+`)/).map((part) => (part.startsWith("`") ? `<code>${escape(part.slice(1, -1))}</code>` : escape(part)
   .replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>').replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, "<em>$1</em>"))).join("")
   .replace(/\[(<code>.*?<\/code>)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
-const picture = (src, alt) => `<figure><img src="${src}" alt="${escape(alt)}"><figcaption>${escape(alt)}</figcaption></figure>`;
+const picture = (src, alt) => `<figure><img src="${src}" alt="${escape(alt)}"><figcaption>${escape(alt)} (Made with the help of AI.)</figcaption></figure>`;
 const list = (tag, items) => `<${tag}>${items.map((i) => `<li>${inline(i)}</li>`).join("")}</${tag}>`;
 const table = (lines) => {
   const [head, , ...rows] = lines.map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
@@ -49,5 +52,5 @@ const block = (b) => {
 // A code block may have empty lines in it.
 const blocks = text.trim().split(/\n\n+(?=(?:[^`]|`(?!``))*(?:```(?:[^`]|`(?!``))*```(?:[^`]|`(?!``))*)*$)/).map(block);
 const made = "<p><em>This article and its pictures were made with the help of AI, and checked against the project's code.</em></p>";
-const html = [`<h1>${escape(field("title"))}</h1>`, `<figure><img src="${field("cover_image")}" alt="OpenComs"></figure>`, made, ...blocks].join("\n");
+const html = [`<h1>${escape(field("title"))}</h1>`, `<figure><img src="${field("cover_image")}" alt="OpenComs"><figcaption>Made with the help of AI.</figcaption></figure>`, made, ...blocks].join("\n");
 writeFileSync(join(out, `${name}.medium.html`), `<!doctype html><meta charset="utf-8"><title>${escape(field("title"))}</title>\n<article>\n${html}\n</article>\n`);

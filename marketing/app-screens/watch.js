@@ -1,5 +1,5 @@
 // The watch app, drawn live. Each part follows its Kotlin file in apps/android/wear, named above it.
-import { agentOf, alpha, badge, clamp, clipped, clock, disc, easeOut, heightOf, icon, inkOf, label, layer, lerp, logoFace, ring, round, text, widthOf } from './lib.js';
+import { agentOf, alpha, badge, clamp, clipped, clock, disc, easeOut, hasLogo, heightOf, icon, inkOf, label, layer, lerp, logoFace, ring, round, text, widthOf } from './lib.js';
 
 const D = 225; // dp, a 44 mm watch
 const C = D / 2;
@@ -36,7 +36,7 @@ export function drawWatch(ctx, state, { logos = 'cleared', size = ctx.canvas.wid
     if (s.volume != null) volume(env, s.volume);
     if (s.count) { count(ctx, s.count, C, 15, 22); env.hits.count = [C, 15]; }
     if (s.replied) replied(env, s.replied);
-    if (s.ask) layer(ctx, s.ask.shown ?? 1, 1, C, C, () => approval(env, s.ask));
+    if (s.ask) layer(ctx, s.ask.shown ?? 1, 1, C, C, () => (s.ask.whole ? request : approval)(env, s.ask));
   }
   ctx.restore();
   return Object.fromEntries(Object.entries(env.hits).map(([k, [a, b]]) => [k, [a / D, b / D]]));
@@ -158,6 +158,37 @@ function approval(env, q) {
   x.translate(0, dy);
   scrolled(env, dy, () => run(true));
   x.restore();
+}
+/**
+ * ApprovalPage.kt from app 0.1.838 on: who, what, Deny and Allow on one screen that never scrolls. `whole: true` picks it.
+ * `cut: true` = there is more than fits. The agent's badge is left out where its logo may not be shown.
+ */
+function request(env, q) {
+  const { x, logos } = env;
+  x.fillStyle = '#000';
+  x.fillRect(0, 0, D, D);
+  const a = agentOf(q.agent ?? q.from), name = wear(13, { color: Amber, weight: 500 });
+  const logo = q.agent && hasLogo(a, logos) ? 25 : 0, w = widthOf(x, q.from, name);
+  if (logo) badge(x, a, C - (w + logo) / 2 + 10, D * 0.06 + 10, 20, 'idle', env.t, logos);
+  label(x, q.from, C + logo / 2, D * 0.06 + 10, name);
+  const wide = D * 0.82, top = D * 0.06 + 20, line = q.note ?? (q.cut ? 'Read all' : ''), bottom = D - 48 - 30 - 3 - (line ? 16 : 0);
+  const rows = [[q.title, wear(18, { weight: 600, align: 'center', line: 22 })], ...(q.to ? [[`To: ${q.to}`, wear(13, { align: 'center', line: 16 })]] : [])];
+  const words = wear(14, { color: '#D5DAE2', line: 18, align: q.cut ? undefined : 'center' });
+  const head = rows.reduce((h, [s, o]) => h + heightOf(x, s, o, wide), 0), room = Math.floor((bottom - top - head) / 18) * 18;
+  const body = Math.min(heightOf(x, q.text, words, wide), room);
+  let y = top + (bottom - top - head - body) / 2;
+  for (const [s, o] of rows) y += text(x, s, C - wide / 2, y, wide, o);
+  clipped(x, (c) => c.rect(0, y, D, body), () => text(x, q.text, C - wide / 2, y, wide, words));
+  if (line) label(x, line, C, bottom + 8, wear(13, { weight: 500, color: q.note ? Muted : '#7DD3FC' }));
+  const half = (D * 0.77 - 5) / 2, t = D - 48 - 30;
+  for (const [key, s, ink, fill, l, r] of [['deny', 'Deny', '#fff', Pill, C - half - 2.5, [26, 10, 10, 26]], ['allow', 'Allow', '#0E1116', '#68D391', C + 2.5, [10, 26, 26, 10]]]) {
+    x.save();
+    if (q.note) x.globalAlpha *= 0.4;
+    button(env, key, l, t, half, 48, fill, r);
+    x.restore();
+    label(x, s, l + half / 2, t + 24, wear(16, { weight: 600, color: ink }));
+  }
+  label(x, 'Later', C, D - 16, wear(14, { color: Muted }));
 }
 /** Things to tap inside something scrolled are where they appear, not where they were laid out. */
 function scrolled(env, dy, draw) {
