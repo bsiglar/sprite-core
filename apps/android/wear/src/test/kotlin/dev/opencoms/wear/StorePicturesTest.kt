@@ -33,11 +33,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The watch's screens for the store listing: made-up chats, letters instead of vendor logos, 900 px. Google Play wants them as they are, without a frame or words. */
+/** The watch's screens for the store listing: made-up chats, once with the real logos and once with letters, 900 px. Google Play wants them as they are, without a frame or words. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w225dp-h225dp-small-notlong-round-watch-xxxhdpi")
-class StorePicturesTest {
+open class StorePicturesTest {
+    /** Contests, and stores before a logo's owner said yes, get letters instead. */
+    protected open val letters = false
     @get:Rule val rule = createComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<WatchApp>()
     private val hub get() = app.hub
@@ -53,7 +55,7 @@ class StorePicturesTest {
 
     @Before fun setUp() {
         rule.mainClock.autoAdvance = false
-        Brands.lettersOnly = true
+        Brands.lettersOnly = letters
         force("_contacts", listOf(
             Contact("pc:claude", "Claude", "claude"), Contact("pc:chatgpt", "ChatGPT", "chatgpt"),
             Contact("pc:grok-build", "Grok", "grok"), Contact("pc:openclaw", "OpenClaw", "openclaw"),
@@ -71,7 +73,7 @@ class StorePicturesTest {
     }
 
     private fun settle() { repeat(3) { rule.mainClock.advanceTimeBy(300); rule.waitForIdle() } }
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/shots/store-watch-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/shots/${if (letters) "letters" else "store"}-watch-$name.png")
     private fun claude(st: AgentState) { force("_states", mapOf("pc:claude" to st)); settle() }
     private fun show() {
         rule.setContent { MaterialTheme { WatchScreen(hub, null, listening, heard, 0.5f, onPageAgent = {}, onPressStart = {}, onPressEnd = {}) } }
@@ -121,4 +123,12 @@ class StorePicturesTest {
         settle(); shot("recording")
         rule.onNodeWithText("12:34").assertExists()
     }
+}
+
+/** The same screens with letters. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w225dp-h225dp-small-notlong-round-watch-xxxhdpi")
+class StorePicturesWithLettersTest : StorePicturesTest() {
+    override val letters = true
 }
