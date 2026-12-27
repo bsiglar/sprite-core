@@ -24,7 +24,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 **How AI was used:**
 
-> Claude wrote the script, the animation code, the code for the 3D devices and the code that makes the music. The two voices were made with Kokoro, an open speech model. A person set the direction and chose what stayed. No filmed footage and no music samples.
+> Claude wrote the script, the animation code, the code for the 3D devices and the code that makes the sound effects. The two voices were made with Kokoro, an open speech model. A person set the direction and chose what stayed. The music is not AI: "Favorite" by Alexander Nakarada, public domain (CC0). No filmed footage.
 
 **Credits:** [Owner decides which name appears]
 
@@ -35,7 +35,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 | At least one AI tool | Claude and Kokoro |
 | Open about how AI was used | The text above |
 | No other company's brand, logo or character without written permission | Neutral names: Home, Work, News, Mail and Code agent. No Android or Wear OS either |
-| Original, licensed or fully AI-made music | Made by our own program, no samples |
+| Original, licensed or fully AI-made music | "Favorite" by Alexander Nakarada, CC0 1.0. Its source, FreePD, closed in 2025, so the license was checked against two [collections](https://github.com/zcxy-dev/fineframe-music) that [recorded it](https://github.com/chillzhuang/Kinema/blob/main/music/ATTRIBUTION.md). Sound effects made by our own program |
 | No copied voices or faces of real people | Kokoro's stock voices. We know of no real person behind them, but haven't checked beyond the license |
 | Made after February 1, 2026, not in an earlier season | December 2026 |
 | Reachable by link, not private, unlisted or behind a password, plus a download link and a thumbnail | **Not yet. It has to be public to enter** |
@@ -51,7 +51,7 @@ A video contest, so nothing has to be built. The entry is the 56-second launch v
 
 ## Before it goes in
 
-- [ ] The version without company names is finished and watched frame by frame
+- [ ] The version without company names has the new music, and was watched frame by frame
 - [ ] The page with several waiting messages (about 0:35 to 0:40) is in the app by then. Otherwise cut it
 - [ ] No claim on screen that a real watch hasn't shown yet
 - [ ] Length limit read in the form. The category page names none
