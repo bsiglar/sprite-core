@@ -222,8 +222,8 @@ internal fun TalkPage(
                     Stage.REPLY -> {
                         val n = st.last?.segments?.size ?: 0
                         val at = playing?.takeIf { n > 1 }?.let { it.segment.toFloat() / (n - 1) }
-                        Box(Modifier.fillMaxSize().padding(bottom = if (choices.isNotEmpty()) d * 0.2f else if (more || onPhone != null) d * 0.045f else 0.dp), contentAlignment = Alignment.Center) {
-                            Words(AnnotatedString(spoken), Color.White, d, follow = at?.coerceIn(0f, 1f))
+                        Box(Modifier.fillMaxSize().padding(bottom = if (choices.isNotEmpty()) d * 0.25f else if (more || onPhone != null) d * 0.045f else 0.dp), contentAlignment = Alignment.Center) {
+                            Words(AnnotatedString(spoken), Color.White, d, follow = at?.coerceIn(0f, 1f), small = choices.isNotEmpty())
                         }
                     }
                 }
@@ -294,16 +294,16 @@ private fun FaceLine(text: String, color: Color, d: Dp) {
     )
 }
 
-/** Big when short, smaller when long, scrolls when it doesn't fit. [follow] = how far through to keep in view. */
+/** Big when short, smaller when long, scrolls when it doesn't fit. [follow] = how far through to keep in view, [small] = shares the screen with buttons. */
 @Composable
-internal fun Words(text: AnnotatedString, color: Color, d: Dp, follow: Float?) {
+internal fun Words(text: AnnotatedString, color: Color, d: Dp, follow: Float?, small: Boolean = false) {
     val scroll = rememberScrollState()
     LaunchedEffect(text, follow, scroll.maxValue) {
         if (follow != null && scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo((scroll.maxValue * follow).toInt())
     }
     val size = when {
         text.length <= 36 -> 22
-        text.length <= 80 -> 18
+        text.length <= 80 && !small -> 18
         else -> 16
     }
     Column(
