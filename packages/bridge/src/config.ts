@@ -53,7 +53,7 @@ export function loadConfig(): BridgeConfig {
   return JSON.parse(readFileSync(p, "utf8")) as BridgeConfig;
 }
 
-/** Puts a private file in place whole: whoever reads it, also after a power cut, finds the old one or the new one. */
+/** Puts a private file in place whole: whoever reads it, also after a power cut, finds the old one or the new one. Only when Windows won't let go of the old one is it written over. */
 export function writeWhole(file: string, text: string) {
   const path = existsSync(file) ? realpathSync(file) : file;
   const tmp = `${path}.${process.pid}.tmp`;

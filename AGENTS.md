@@ -48,10 +48,10 @@ The map lands in `graphify-out/`, which git ignores: it changes with every commi
 
 ## Before you write code
 
-- Look for it first: in this repo, then in Node, Kotlin or Android itself, then in a package we already use. A new package needs a reason in the pull request. In the bridge, save private files with `writeWhole` (`config.ts`) and read a tool's output with `run` or `byLine` (`adapters/spawn.ts`).
+- Look for it first: in this repo, then in Node, Kotlin or Android itself, then in a package we already use. A new package needs a reason in the pull request. In the bridge, save private files with `writeWhole` (`config.ts`) and run a tool with `run`, or `start` and `byLine` if it stays open (`adapters/spawn.ts`).
 - Fix a bug where it starts. Look at every caller, then fix the shared code once.
 - Write the least that works, but never save on checking what comes from outside, keeping people's data safe, security or accessibility.
-- Leave a comment at a shortcut with a known limit: `shortcut: <the limit>, <when to change it>`.
+- Code you move or merge keeps its error handling and its checks.
 - Say in the pull request what you left out and what you couldn't check.
 
 ## Check your work

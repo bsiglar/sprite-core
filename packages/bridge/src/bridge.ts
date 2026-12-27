@@ -103,9 +103,9 @@ export class Bridge {
     };
   }
 
-  /** Someone is waiting for an answer, on either side. */
+  /** Someone is waiting for an answer, on either side, or one waits for the connection. */
   get busy() {
-    return this.answering > 0 || this.answerWaiters.size > 0 || !!this.o.setup?.busy || !!this.o.approvals?.busy;
+    return this.answering > 0 || this.answerWaiters.size > 0 || this.link.holding || !!this.o.setup?.busy || !!this.o.approvals?.busy;
   }
 
   memory(): BridgeMemory {
@@ -224,13 +224,7 @@ export class Bridge {
   start() {
     this.files?.tidy();
     // It can run for months, and what was sent is promised to go after a week.
-    this.tidying = setInterval(() => {
-      try {
-        this.files?.tidy();
-      } catch (e) {
-        this.log(`couldn't delete old files, trying again tomorrow: ${(e as Error).message}`);
-      }
-    }, 24 * 60 * 60_000).unref();
+    this.tidying = setInterval(() => this.files?.tidy(), 24 * 60 * 60_000).unref();
     if (!this.o.answersOnly) this.outbox.start();
     for (const a of this.adapters) a.warm?.(this.system(a));
     this.o.approvals?.start();

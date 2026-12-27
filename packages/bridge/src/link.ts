@@ -81,6 +81,8 @@ export interface LinkOptions {
 const REFUSED_MAX_MS = 5 * 60_000;
 /** How long a message is worth sending again. */
 const RESEND_MS = 60 * 60_000;
+/** One that was never sent waits longer: a laptop may sleep all night. */
+const KEEP_MS = 24 * 60 * 60_000;
 
 /**
  * Outbound WebSocket to the relay with automatic reconnect. Envelopes are
@@ -105,6 +107,11 @@ export class RelayLink {
 
   get open() {
     return this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  /** Something waits here for a connection, and a restart would lose it. */
+  get holding() {
+    return [...this.unconfirmed.values()].some((m) => !m.ws && Date.now() - m.at <= KEEP_MS);
   }
 
   connect(): Promise<void> {
@@ -188,8 +195,11 @@ export class RelayLink {
   /** Send again what an earlier connection may have lost. The phone drops a repeated id. */
   private resend(ws: WebSocket) {
     for (const [id, m] of this.unconfirmed) {
-      if (Date.now() - m.at > RESEND_MS) this.unconfirmed.delete(id);
-      else if (m.ws !== ws) {
+      if (Date.now() - m.at > (m.ws ? RESEND_MS : KEEP_MS)) {
+        if (!m.ws) this.o.log?.("an answer that couldn't be sent for a day was dropped");
+        this.unconfirmed.delete(id);
+      } else if (m.ws !== ws) {
+        if (!m.ws) m.at = Date.now();
         m.ws = ws;
         ws.send(m.text);
       }

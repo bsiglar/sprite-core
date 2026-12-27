@@ -258,8 +258,28 @@ describe("bridge behaviour", () => {
     (bridge.link as any).ws.terminate();
     await until(() => !bridge.link.open);
     release();
+    await until(() => bridge.link.holding);
+    expect(bridge.busy).toBe(true); // an update must not restart it now
     expect((await chat).body.text).toBe("Done.");
     expect(posts).toHaveBeenCalled();
+    expect(bridge.link.holding).toBe(false);
+  });
+
+  it("keeps an unsent answer overnight, and says when it gives one up", async () => {
+    const { p, device } = await setup({ secure: false, startBridge: false });
+    const said: string[] = [];
+    const link = new RelayLink({ relayUrl: relay.url, pair: p.pair, token: p.bridgeToken, onEnvelope: () => {}, log: (m) => said.push(m) });
+    cleanups.push(() => link.close());
+    const posts = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+    cleanups.push(() => posts.mockRestore());
+    for (const hours of [25, 9]) {
+      const env = makeEnvelope({ pair: p.pair, from: "bridge", type: "mood", body: { emotion: `${hours}` } });
+      await link.send(env, true);
+      (link as any).unconfirmed.get(env.id).at -= hours * 3600_000;
+    }
+    await link.connect();
+    expect((await device.next<{ emotion: string }>((e) => e.type === "mood")).body.emotion).toBe("9");
+    expect(said.at(-1)).toContain("dropped");
   });
 
   it("says so when a message can't be sent and nobody asked to keep it", async () => {

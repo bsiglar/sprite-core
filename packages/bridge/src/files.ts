@@ -88,7 +88,11 @@ export class FileBox {
       for (const id of ids) {
         const path = join(this.dir, side, id);
         // Only folders this class made.
-        if (ID.test(id) && statSync(path).mtimeMs < cutoff) rmSync(path, { recursive: true, force: true });
+        try {
+          if (ID.test(id) && statSync(path).mtimeMs < cutoff) rmSync(path, { recursive: true, force: true });
+        } catch {
+          // in use on Windows: the next time
+        }
       }
     }
   }

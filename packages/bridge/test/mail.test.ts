@@ -12,10 +12,10 @@ it("never writes over the reminders that are saved already", () => {
   const file = join(mkdtempSync(join(tmpdir(), "oc-")), "outbox.json");
   const box = new Outbox({ file, send: async () => {} });
   box.add({ kind: "message", text: "One", inMs: 3_600_000 }, "fake", "t");
-  const first = statSync(file).ino;
+  const first = statSync(file, { bigint: true }).ino;
   box.add({ kind: "message", text: "Two", inMs: 3_600_000 }, "fake", "t");
   box.stop();
-  expect(statSync(file).ino).not.toBe(first); // a new file took its place
+  expect(statSync(file, { bigint: true }).ino).not.toBe(first); // a new file took its place
   expect(JSON.parse(readFileSync(file, "utf8")).later).toHaveLength(2);
 });
 
