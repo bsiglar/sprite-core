@@ -96,6 +96,7 @@ function tick(env, cx, cy, on) {
 }
 /** Rows on one card, split by hairlines. rows = [{ h, draw(y), light, name }] */
 function group(env, y, rows, start = 72) {
+  if (!rows.length) return y;
   const total = rows.reduce((a, r) => a + r.h, 0) + rows.length - 1;
   round(env.x, L, y, IN, total, 20, Card);
   clipped(env.x, (p) => p.roundRect(L, y, IN, total, 20), () => {
@@ -379,7 +380,7 @@ const SCREENS = {
   /** InboxScreen.kt. `days` = [{ day, mail: [{ agent, text, time, read, ask, shown }] }], `shown` 0..1 lets a row slide in */
   inbox(env, s) {
     let y = topBar(env, 'Inbox');
-    (s.days ?? []).forEach((d, i) => {
+    (s.days ?? []).filter((d) => d.mail.length).forEach((d, i) => {
       say(env, d.day, y + 12, type(14, { weight: 500, color: Muted }), 200, L + 4);
       if (!i && d.mail.some((m) => !m.read)) { say(env, 'Mark all read', y + 12, type(15, { weight: 500, color: Brand, align: 'right', spacing: 0.1 }), IN - 12); hit(env, 'readAll', R - 50, y + 24); }
       y += 48;
