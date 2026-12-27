@@ -37,6 +37,13 @@ test('logos are the vendor files, unchanged', () => {
   for (const id of agents) assert.deepEqual(readFileSync(at(`logos/${id}.svg`)), readFileSync(at(`../../characters/logos/${marks[id === 'copilot' ? 'github' : id].file}`)), id);
 });
 
+test('only cleared logos show by default', () => {
+  assert.match(js, /const LOGOS = 'cleared';/);
+  const ok = [...js.matchAll(/^  (\w+)\s*:\s*\{.*ok:1/gm)].map(m => m[1]);
+  assert.ok(ok.length);
+  for (const id of ok) assert.equal(marks[id === 'copilot' ? 'github' : id].cleared, true, id);
+});
+
 test('the page stays light', () => {
   for (const f of ['dial-body', 'dial-ring', 'slim', 'ring']) assert.ok(statSync(at(`img/${f}.webp`)).size < 150_000, f);
   assert.ok(statSync(at('media/launch.mp4')).size < 4_000_000, 'link a larger video instead');

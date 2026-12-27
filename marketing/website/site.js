@@ -1,6 +1,7 @@
 {
-// Real agent logos, or letters like the contest videos use. One switch for the whole page.
-const LOGOS = true;
+// Which agents show their real logo; the others show letters.
+// 'cleared': only those whose owner allows it, marked ok below (use this in public). 'all', or 'letters' for none.
+const LOGOS = 'cleared';
 
 // logo: size in a badge; face: its size and height on the watch, as in characters/logos/logos.json.
 const A = {
@@ -15,12 +16,12 @@ const A = {
   copilot: {name:'GitHub Copilot', how:'Your plan', letter:'Co', color:'#2f8fd8', bg:'#24292f', logo:.6},
   hermes:  {name:'Hermes', how:'On your computer', letter:'H', color:'#b08d22', bg:'#0d1117', logo:1},
   gemini:  {name:'Gemini', how:'API key', letter:'Ge', color:'#4a86e8', bg:'#1e1f20', logo:.62},
-  openrouter:{name:'OpenRouter', how:'API key', letter:'OR', color:'#7a72e0', bg:'#fff', logo:.6, line:1},
+  openrouter:{name:'OpenRouter', how:'API key', letter:'OR', color:'#7a72e0', bg:'#fff', logo:.6, line:1, ok:1},
   ollama:  {name:'Ollama', how:'On your computer', letter:'Ol', color:'#6b7480'},
   lmstudio:{name:'LM Studio', how:'On your computer', letter:'LM', color:'#5b54d6'},
 };
 const $ = s => document.querySelector(s);
-const real = a => LOGOS && a.logo;
+const real = a => a.logo && (LOGOS === 'all' || LOGOS === 'cleared' && a.ok);
 const badge = id => { const a = A[id];
   return real(a) ? `<span class="badge" style="--bg:${a.bg};--fit:${a.logo}${a.line ? ';box-shadow:inset 0 0 0 1.5px #dfe2e7' : ''}"><img src="logos/${id}.svg" alt=""></span>`
                  : `<span class="badge" style="--bg:${a.color};--fg:#fff${a.letter.length > 2 ? ';font-size:calc(var(--s,48px)*.3)' : ''}">${a.letter}</span>` };
