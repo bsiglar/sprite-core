@@ -79,9 +79,7 @@ internal fun ToolsScreen(hub: Hub, info: AgentTools, name: String, onBack: () ->
     }
     var open by rememberSaveable(info.agent) { mutableStateOf<String?>(null) }
     Page(onBack, title = "Connected tools") {
-        Spacer(Modifier.height(8.dp))
-        Heading("What may $name use?", "$name uses them without asking you")
-        Spacer(Modifier.height(24.dp))
+        Lead("Tick what $name may use without asking you")
         if (info.blocked != null) {
             Text(toolsLine(info, name), color = Warn, fontSize = 15.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(16.dp))

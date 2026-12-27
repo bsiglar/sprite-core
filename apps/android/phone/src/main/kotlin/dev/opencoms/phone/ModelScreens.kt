@@ -72,9 +72,8 @@ internal fun ModelNote(text: String) {
 internal fun TunePage(name: String, info: AgentModels, tune: Tune, usual: String?, onBack: () -> Unit, onChoose: (model: String?, effort: String?) -> Unit) {
     BackHandler(onBack = onBack)
     val used = info.used()
-    Page(onBack, title = name) {
-        Heading(if (tune == Tune.MODEL) "Model" else "Thinking", if (tune == Tune.THINKING) "Less is faster" else null)
-        Spacer(Modifier.height(20.dp))
+    Page(onBack, title = if (tune == Tune.MODEL) "Model" else "Thinking") {
+        Lead(if (tune == Tune.THINKING) "$name answers faster with less" else "What $name answers with")
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).selectableGroup()) {
             if (tune == Tune.MODEL) {
                 val own = info.own()

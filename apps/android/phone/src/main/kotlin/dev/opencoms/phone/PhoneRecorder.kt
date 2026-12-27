@@ -236,11 +236,11 @@ internal fun RecorderSetup(onReady: () -> Unit, onBack: () -> Unit) {
         Heading("Before you record")
         Spacer(Modifier.height(24.dp))
         CardGroup {
-            ListRow("Microphone", if (blocked) "Turned off in Android's settings" else "To hear the room", onClick = {}, leading = { Icon(Glyph.MIC, Ink, 26.dp) }) { if (mic) RowStatus(true) }
+            ListRow("Microphone", if (blocked) "Turned off in Android's settings" else "To hear the room", onClick = {}, leading = { Tile(Glyph.MIC) }) { if (mic) RowStatus(true) }
             RowDivider()
-            ListRow("Notifications", "Highlight and stop from any screen", onClick = {}, leading = { Icon(Glyph.INBOX, Ink, 26.dp) }) { if (notes) RowStatus(true) }
+            ListRow("Notifications", "Highlight and stop from any screen", onClick = {}, leading = { Tile(Glyph.INBOX) }) { if (notes) RowStatus(true) }
             RowDivider()
-            ListRow("Tell people first", "Some places need everyone's OK", onClick = {}, leading = { Icon(Glyph.PHONE, Ink, 26.dp) }) {}
+            ListRow("Tell people first", "Some places need everyone's OK", onClick = {}, leading = { Tile(Glyph.PHONE) }) {}
         }
         Spacer(Modifier.height(24.dp))
     }

@@ -641,7 +641,7 @@ internal fun WatchScreen(hub: Hub, onBack: () -> Unit, onboarding: Boolean, onFi
                     ListRow(
                         w.name, watchLabel(w.link) + ((w.version as? WatchVersion.Is)?.let { " · ${it.about.version}" } ?: ""),
                         onClick = { if (install) openUrl(context, watchAppPage()) else buttonsOf = w.id },
-                        leading = { Icon(Glyph.WATCH, Ink, 28.dp) },
+                        leading = { Tile(Glyph.WATCH) },
                     ) {
                         when {
                             install -> Pill("Install", Brand)

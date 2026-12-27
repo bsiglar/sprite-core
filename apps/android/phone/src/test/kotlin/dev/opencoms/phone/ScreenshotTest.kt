@@ -143,12 +143,12 @@ class ScreenshotTest {
         val c = hub.recorder
         c.canTranscribe = { true }
         show(); press("Settings"); tap("Recorder"); shot("60-recorder-off")
-        tap("On this phone and your watch")
+        tap("Turn on")
         rule.onNodeWithText("Before you record").assertExists(); shot("61-recorder-setup")
         shadowOf(ApplicationProvider.getApplicationContext<OpenComsApp>()).grantPermissions(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-        press("Back"); c.explained(); tap("On this phone and your watch")
-        assertTrue(c.on.value); rule.onNodeWithText("Record").assertExists(); rule.onNodeWithText("Location").assertExists(); shot("62-recorder-on")
-        tap("Location"); rule.onNodeWithText("Where it was said").assertExists(); shot("69-location"); tap("Not now"); assertFalse(c.places.value)
+        press("Back"); c.explained(); tap("Turn on")
+        assertTrue(c.on.value); rule.onNodeWithText("Record").assertExists(); shot("62-recorder-on")
+        press("Recorder options"); shot("62-recorder-options"); tap("Location"); rule.onNodeWithText("Where it was said").assertExists(); shot("69-location"); tap("Not now"); assertFalse(c.places.value); press("Back")
         force(c.core, "_now", RecordingNow(Recording("p", 0, marks = listOf(1_000)), 754_000, android.os.SystemClock.elapsedRealtime())); settle()
         rule.onNodeWithText("Highlight").assertExists(); shot("63-recorder-running")
         press("Back"); press("Back"); rule.onNodeWithText("Recording").assertExists(); shot("64-home-recording"); tap("Recording")
@@ -167,12 +167,13 @@ class ScreenshotTest {
         force(c, "_running", mapOf("w" to RecordingNow(Recording("n", 0, marks = listOf(1_000)), 754_000, System.currentTimeMillis()))); settle()
         rule.onNodeWithText("Your watch").assertExists(); shot("65-recordings")
         rule.onNodeWithText("32:14 · 2 highlights").performClick(); settle()
-        rule.onAllNodesWithText("They will be. Then it's the ninth.").assertCountEquals(2) // in the highlights and in the text
+        rule.onAllNodesWithText("They will be. Then it's the ninth.").assertCountEquals(1)
         rule.onAllNodesWithText("Dana?").onFirst().assertExists(); shot("66-transcript")
         press("Share"); menu("67-share"); tap("Text")
-        tap("Who is this?"); rule.onNodeWithText("Heard in the talk").assertExists(); shot("68-who")
+        press("Show only the highlights"); rule.onNodeWithText("Morning. Shall we start with the launch date?").assertDoesNotExist(); shot("66-highlights"); press("Show everything")
+        tap("Dana?"); rule.onNodeWithText("Heard in the talk").assertExists(); shot("68-who")
         press("Back")
-        tap("More"); rule.onNodeWithText("Tone of voice").assertExists(); shot("70-more")
+        press("More"); rule.onNodeWithText("Tone of voice").assertExists(); shot("70-more")
         tap("Who is speaking"); tap("Me"); rule.onNodeWithText("Remember your voice?").assertExists(); tap("Not now"); shot("71-voices"); press("Back")
         tap("Write it down again"); rule.onNodeWithText("What is wrong?").assertExists(); shot("72-again"); press("Back"); press("Back")
         tap("Ask an agent"); shot("73-ask"); tap("What was decided?"); rule.onNodeWithText("Who do you ask?").assertExists(); shot("74-ask-who"); press("Back"); press("Back")
@@ -184,12 +185,12 @@ class ScreenshotTest {
     /** With the recording open: naming it, and putting right what was heard wrong. */
     private fun change() {
         fun page() = hub.recorder.shelf.page("a")!!
-        tap("Rename"); rule.onNode(hasSetTextAction()).performTextInput("Launch date"); settle(); shot("75-title"); tap("Save")
+        press("Rename"); rule.onNode(hasSetTextAction()).performTextInput("Launch date"); settle(); shot("75-title"); tap("Save")
         assertEquals("Launch date", page().title); rule.onNodeWithText("Launch date").assertExists()
         // Scrolling to a node never returns while the test holds the clock.
         repeat(3) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.2f) }; settle() }
-        rule.onNodeWithText("Delete recording").assertExists(); shot("76-lines")
-        // The last one with that name is in the text, not in the list of people.
+        shot("76-lines")
+        // The last one with that name is in the text, not among the people at the top.
         rule.onAllNodesWithText("Dana?").onLast().performClick(); settle(); menu("77-name-menu"); tap("Only this line: someone else")
         assertEquals(3, page().lines!!.last().who); rule.onNodeWithText("Who is this?").assertExists()
         rule.onNode(hasSetTextAction()).performTextInput("Sam"); settle(); tap("Save"); assertEquals("Sam", page().known(3))
@@ -203,6 +204,7 @@ class ScreenshotTest {
         rule.onNodeWithText("Next").assertIsNotEnabled(); tap("They will be. Then it's the ninth."); shot("80-two-people"); tap("Next"); shot("81-another-person")
         rule.onNode(hasSetTextAction()).performTextInput("Kim"); settle(); tap("Save")
         assertEquals(listOf("Me", null, "Kim", "Sam"), page().lines!!.map { page().known(it.who) }); shot("82-changed")
+        press("More"); tap("Delete recording"); rule.onNodeWithText("Delete this recording?").assertExists(); shot("83-delete"); tap("Keep it"); press("Back")
     }
 
     /** A long wait says what the AI is doing, and for how long already. */

@@ -258,9 +258,7 @@ internal fun UrgentSettingsScreen(hub: Hub, onBack: () -> Unit) {
         onPauseOrDispose {}
     }
     Page(onBack, title = "Urgent calls") {
-        Spacer(Modifier.height(12.dp))
-        Heading("Who may ring you?", "At most 3 times a day")
-        Spacer(Modifier.height(20.dp))
+        Lead("Tick who may ring you, at most 3 times a day")
         CardGroup {
             contacts.forEachIndexed { i, c ->
                 if (i > 0) RowDivider()

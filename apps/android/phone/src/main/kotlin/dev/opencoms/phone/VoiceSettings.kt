@@ -226,7 +226,7 @@ private fun KokoroVoices(center: VoiceCenter, onBack: () -> Unit) {
                     now.sounding -> if (now.muted) "Playing, but the volume is off" else "Playing"
                     else -> "Getting ready…"
                 }
-                ListRow(v.name, detail, onClick = { center.play(KokoroSpeech, v.id) }, leading = { Icon(Glyph.PLAY, Ink, 20.dp) }) { }
+                ListRow(v.name, detail, onClick = { center.play(KokoroSpeech, v.id) }, leading = { Tile(Glyph.PLAY) }) { }
             }
         }
         val context = LocalContext.current
@@ -454,7 +454,7 @@ private fun VoicePick(hub: Hub, center: VoiceCenter, ai: String, onLink: (Speech
                         center.pickVoice(service, ai, v.id)
                         hub.tts.speak(Emotions.reply("Hi, this is how $name will sound."), Cast.byId(ai), agent = ai)
                     },
-                    leading = { Icon(Glyph.PLAY, Ink, 20.dp) },
+                    leading = { Tile(Glyph.PLAY) },
                 ) { Tick(v.id == chosen) }
             }
         }

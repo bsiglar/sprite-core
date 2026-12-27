@@ -140,7 +140,7 @@ internal fun PrivacyScreen(hub: Hub, onBack: () -> Unit, policy: String? = PRIVA
         Spacer(Modifier.height(12.dp))
         CardGroup {
             if (policy != null) {
-                ListRow("Privacy policy", onClick = { openUrl(context, policy) }, leading = { Icon(Glyph.FILE, Ink, 24.dp) }) { RowStatus(false) }
+                ListRow("Privacy policy", onClick = { openUrl(context, policy) }, leading = { Tile(Glyph.FILE) }) { RowStatus(false) }
                 RowDivider()
             }
             ListRow(

@@ -154,6 +154,7 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
 
     Column(Modifier.fillMaxSize()) {
         TopBar(
+            "OpenComs",
             left = { IconButton(Glyph.MENU, "Settings", onSettings, dot = if (rememberParts(hub).notable) Brand else null) },
             right = {
                 Row {
@@ -177,11 +178,11 @@ internal fun HomeScreen(hub: Hub, openChat: String?, onChatOpened: () -> Unit, o
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                AiBadge(brand, mood(contact.id), Modifier.size(136.dp))
-                Spacer(Modifier.height(8.dp))
-                Text(contact.name, color = Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                AiBadge(brand, mood(contact.id), Modifier.size(208.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(contact.detail.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = 15.sp, textAlign = TextAlign.Center)
+                Text(contact.name, color = Ink, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(contact.detail.replaceFirstChar { it.uppercase() }, color = Muted, fontSize = 16.sp, textAlign = TextAlign.Center)
                 if (contact.kind == "mock") {
                     Spacer(Modifier.height(20.dp))
                     QuietButton("Connect an agent", Brand, onSettings)
@@ -453,30 +454,30 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
         Spacer(Modifier.height(12.dp))
         // First when there is something to do, otherwise out of the way at the end.
         if (parts.notable) {
-            UpdatesRow(parts, onUpdates)
-            Spacer(Modifier.height(12.dp))
+            CardGroup { UpdatesRow(parts, onUpdates) }
+            Spacer(Modifier.height(16.dp))
         }
         CardGroup {
             val all = watches.orEmpty()
             if (all.size < 2) {
-                ListRow(watchName(all.firstOrNull()), watchLabel(watches), onWatch, leading = { Icon(Glyph.WATCH, Ink, 28.dp) }) { RowStatus(all.any { it.link.connected }) }
+                ListRow(watchName(all.firstOrNull()), watchLabel(watches), onWatch, leading = { Tile(Glyph.WATCH) }) { RowStatus(all.any { it.link.connected }) }
             } else all.forEachIndexed { i, w ->
                 if (i > 0) RowDivider()
-                ListRow(w.name, watchLabel(w.link), onWatch, leading = { Icon(Glyph.WATCH, Ink, 28.dp) }) { RowStatus(w.link.connected) }
+                ListRow(w.name, watchLabel(w.link), onWatch, leading = { Tile(Glyph.WATCH) }) { RowStatus(w.link.connected) }
             }
             RowDivider()
             val paired = relayState != RelayState.UNPAIRED
             ListRow(
                 setup?.computer?.takeIf { paired } ?: Vendors.computer.name,
                 if (!paired) "Not connected" else if (health == Health.GOOD) "Connected" else problem,
-                { onSetup(Vendors.computer.id) }, leading = { Icon(Glyph.COMPUTER, Ink, 28.dp) },
+                { onSetup(Vendors.computer.id) }, leading = { Tile(Glyph.COMPUTER) },
             ) { RowStatus(paired && health == Health.GOOD) }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         CardGroup {
-            ListRow("Voice", onClick = onVoice, leading = { Icon(Glyph.PLAY, Ink, 22.dp) }) { RowStatus(false) }
+            ListRow("Voice", onClick = onVoice, leading = { Tile(Glyph.PLAY) }) { RowStatus(false) }
             RowDivider()
-            ListRow("Recorder", "Experimental", onRecorder, leading = { Icon(Glyph.RECORD, Ink, 24.dp) }) { RowStatus(false) }
+            ListRow("Recorder", "Experimental", onRecorder, leading = { Tile(Glyph.RECORD) }) { RowStatus(false) }
         }
         if (on.isNotEmpty()) {
             SectionLabel("Your agents")
@@ -491,23 +492,19 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
                     AddRow(onAdd)
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             CardGroup {
-                ListRow("Urgent calls", "Who may ring you", onUrgent, leading = { Icon(Glyph.PHONE, Ink, 26.dp) }) { RowStatus(false) }
+                ListRow("Urgent calls", "Who may ring you", onUrgent, leading = { Tile(Glyph.PHONE) }) { RowStatus(false) }
                 RowDivider()
-                ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Icon(Glyph.BARS, Ink, 26.dp) }) { RowStatus(false) }
+                ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Tile(Glyph.BARS) }) { RowStatus(false) }
+                RowDivider()
+                Last(parts, onPrivacy, onUpdates)
             }
         } else {
             Spacer(Modifier.height(12.dp))
             CardGroup { AddRow(onAdd) }
-        }
-        Spacer(Modifier.height(20.dp))
-        CardGroup {
-            ListRow("Privacy", onClick = onPrivacy, leading = { Icon(Glyph.FILE, Ink, 24.dp) }) { RowStatus(false) }
-        }
-        if (!parts.notable) {
-            Spacer(Modifier.height(12.dp))
-            UpdatesRow(parts, onUpdates)
+            Spacer(Modifier.height(16.dp))
+            CardGroup { Last(parts, onPrivacy, onUpdates) }
         }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             QuietButton("Run setup again", onClick = onRestart)
@@ -516,20 +513,26 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
 }
 
 @Composable
-private fun UpdatesRow(parts: Parts, onClick: () -> Unit) {
-    CardGroup {
-        ListRow("Updates", parts.summary, onClick, leading = { Icon(Glyph.CHECK, Ink, 22.dp) }) {
-            if (parts.notable) Box(Modifier.size(10.dp).clip(CircleShape).background(Brand)) else RowStatus(false)
-        }
+private fun UpdatesRow(parts: Parts, onClick: () -> Unit) = ListRow("Updates", parts.summary, onClick, leading = { Tile(Glyph.AGAIN) }) {
+    if (parts.notable) Box(Modifier.size(10.dp).clip(CircleShape).background(Brand)) else RowStatus(false)
+}
+
+/** What is seldom needed. Updates stand at the top instead while there is one. */
+@Composable
+private fun Last(parts: Parts, onPrivacy: () -> Unit, onUpdates: () -> Unit) {
+    ListRow("Privacy", onClick = onPrivacy, leading = { Tile(Glyph.FILE) }) { RowStatus(false) }
+    if (!parts.notable) {
+        RowDivider()
+        UpdatesRow(parts, onUpdates)
     }
 }
 
 @Composable
-private fun AddRow(onClick: () -> Unit) = ListRow("Add an agent", onClick = onClick, leading = { Icon(Glyph.PLUS, Brand, 24.dp) }) { RowStatus(false) }
+private fun AddRow(onClick: () -> Unit) = ListRow("Add an agent", onClick = onClick, leading = { Tile(Glyph.PLUS, Brand) }) { RowStatus(false) }
 
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text, color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
+    Text(text, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
 }
 
 @Composable
