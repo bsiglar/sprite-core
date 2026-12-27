@@ -31,6 +31,27 @@ The relay only passes messages on, encrypted between your phone and your compute
 | `characters` | How each agent looks and sounds |
 | `marketing` | Pitch, post drafts, store pictures |
 
+## AIs you could add
+
+Nobody is building these yet. Pick one, [open an issue](https://github.com/tylerwarburton/sprite-core/issues/new/choose) to say so, and follow [Add an agent](CONTRIBUTING.md#add-an-agent). Checked December 27, 2026.
+
+| AI | State | What to know |
+|---|---|---|
+| Mistral Vibe | Idea, a good first one | Mistral [supports it in other apps](https://docs.mistral.ai/vibe/code/use-vibe-in-other-ides), with a plan or a key (`vibe-acp`). |
+| goose | Idea | Open source. Uses the person's own [plans, keys or local models](https://goose-docs.ai/docs/getting-started/providers). |
+| Muse Code (Meta) | Ask Meta first | Its plan ["only works through the Muse Code CLI"](https://dev.meta.ai/help/subscriptions/what-is-a-muse-code-subscription), and Meta doesn't say if another app may run that. |
+| Any other in the [ACP list](https://agentclientprotocol.com/get-started/registry) | Idea | They connect the same way. Read the company's rules first. |
+
+**Already being added, please don't start:** OpenCode, Kimi Code, Microsoft 365 Copilot and the Gemini plan.
+
+**Please don't add:**
+
+- **A personal Microsoft Copilot.** [Its terms](https://www.microsoft.com/en-us/microsoft-copilot/for-individuals/termsofuse) forbid access by other programs.
+- **The Qwen and GLM coding plans, directly.** [Alibaba](https://www.alibabacloud.com/help/en/model-studio/coding-plan) and [Z.ai](https://docs.z.ai/devpack/tool/others) allow them only inside coding tools they support.
+- **A Perplexity plan.** We found no way in for other apps.
+
+An OpenRouter key already reaches models from Mistral, Meta, Qwen, GLM, DeepSeek and Perplexity, paid per use.
+
 ## Contribute
 
 People: [CONTRIBUTING.md](CONTRIBUTING.md). You can run and test most of it without a watch or phone.
