@@ -7,7 +7,10 @@ import { fileURLToPath } from "node:url";
 
 const VERSION = "1.8.0";
 const SHA256 = "369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab";
-const URL_ = `https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/${VERSION}/ktlint-cli-${VERSION}-all.jar`;
+// Google's copy of Maven Central first: Maven Central itself often refuses GitHub's machines (429, too many requests).
+const URLS = ["https://maven-central.storage-download.googleapis.com/maven2", "https://repo1.maven.org/maven2"].map(
+  (from) => `${from}/com/pinterest/ktlint/ktlint-cli/${VERSION}/ktlint-cli-${VERSION}-all.jar`,
+);
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = `${root}node_modules/.cache/ktlint`;
@@ -18,7 +21,10 @@ if (!existsSync(jar) || !isRight(readFileSync(jar))) {
   console.log(`Downloading ktlint ${VERSION} (71 MB, once)...`);
   let r;
   for (let wait = 5; ; wait *= 3) {
-    r = await fetch(URL_).catch((e) => ({ ok: false, status: e.message }));
+    for (const url of URLS) {
+      r = await fetch(url).catch((e) => ({ ok: false, status: e.message }));
+      if (r.ok) break;
+    }
     if (r.ok || wait > 60) break;
     await new Promise((done) => setTimeout(done, wait * 1000));
   }
