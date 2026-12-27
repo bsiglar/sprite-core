@@ -38,7 +38,7 @@ Agents: `claude chatgpt codex gemini grok copilot openrouter openclaw hermes oll
 | `… stage: 'reply', reply, scroll, more, phone` | The answer. `scroll` 0 to 1 |
 | `… from: 'logo', k: 0.5` | Halfway from one stage to the next. It takes 0.35 s in the app |
 | page `{ type: 'recorder' }`, `{ type: 'settings', version, offer, busy }` | |
-| page `{ type: 'messages', from: [{ agent, count, shown }] }` | The first page while messages wait. Not merged yet: from `claude/project-thread-2yugxe` |
+| page `{ type: 'messages', from: [{ agent, count, shown }] }` | The first page while messages wait. |
 | `count`, `replied: { agent, shown }`, `volume: 0.6` | On top of a page |
 | `ask: { from, title, to, about, text, scroll, shown }` | A request. Buttons `allow` and `deny` are at `scroll: 1` |
 | `recording: { seconds, marks, paused, stopping, dim }` | The recording screen |
@@ -48,7 +48,7 @@ Agents: `claude chatgpt codex gemini grok copilot openrouter openclaw hermes oll
 
 `{ screen, … }`, and `from: { screen, … }, k: 0.5` for the change from another screen (0.22 s in the app).
 
-`welcome`, `pick` (`picked: { claude: 1 }`), `first`, `connect`, `command`, `scan` (`busy`), `scanner` (`camera(ctx, w, h)` draws what it sees, `found`), `linking` (`title`), `connected`, `mode`, `watch` (`watch`: its name, `sent`), `home` (`chat`, `typing`, `ask`), `inbox` (`days`), `updates` (`parts`, `button`, `loading`), `recorder` (`list`), `recording` (`lines`). The fields are above each function in `phone.js`. `shown` 0 to 1 lets a row or bubble appear.
+`welcome`, `pick` (`picked: { claude: 1 }`), `first`, `connect`, `command`, `scan` (`busy`), `scanner` (`camera(ctx, w, h)` draws what it sees, `found`), `linking` (`title`), `connected`, `mode`, `watch` (`watch`: its name, `sent`), `home` (`chat`, `typing`, `ask`), `settings` (`agents`, `scroll`), `agent` (`model`, `thinking`, `mode`, `confirm`), `tune` (`list`, `on`), `voice` (`voices`), `voicePick` (`with`, `voices`, `on`, `scroll`), `document` (`name`, `title`, `list`), `inbox` (`days`), `updates` (`parts`, `button`, `loading`), `recorder` (`list`), `recording` (`lines`). The fields are above each function in `phone.js`. `shown` 0 to 1 lets a row or bubble appear.
 
 It follows the new look of pull request 150 (`claude/project-thread-j79yrn`).
 

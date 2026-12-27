@@ -111,8 +111,9 @@ export class Stage {
     else this.finger.touch(device, ...f.at, f.lift);
   }
 
-  /** Looks at [x, y, z] from [distance]. The device stands beside the words: right of them, or below them in a tall picture. */
-  look({ x = 0, y = 0, z = 0, distance = 20, side = 0, up = 0, shift = 1 }) {
+  /** Looks at [x, y, z] from [distance]. The device stands beside the words: right of them, or below them in a tall picture. low = 1 keeps a whole phone in view, clear of them, there. */
+  look({ x = 0, y = 0, z = 0, distance = 20, side = 0, up = 0, shift = 1, low = 0 }) {
+    if (this.tall && low) { y *= 1 - low; distance = Math.max(distance, 35 * low); }
     const c = this.camera, { width: w, height: h } = this;
     const d = distance * 1.545 * (this.tall ? 1.38 : 1); // a long lens, so a hand near it doesn't look huge
     c.position.set(x + d * Math.sin(side) * Math.cos(up), y + d * Math.sin(up), z + d * Math.cos(side) * Math.cos(up));
