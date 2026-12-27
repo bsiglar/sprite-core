@@ -1,0 +1,8 @@
+{
+  "name": "opencoms-launch-video",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "build": "esbuild src/film.js --bundle --outfile=film.js --alias:three=./node_modules/three", "render": "./render.sh" },
+  "dependencies": { "esbuild": "^0.28.2", "three": "^0.170.0" }
+}
