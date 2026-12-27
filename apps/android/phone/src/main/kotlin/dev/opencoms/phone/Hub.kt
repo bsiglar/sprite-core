@@ -18,6 +18,7 @@ import dev.opencoms.protocol.FilePartBody
 import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.MsgAgentBody
 import dev.opencoms.protocol.MsgAgentPartBody
+import dev.opencoms.protocol.MsgReadBody
 import dev.opencoms.protocol.MsgUserBody
 import dev.opencoms.protocol.Problem
 import dev.opencoms.protocol.Problems
@@ -316,6 +317,7 @@ class Hub(private val context: Context) {
     init {
         inbox.onDropped = { old -> files.shelf.delete(old.flatMap { it.attachments }.mapNotNull { it.id }) }
         scope.launch(Dispatchers.IO) { files.shelf.sweep(items.value.flatMap { it.attachments }.mapNotNullTo(HashSet()) { it.id }) }
+        inbox.onRead = { ids -> scope.launch { watchSender.send(readForWatch(ids), null) } }
         relay.start()
         // Ask the computer for its agents every time the link (re)connects, so a restarted
         // app or bridge never leaves the watch on the Demo fallback.
@@ -478,6 +480,7 @@ class Hub(private val context: Context) {
                 val tail = parts.onFinal(body.replyTo, body.spoken)
                 when {
                     answerGoesToWatch(p?.fromWatch, quiet) -> scope.launch {
+                        if (p == null) seenHere(item)
                         if (watchSender.send(out, p?.sourceNode, announce = true)) sent.filter { it.kind == "image" }.forEach { pictureToWatch(it, p?.sourceNode) }
                     }
                     // Its message waits in the chat and in the inbox.
@@ -492,8 +495,13 @@ class Hub(private val context: Context) {
                 val text = a.text + (a.options?.takeIf { it.isNotEmpty() }?.let { " Options: " + it.joinToString(", ") + "." } ?: "")
                 val body = Emotions.reply("<<<surprised>>> $text")
                 val shown = Emotions.reply("<<<surprised>>> ${a.text}")
-                if (!arrived(ChatItem(env.id, character, false, a.text, "computer", reply = shown, kind = InboxKind.QUESTION, ask = a, askedBy = env.agent))) return
-                scope.launch { watchSender.send(Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = character), null, announce = true) }
+                val item = ChatItem(env.id, character, false, a.text, "computer", reply = shown, kind = InboxKind.QUESTION, ask = a, askedBy = env.agent)
+                if (!arrived(item)) return
+                scope.launch {
+                    seenHere(item)
+                    // The id it has here, so that either side can say which one was read.
+                    watchSender.send(Envelope.make(Types.MSG_AGENT, body, from = Senders.PHONE, agent = character).copy(id = env.id), null, announce = true)
+                }
             }
             Types.MOOD -> scope.launch { watchSender.send(env.copy(agent = characterForAgent(env.agent), from = Senders.PHONE), null) }
             else -> Log.i(TAG, "relay: ignoring ${env.type}")
@@ -506,6 +514,13 @@ class Hub(private val context: Context) {
     /** Looking at something else on this phone. A phone that was put down, with its screen off, still reads the answer out. */
     internal fun elsewhere(contactId: String) =
         showing.value.let { it != contactId && (it != null || context.getSystemService(android.os.PowerManager::class.java).isInteractive) }
+
+    private fun readForWatch(ids: List<String>) = Envelope.make(Types.MSG_READ, MsgReadBody(ids), from = Senders.PHONE)
+
+    /** It came into the chat on this screen, so it needn't wait on the watch. */
+    private fun seenHere(item: ChatItem) {
+        if (showing.value == item.agent) inbox.markItemRead(item.id)
+    }
 
     private fun approvalsForWatch(): Envelope =
         Envelope.make(Types.APPROVALS_STATE, Approvals.forWatch(approvals.state.value ?: ApprovalsStateBody("none", "unavailable")), from = Senders.PHONE)
@@ -560,7 +575,10 @@ class Hub(private val context: Context) {
                 if (relay.state.value != RelayState.UNPAIRED) requestAgents()
                 watchSender.send(agentsForWatch(), sourceNode)
                 if (approvals.state.value?.open?.isNotEmpty() == true) watchSender.send(approvalsForWatch(), sourceNode)
+                // It may have been out of reach when they were read.
+                inbox.lastRead.takeIf { it.isNotEmpty() }?.let { watchSender.send(readForWatch(it), sourceNode) }
             }
+            Types.MSG_READ -> inbox.readOnWatch(env.bodyAs<MsgReadBody>().ids).forEach(notifier::cancel)
             Types.APPROVALS_DO -> approvals.fromWatch(env.bodyAs())
             Types.PING -> scope.launch {
                 // The watch waits for an answer, and this app may have slept since the question.
@@ -569,7 +587,7 @@ class Hub(private val context: Context) {
             }
             Types.URGENT_STOP -> urgent.stop(tellWatch = false)
             Types.ABOUT -> watches.onAnswer(sourceNode, WatchVersion.Is(env.bodyAs()))
-            Types.UNSUPPORTED -> if (env.bodyAs<UnsupportedBody>().type != Types.APPROVALS_STATE) watches.onAnswer(sourceNode, WatchVersion.TooOld)
+            Types.UNSUPPORTED -> if (env.bodyAs<UnsupportedBody>().type !in setOf(Types.APPROVALS_STATE, Types.MSG_READ)) watches.onAnswer(sourceNode, WatchVersion.TooOld)
             else -> scope.launch {
                 Log.i(TAG, "too old for ${env.type}")
                 watchSender.send(Envelope.make(Types.UNSUPPORTED, UnsupportedBody(env.type, env.id), from = Senders.PHONE), sourceNode)
