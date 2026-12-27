@@ -6,7 +6,7 @@ import { chatGptLinked } from "./chatgpt-auth.js";
 import { localStatus, type LocalAgent } from "./local.js";
 import type { Place } from "./place.js";
 
-export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
+export type VendorId = "claude" | "chatgpt" | "grok" | "copilot" | "opencode" | "kimi" | "gemini" | "microsoft" | "openrouter" | LocalAgent;
 
 export interface Step { display: string; cmd: string; args: string[] }
 
@@ -51,6 +51,8 @@ export interface Account {
   login?: Step;
   /** sign-in the person can finish on any device, so on their phone: a page plus a code, or on linkHosts just the page */
   deviceLogin?: Step & { hosts: string[]; linkHosts?: string[] };
+  /** its sign-in asks questions in a terminal, so the phone can only say what to run */
+  signInThere?: true;
   /** before signing in with another account, for a tool that keeps only one */
   logout?: Step;
   status(): Promise<AccountStatus>;
@@ -156,6 +158,33 @@ export const ACCOUNTS: Account[] = [
     deviceLogin: { display: "copilot login --device-code", cmd: "copilot", args: ["login", "--device-code"], hosts: ["github.com"] },
     // `copilot login` adds the account and uses it from then on.
     status: () => toolStatus("copilot", copilotAccount),
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
+    plans: "OpenCode Go, its free models, or what you set up in it",
+    planLink: true,
+    how: "Runs OpenCode on this computer, with the AI you set up in it. It starts with a free model, whose maker may learn from what you send.",
+    agents: ["opencode"],
+    bin: "opencode",
+    install: () => npmInstall("opencode-ai"),
+    login: { display: "opencode auth login", cmd: "opencode", args: ["auth", "login"] },
+    signInThere: true,
+    status: () => cliStatus("opencode"),
+  },
+  {
+    id: "kimi",
+    aliases: ["moonshot", "kimi-code"],
+    name: "Kimi Code",
+    plans: "Kimi membership",
+    planLink: true,
+    how: "Runs Moonshot's own Kimi Code on this computer, signed in with your Kimi account. Kimi allows this for your own, personal use.",
+    agents: ["kimi"],
+    bin: "kimi",
+    install: () => npmInstall("@moonshot-ai/kimi-code"),
+    login: { display: "kimi login", cmd: "kimi", args: ["login"] },
+    deviceLogin: { display: "kimi login", cmd: "kimi", args: ["login"], hosts: ["kimi.com", "kimi.ai"] },
+    status: () => cliStatus("kimi"),
   },
   {
     id: "gemini",

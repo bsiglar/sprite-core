@@ -19,7 +19,7 @@ import { onPath, resolveLaunch, run } from "./adapters/spawn.js";
  * that can run is in accounts/index.ts; nothing from a message ever reaches a
  * command line.
  */
-export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", ...LOCAL_AGENTS] as const;
+export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", ...LOCAL_AGENTS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
 export type SetupStep = "checking" | "confirm_install" | "installing" | "sign_in" | "testing" | "done" | "failed" | "cancelled";
@@ -297,7 +297,7 @@ export class SetupHost {
       const maybe = s.installed && !s.signedOut;
       const problem = maybe ? await this.o.test(vendor, signal) : "";
       if (problem === null) return this.finish(vendor);
-      if (problem === COPILOT_BLOCKED) throw failed(problem); // signed in already
+      if (problem && (problem === COPILOT_BLOCKED || a.signInThere)) throw failed(problem); // signed in already, or only possible there
       await this.signIn(a, vendor, signal);
     }
     signal.throwIfAborted();
@@ -407,7 +407,7 @@ export function findDeviceCode(output: string, hosts: string[], linkHosts: strin
  */
 export async function addInstallDirs() {
   const win = process.platform === "win32";
-  const dirs = [join(homedir(), ".grok", "bin"), join(homedir(), ".local", "bin")].filter((d) => existsSync(d));
+  const dirs = [join(homedir(), ".grok", "bin"), join(homedir(), ".local", "bin"), join(homedir(), ".opencode", "bin"), join(homedir(), ".kimi-code", "bin")].filter((d) => existsSync(d));
   if (win) {
     if (process.env.APPDATA) dirs.push(join(process.env.APPDATA, "npm")); // npm install -g
     for (const key of ["HKCU\\Environment", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"]) {

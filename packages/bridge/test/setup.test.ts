@@ -31,8 +31,8 @@ afterEach(async () => {
 
 it("the phone can set up exactly the AIs whose plan can be linked and the local agents, as the protocol says", async () => {
   expect(ACCOUNTS.filter((a) => a.planLink || a.local).map((a) => a.id)).toEqual([...SETUP_VENDORS]);
-  // The protocol lands first: it already has these three. Each leaves this list when the bridge can link it.
-  expect((await import(protocol("src/types.ts"))).SETUP_VENDORS.filter((v: string) => !["opencode", "kimi", "microsoft365"].includes(v))).toEqual([...SETUP_VENDORS]);
+  // The protocol lands first: it already has this one. It leaves this list when the bridge can link it.
+  expect((await import(protocol("src/types.ts"))).SETUP_VENDORS.filter((v: string) => !["microsoft365"].includes(v))).toEqual([...SETUP_VENDORS]);
 });
 
 it("finds an AI by its company's name too", () => {
@@ -174,6 +174,20 @@ describe("what a phone may ask for", () => {
 });
 
 describe("linking", () => {
+  it("says what to run where only the computer can sign in", async () => {
+    const note = "OpenCode is not signed in. On the computer, run: opencode auth login";
+    const { h, ran, go, ended } = host({ test: async () => note, accounts: ACCOUNTS.map((a): Account => (a.id === "opencode" ? { ...a, status: async () => ({ linked: false, installed: true, unchecked: true, detail: "" }) } : { ...a, status: async () => ({ linked: false, detail: "" }) })) });
+    await go({ action: "link", vendor: "opencode" });
+    await ended();
+    expect((await h.state()).job).toEqual({ vendor: "opencode", step: "failed", note });
+    expect(ran).toEqual([]);
+  });
+
+  it("finds Kimi's sign-in page and code", () => {
+    const said = "\nOpening browser for Kimi device login: https://www.kimi.com/code/authorize_device?user_code=AB12-CD34\nIf the browser did not open, paste the URL above and enter code: AB12-CD34\n";
+    expect(findDeviceCode(said, accountById("kimi")!.deviceLogin!.hosts)).toEqual({ url: "https://www.kimi.com/code/authorize_device?user_code=AB12-CD34", code: "AB12-CD34" });
+  });
+
   it("signs in, tests, remembers the choice and refreshes the agents", async () => {
     const { h, ran, go, ended, steps, choices, refresh } = host();
     expect((await h.state()).vendors.slice(0, 4)).toEqual([{ id: "claude", state: "off" }, { id: "chatgpt", state: "off" }, { id: "grok", state: "not_installed" }, { id: "copilot", state: "unknown" }]);

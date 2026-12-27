@@ -57,6 +57,8 @@ class ProblemsTest {
         // packages/bridge/src/accounts/local.ts writes these
         assertEquals("Hermes isn't running on your computer.", title("Hermes isn't running on this computer. Put API_SERVER_ENABLED=true and an API_SERVER_KEY in /h/.hermes/.env, then run: hermes gateway", "hermes", "Hermes"))
         assertEquals("OpenClaw isn't answering.", title("OpenClaw isn't answering at http://box:18789.", "openclaw", "OpenClaw"))
+        assertEquals("OpenCode has no AI to use yet.", title("OpenCode is not signed in. On the computer, run: opencode auth login", "opencode", "OpenCode"))
+        assertEquals("Kimi Code isn't signed in any more.", title("Kimi Code is not signed in. On the computer, run: kimi login", "kimi", "Kimi Code"))
         assertEquals("Hermes needs a key.", title("Hermes needs a key. Put API_SERVER_ENABLED=true and an API_SERVER_KEY in /h/.hermes/.env, then run: hermes gateway", "hermes", "Hermes"))
         assertEquals("LM Studio has no model yet.", title("LM Studio has no model to talk to yet. Download one in LM Studio first.", "lmstudio", "LM Studio"))
         assertEquals("OpenClaw didn't accept the key.", title("OpenClaw didn't accept the key in its settings on this computer.", "openclaw", "OpenClaw"))

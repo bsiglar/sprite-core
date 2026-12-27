@@ -24,6 +24,8 @@ We only use a subscription the way its vendor allows:
 | **ChatGPT** (OpenAI) | Plus, Pro | **Yes, directly** | "Sign in with ChatGPT" with plan usage. OpenAI opened it to open-source and locally run apps without an application; OpenComs is both. Loopback PKCE sign-in, then the Responses API with the person's token. Alternative: Codex CLI (`codex login`). | Yes today (see "Phone-only ChatGPT" below) |
 | **Grok** (xAI) | X Subscription, SuperGrok, X Premium+, Cursor (now "legacy Grok Build" plans) | **Yes, through Grok Build** | The bridge runs xAI's `grok` CLI (`grok login`, headless `grok -p`), which takes a Grok or a Cursor account. See "Grok and Cursor" below. xAI ships headless mode and ACP for building your own bots and orchestration on it. Direct OAuth for third-party apps exists only for OpenCode so far. | Yes |
 | **GitHub Copilot** | Free, Pro, Pro+ | **Yes, through Copilot CLI** | The bridge runs GitHub's `copilot` CLI (`copilot login`, `copilot -p`). GitHub's Copilot SDK documents apps using the signed-in user's subscription. | Yes |
+| **OpenCode** | OpenCode Go, free models, or any AI the person set up in it | **Yes, through OpenCode** | The bridge runs `opencode acp`, the interface OpenCode documents for other apps. Its Go plan is meant for coding agents, and here it's OpenCode itself that uses it. The free models may use what is sent to them for training. | Yes |
+| **Kimi Code** (Moonshot) | Kimi membership | **Yes, for personal use** | The bridge runs Moonshot's `kimi` CLI (`kimi login`, `kimi acp`). Its [guidelines](https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html) allow interactive, personal use from other tools. They rule out scripted batch runs, reselling, sharing an account and hiding which tool is asking. | Yes |
 | **Gemini** (Google) | AI Pro, Ultra | **No** | Google's Gemini CLI terms name third-party use of its sign-in as a violation that can get the account suspended, and Google has banned accounts for it. Use a free Google AI Studio API key instead. | No (phone calls the API) |
 | **Microsoft Copilot** | M365, Copilot Pro | **No** | No public API or sign-in for other apps. GitHub Copilot is the supported Copilot. | |
 | **OpenClaw / Hermes** | n/a | Uses whatever accounts the person configured in OpenClaw/Hermes | Local gateway on the computer. | Yes |
@@ -61,6 +63,8 @@ message. Where the sign-in finishes:
 |---|---|
 | GitHub Copilot | On the phone: GitHub's page plus a one-time code |
 | Grok | On the phone: a link to its sign-in page on cursor.com, with no code (grok 1 showed a code on x.ai) |
+| Kimi Code | On the phone: Kimi's page plus a one-time code |
+| OpenCode | In a terminal on the computer: `opencode auth login` asks which AI to use. The phone says so |
 | Claude, ChatGPT | In the computer's browser; the vendor's sign-in has to finish there |
 
 Unlinking makes OpenComs stop using the account. It deletes the ChatGPT sign-in,
@@ -149,6 +153,8 @@ during the research preview, so it stays a later option.
 - Anthropic, Channels reference: https://code.claude.com/docs/en/channels-reference
 - OpenAI, Sign in with ChatGPT for open-source apps: https://developers.openai.com/siwc/token-sharing-open-source (sign-in, models-and-inference, profiles-and-sessions, preview-limitations subpages)
 - OpenAI Help, Using your ChatGPT plan in other apps and sites: https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites
+- OpenCode, ACP: https://opencode.ai/docs/cli/acp/ ; Go plan: https://opencode.ai/docs/go/ (Dec 27, 2026)
+- Kimi Code, community guidelines: https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html (Dec 27, 2026)
 - xAI, Cursor is now Grok Build: https://forum.cursor.com/t/cursor-is-now-grok-build/179623
 - xAI, Grok Build plans: https://docs.grok.com/build/agents-window/help/account-and-billing/pricing ; combining accounts: https://docs.grok.com/x-subscription/unify-accounts
 - The new sign-in link, seen by others: https://github.com/manaflow-ai/cmux/pull/84002 , https://github.com/paperclipai/paperclip/issues/23638

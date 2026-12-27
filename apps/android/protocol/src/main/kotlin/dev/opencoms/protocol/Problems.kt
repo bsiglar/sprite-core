@@ -69,6 +69,9 @@ object Problems {
         return when {
             vendor == "copilot" && has("policy settings", "denied by policy", "denied by copilot", "copilot settings", "not authorized to use this copilot") ->
                 Problem("GitHub is blocking Copilot for this account.", listOf("Check that your GitHub plan includes Copilot.", "Turn on Copilot CLI in your Copilot settings.", again), WebLink("https://github.com/settings/copilot", "Open Copilot settings"))
+            // It asks which AI to use in a terminal, so the phone can't do this part.
+            vendor == "opencode" && has("opencode auth login") ->
+                Problem("OpenCode has no AI to use yet.", listOf("On your computer, open a terminal and run opencode auth login.", again))
             has("isn't running on this computer") -> Problem("$name isn't running on your computer.", start(vendor, name) + again)
             has("isn't answering at http") -> Problem("$name isn't answering.", listOf("Check that it's running on its computer, and that yours can reach it.", again))
             vendor == "hermes" && has("needs a key") -> Problem("Hermes needs a key.", listOf("Add an API_SERVER_KEY to Hermes' .env file on your computer.", "Restart hermes gateway.", again))
