@@ -111,7 +111,7 @@ internal fun ElevenConnect(hub: Hub, center: VoiceCenter, onBack: () -> Unit) {
                     KeySetting("Everything else", "Off", Muted)
                     KeySetting("Credit limit", "You choose", Muted)
                 }
-                Text("Then copy the key. ElevenLabs shows it only once.", color = Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp))
+                Text("Then copy the key. ElevenLabs shows it only once.", color = Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(16.dp))
             }
             ConnectStep.PASTE -> {
                 Heading("Paste your key", "It's stored encrypted on this phone.")

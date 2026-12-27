@@ -83,20 +83,20 @@ internal fun UpdateScreen(hub: Hub, onBack: () -> Unit) {
                 ?: if (hub.updates.allowed()) null else "Android asks once if OpenComs may install its own updates."
             if (hint != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(hint, color = if (install is Install.Failed) Warn else Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(hint, color = if (install is Install.Failed) Warn else Muted, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
     }) {
         Spacer(Modifier.height(12.dp))
         CardGroup {
-            PartRow("Phone", parts.phone) { Icon(Glyph.PHONE, Ink, 26.dp) }
+            PartRow("Phone", parts.phone) { Tile(Glyph.PHONE) }
             parts.watches.forEach { (name, status) ->
                 RowDivider()
-                PartRow(name, status) { Icon(Glyph.WATCH, Ink, 28.dp) }
+                PartRow(name, status) { Tile(Glyph.WATCH) }
             }
             parts.computer?.let {
                 RowDivider()
-                PartRow(setup?.computer ?: "Computer", it) { Icon(Glyph.COMPUTER, Ink, 26.dp) }
+                PartRow(setup?.computer ?: "Computer", it) { Tile(Glyph.COMPUTER) }
             }
         }
         val computer = setup?.update?.state
@@ -132,9 +132,9 @@ internal fun PartRow(name: String, s: PartStatus, icon: @Composable () -> Unit) 
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { icon() }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, color = Ink, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
-            Text(s.detail, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
-            if (s.note != null) Text(s.note, color = color, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(name, color = Ink, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+            Text(s.detail, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            if (s.note != null) Text(s.note, color = color, fontSize = 14.sp, lineHeight = 20.sp)
         }
         Spacer(Modifier.width(8.dp))
         if (s.state == PartState.GOOD) Icon(Glyph.CHECK, Good, 18.dp) else Box(Modifier.size(8.dp).clip(CircleShape).background(color))

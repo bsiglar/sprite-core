@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,9 +43,18 @@ private enum class Closer { MENU, VOICES, AGAIN }
 /** Everything that can be done with a recording later, as often as wanted. The sound itself never changes. */
 @Composable
 internal fun AnalyzePage(
-    center: RecorderCenter, r: SavedRecording, linked: Boolean, onSplit: (Int) -> Unit, onBack: () -> Unit,
+    center: RecorderCenter, r: SavedRecording, linked: Boolean, onSplit: (Int) -> Unit, onDelete: () -> Unit, onBack: () -> Unit,
 ) {
     var at by rememberSaveable { mutableStateOf(Closer.MENU) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    if (deleting) {
+        BackHandler { deleting = false }
+        Page({ deleting = false }, centered = true, bottom = {
+            SoftButton("Delete", Modifier.fillMaxWidth(), color = Bad, onClick = onDelete)
+            QuietButton("Keep it") { deleting = false }
+        }) { Heading("Delete this recording?", "This can't be undone.") }
+        return
+    }
     val leave = { center.seen(); if (at == Closer.MENU) onBack() else at = Closer.MENU }
     when (at) {
         Closer.VOICES -> VoicesPage(center, r, leave)
@@ -54,22 +67,24 @@ internal fun AnalyzePage(
             Page(leave, title = "More") {
                 Spacer(Modifier.height(12.dp))
                 CardGroup {
-                    ListRow("Tone of voice", "Who gets louder, faster or higher", onClick = { if (idle) center.measureTone(r.id) }, leading = { Icon(Glyph.BARS, Ink, 24.dp) }) { RowStatus(r.tones.isNotEmpty()) }
+                    ListRow("Tone of voice", "Who gets louder, faster or higher", onClick = { if (idle) center.measureTone(r.id) }, leading = { Tile(Glyph.BARS) }) { RowStatus(r.tones.isNotEmpty()) }
                     // Not in Google Play's version until the rules for voiceprints are checked.
                     if (!BuildConfig.PLAY) {
                         RowDivider()
-                        ListRow("Who is speaking", "Compare with voices you saved", onClick = { at = Closer.VOICES }, leading = { Icon(Glyph.MIC, Ink, 24.dp) }) { RowStatus(false) }
+                        ListRow("Who is speaking", "Compare with voices you saved", onClick = { at = Closer.VOICES }, leading = { Tile(Glyph.MIC) }) { RowStatus(false) }
                     }
                     if (linked) {
                         RowDivider()
-                        ListRow("Write it down again", "When words or speakers are wrong", onClick = { if (idle) at = Closer.AGAIN }, leading = { Icon(Glyph.AGAIN, Ink, 24.dp) }) { RowStatus(false) }
+                        ListRow("Write it down again", "When words or speakers are wrong", onClick = { if (idle) at = Closer.AGAIN }, leading = { Tile(Glyph.AGAIN) }) { RowStatus(false) }
                     }
                     if (older) {
                         RowDivider()
-                        ListRow("Go back to the text before", "And forth again", onClick = { if (idle) center.goBack(r.id) }, leading = { Icon(Glyph.BACK, Ink, 24.dp) }) { RowStatus(false) }
+                        ListRow("Go back to the text before", "And forth again", onClick = { if (idle) center.goBack(r.id) }, leading = { Tile(Glyph.BACK) }) { RowStatus(false) }
                     }
                 }
                 State(working, r.id)
+                Spacer(Modifier.height(16.dp))
+                CardGroup { ListRow("Delete recording", onClick = { deleting = true }, leading = { Tile(Glyph.CLOSE, Bad) }) {} }
             }
         }
     }
@@ -90,21 +105,24 @@ internal fun AskPage(r: SavedRecording, center: RecorderCenter, agents: List<Hub
     val back = { if (question != null) question = null else onBack() }
     BackHandler(onBack = back)
     val q = question
-    if (q == null) Page(back, title = "Ask an agent", bottom = { BigButton("Next", enabled = typed.isNotBlank()) { question = typed.trim() } }) {
+    if (q == null) Page(back, title = "Ask an agent", bottom = {
+        val next = { if (typed.isNotBlank()) question = typed.trim() }
+        OutlinedTextField(
+            typed, { typed = it }, placeholder = { Text("Ask something else", color = Muted, fontSize = 17.sp) }, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Card, unfocusedContainerColor = Card, focusedBorderColor = Card, unfocusedBorderColor = Card),
+            trailingIcon = { IconButton(Glyph.SEND, "Next", { next() }) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { next() }), maxLines = 4,
+        )
+    }) {
         Spacer(Modifier.height(12.dp))
         CardGroup {
             Question.entries.filter { it != Question.HIGHLIGHTS || r.highlighted.isNotEmpty() }.forEachIndexed { i, one ->
-                if (i > 0) RowDivider()
-                ListRow(one.title, one.detail, onClick = { question = one.text }, leading = { Icon(Glyph.SEND, Ink, 24.dp) }) { RowStatus(false) }
+                if (i > 0) RowDivider(16.dp)
+                ListRow(one.title, one.detail, onClick = { question = one.text }) { RowStatus(false) }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(typed, { typed = it }, placeholder = { Text("Or ask something else", color = Muted) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(24.dp))
-    } else Page(back, title = "Ask an agent") {
-        Spacer(Modifier.height(24.dp))
-        Heading("Who do you ask?", if (agents.isEmpty()) "Connect an agent first." else "It gets the whole text, with names and times" + (if (r.recording.places.isEmpty()) "" else " and places") + ". Not the sound.")
-        Spacer(Modifier.height(24.dp))
+    } else Page(back, title = "Who do you ask?") {
+        Lead(if (agents.isEmpty()) "Connect an agent first." else "It gets the whole text, with names and times" + (if (r.recording.places.isEmpty()) "" else " and places") + ". Not the sound.")
         if (agents.isNotEmpty()) CardGroup {
             agents.forEachIndexed { i, a ->
                 if (i > 0) RowDivider()
@@ -159,7 +177,7 @@ private fun VoicesPage(center: RecorderCenter, r: SavedRecording, onBack: () -> 
             Text("Sounds like ${it.joinToString(" and ")}. Tap the name in the text to confirm.", color = Muted, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
         }
         if (saved.isNotEmpty()) {
-            Text("Saved voices", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp))
+            Text("Saved voices", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp))
             CardGroup {
                 saved.forEachIndexed { i, n ->
                     if (i > 0) RowDivider()
@@ -196,25 +214,21 @@ private fun AgainPage(r: SavedRecording, onBack: () -> Unit, onSplit: (Int) -> U
     val back = { if (at == Wrong.ASK) onBack() else at = Wrong.ASK }
     BackHandler(onBack = back)
     when (at) {
-        Wrong.ASK -> Page(back, title = "Write it down again") {
-            Spacer(Modifier.height(24.dp))
-            Heading("What is wrong?", "Your names and the text you have now are kept.")
-            Spacer(Modifier.height(24.dp))
+        Wrong.ASK -> Page(back, title = "What is wrong?") {
+            Lead("Your names and the text you have now are kept.")
             CardGroup {
                 if (mixed.isNotEmpty()) {
-                    ListRow("Two people became one", "Tick the wrong lines yourself. Free", onClick = { if (mixed.size == 1) onSplit(mixed[0]) else at = Wrong.WHO }, leading = { Icon(Glyph.CHECK, Ink, 24.dp) }) { RowStatus(false) }
+                    ListRow("Two people became one", "Tick the wrong lines yourself. Free", onClick = { if (mixed.size == 1) onSplit(mixed[0]) else at = Wrong.WHO }, leading = { Tile(Glyph.CHECK) }) { RowStatus(false) }
                     RowDivider()
                 }
-                ListRow("Too many people", "Say how many talked", onClick = { at = Wrong.COUNT }, leading = { Icon(Glyph.PLUS, Ink, 24.dp) }) { RowStatus(false) }
+                ListRow("Too many people", "Say how many talked", onClick = { at = Wrong.COUNT }, leading = { Tile(Glyph.PLUS) }) { RowStatus(false) }
                 RowDivider()
-                ListRow("The words are wrong", "Starts at once. $COSTS", onClick = { onStart(null) }, leading = { Icon(Glyph.MIC, Ink, 24.dp) }) { RowStatus(false) }
+                ListRow("The words are wrong", "Starts at once. $COSTS", onClick = { onStart(null) }, leading = { Tile(Glyph.MIC) }) { RowStatus(false) }
             }
             Spacer(Modifier.height(24.dp))
         }
-        Wrong.WHO -> Page(back, title = "Two people became one") {
-            Spacer(Modifier.height(24.dp))
-            Heading("Whose lines are mixed up?")
-            Spacer(Modifier.height(24.dp))
+        Wrong.WHO -> Page(back, title = "Whose lines are mixed up?") {
+            Spacer(Modifier.height(12.dp))
             CardGroup {
                 mixed.forEachIndexed { i, who ->
                     if (i > 0) RowDivider()
@@ -225,10 +239,8 @@ private fun AgainPage(r: SavedRecording, onBack: () -> Unit, onSplit: (Int) -> U
         }
         Wrong.COUNT -> {
             var people by rememberSaveable { mutableStateOf((r.people.size - 1).coerceAtLeast(1)) }
-            Page(back, title = "Too many people", bottom = { BigButton("Write it down again") { onStart(people) } }) {
-                Spacer(Modifier.height(24.dp))
-                Heading("How many people talked?", "$COSTS.")
-                Spacer(Modifier.height(24.dp))
+            Page(back, title = "How many people talked?", bottom = { BigButton("Write it down again") { onStart(people) } }) {
+                Lead("$COSTS.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Step("−", "One less") { people = (people - 1).coerceAtLeast(1) }
                     Text("$people", color = Ink, fontSize = 56.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, modifier = Modifier.width(120.dp))
