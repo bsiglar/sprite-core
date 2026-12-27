@@ -65,7 +65,7 @@ class PhoneRecorderService : Service() {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "opencoms:recorder").apply { setReferenceCounted(false) }
     }
 
-    private val places by lazy { PlaceLog(this, core::place) }
+    private val places by lazy { PlaceLog(this, { center.exactPlaces.value }, core::place) }
     /** Fixed for one recording: Android wants the same reason each time the notification changes. */
     private var where = false
 

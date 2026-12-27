@@ -203,6 +203,10 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
     /** Whether phone and watch note where they record. */
     val places: StateFlow<Boolean> = _places.asStateFlow()
 
+    private val _exactPlaces = MutableStateFlow(prefs.getBoolean("places_exact", true))
+    /** The exact place, or only the general area. Android may still allow less. */
+    val exactPlaces: StateFlow<Boolean> = _exactPlaces.asStateFlow()
+
     /** This phone's own microphone, held by [PhoneRecorderService]. */
     val core = RecorderCore(context, RecordingFiles(File(context.filesDir, "recording")), deaf = { inCall -> if (inCall) NO_CALLS else "Can't hear anything. Is the microphone off?" })
 
@@ -222,8 +226,8 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
     internal var transcribe: suspend (SavedRecording) -> WrittenDown = { r ->
         ElevenTranscriber.transcribe(VoiceCenter.get(context).keyFor(ElevenSpeech) ?: throw Told("Link ElevenLabs first."), shelf.sound(r.id), r.recording.resumed.map { it.at })
     }
-    internal var transcribeAgain: suspend (SavedRecording, Again) -> WrittenDown = { r, why ->
-        ElevenTranscriber.transcribe(VoiceCenter.get(context).keyFor(ElevenSpeech) ?: throw Told("Link ElevenLabs first."), shelf.sound(r.id), r.recording.resumed.map { it.at }.plus(r.cutsByHand()).sorted(), why.settings)
+    internal var transcribeAgain: suspend (SavedRecording, Int?) -> WrittenDown = { r, people ->
+        ElevenTranscriber.transcribe(VoiceCenter.get(context).keyFor(ElevenSpeech) ?: throw Told("Link ElevenLabs first."), shelf.sound(r.id), r.recording.resumed.map { it.at }.plus(r.cutsByHand()).sorted(), askAgain(people))
     }
     internal var canTranscribe: () -> Boolean = { VoiceCenter.get(context).keyFor(ElevenSpeech) != null }
 
@@ -292,12 +296,19 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
         tellWatches()
     }
 
+    fun setPlaces(on: Boolean, exact: Boolean) {
+        prefs.edit().putBoolean("places_exact", exact).apply()
+        _exactPlaces.value = exact
+        turnPlaces(on)
+    }
+
     private fun tellWatches() {
         scope.launch {
             try {
                 val req = PutDataMapRequest.create(RecorderWire.PATH_ON)
                 req.dataMap.putBoolean(RecorderWire.KEY, _on.value)
                 req.dataMap.putBoolean(RecorderWire.PLACES, _places.value)
+                req.dataMap.putBoolean(RecorderWire.EXACT, _exactPlaces.value)
                 Wearable.getDataClient(context).putDataItem(req.asPutDataRequest().setUrgent()).await()
             } catch (e: Exception) {
                 Log.w(TAG, "can't tell the watch", e)
@@ -514,9 +525,9 @@ class RecorderCenter(private val context: Context, private val scope: CoroutineS
         if (found.isEmpty()) throw Told("None of your saved voices is in it.")
     }
 
-    /** Costs as much as the first time. The old text stays. */
-    internal fun writeAgain(id: String, why: Again) = work(id, "Writing it down again…") { r ->
-        val t = transcribeAgain(r, why)
+    /** Costs as much as the first time. The old text stays. [people] is how many talk, if the person said so. */
+    internal fun writeAgain(id: String, people: Int? = null) = work(id, "Writing it down again…") { r ->
+        val t = transcribeAgain(r, people)
         if (!shelf.has(id)) return@work
         shelf.old(id).add(_all.value.first { it.id == id }, shelf.words(id))
         t.raw?.let { shelf.words(id).writeWhole(it) }

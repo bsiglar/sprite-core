@@ -91,7 +91,7 @@ internal fun RecorderPage(recorder: Recorder, onStart: () -> Unit, onOpen: () ->
     var explain by remember { mutableStateOf(false) }
     if (explain) {
         PlacesNotice { ok ->
-            recorder.placesOk = ok
+            recorder.answered(ok)
             explain = false
             onStart()
         }
