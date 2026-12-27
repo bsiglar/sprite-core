@@ -82,7 +82,7 @@ class StorePicturesTest {
 
     private fun settle() { repeat(3) { rule.mainClock.advanceTimeBy(700); rule.waitForIdle() } }
     private fun show() { rule.setContent { OpenComsTheme { PhoneRoot(hub, null) {} } }; settle() }
-    private fun tap(text: String) { rule.onAllNodesWithText(text).onFirst().performClick(); settle() }
+    private fun tap(text: String) { rule.bring(rule.onAllNodesWithText(text).onFirst()).performClick(); settle() }
     private fun press(label: String) { rule.onNodeWithContentDescription(label, substring = true).performClick(); settle() }
     private fun shot(name: String) = rule.onRoot().captureRoboImage("build/shots/store-phone-$name.png")
 
