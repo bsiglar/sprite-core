@@ -5,6 +5,7 @@ import java.time.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProtocolTest {
@@ -82,6 +83,10 @@ class ProtocolTest {
     fun readsWhyAMessageIsUrgent() {
         val env = Envelope.decode(File(fixtures, "valid/msg-agent-urgent.json").readText())
         assertEquals("The server is down", env.bodyAs<MsgAgentBody>().urgent)
+        assertNull(env.bodyAs<MsgAgentBody>().via)
+        assertEquals("Duet", Envelope.decode(File(fixtures, "valid/msg-agent-via.json").readText()).bodyAs<MsgAgentBody>().via)
+        assertEquals("Duet", Envelope.decode(File(fixtures, "valid/ask-via.json").readText()).bodyAs<AskBody>().via)
+        assertEquals("01JFAAAAAAAAAAAAAAAAAAAAAC", Envelope.decode(File(fixtures, "valid/msg-user-reply.json").readText()).bodyAs<MsgUserBody>().replyTo)
     }
 
     @Test

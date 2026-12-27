@@ -90,6 +90,7 @@ export interface MsgUserBody {
   attachments?: Attachment[];
   /** what this device can show in a reply (SHOWS). Absent: plain text only */
   shows?: string[];
+  /** the msg.agent this answers. The phone sends it to whoever wrote that one */
   replyTo?: string;
 }
 
@@ -174,6 +175,8 @@ export interface MsgAgentBody {
   replyTo?: string;
   /** why this can't wait: the phone may ring like a call and shows this line. Only when the person would want to be interrupted */
   urgent?: string;
+  /** where the agent wrote from, when that isn't the paired computer: "Duet". A label, never proof of who it is */
+  via?: string;
 }
 
 /** Phone and watch: the person read these messages on the other one. */
@@ -203,6 +206,8 @@ export interface AskBody {
   allowFreeText: boolean;
   expiresAt: number;
   default?: string;
+  /** as in msg.agent */
+  via?: string;
 }
 
 export interface AnswerBody {

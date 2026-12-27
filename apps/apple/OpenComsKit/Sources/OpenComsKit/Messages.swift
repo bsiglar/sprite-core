@@ -57,6 +57,7 @@ public struct MsgUserBody: Codable, Equatable, Sendable {
     public var attachments: [Attachment]?
     /// what this device can show in a reply; nil means plain text only
     public var shows: [String]?
+    /// the msg.agent this answers; the phone sends it to whoever wrote that one
     public var replyTo: String?
 
     public init(
@@ -103,10 +104,12 @@ public struct MsgAgentBody: Codable, Equatable, Sendable {
     public var replyTo: String?
     /// why this can't wait
     public var urgent: String?
+    /// where the agent wrote from, when that isn't the paired computer: "Duet". A label, never proof of who it is
+    public var via: String?
 
     public init(
         text: String, segments: [Segment], attachments: [Attachment]? = nil, summary: String, replyTo: String? = nil,
-        urgent: String? = nil
+        urgent: String? = nil, via: String? = nil
     ) {
         self.text = text
         self.segments = segments
@@ -114,6 +117,7 @@ public struct MsgAgentBody: Codable, Equatable, Sendable {
         self.summary = summary
         self.replyTo = replyTo
         self.urgent = urgent
+        self.via = via
     }
 
     /// What is said out loud. `text` can hold more: formatting, tables, code.
@@ -135,6 +139,8 @@ public struct AskBody: Codable, Equatable, Sendable {
     public var allowFreeText: Bool
     public var expiresAt: Int64
     public var `default`: String?
+    /// as in msg.agent
+    public var via: String?
 }
 
 public struct AnswerBody: Codable, Equatable, Sendable {
