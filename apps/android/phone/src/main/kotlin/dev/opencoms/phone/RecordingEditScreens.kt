@@ -102,7 +102,7 @@ internal fun SplitPage(r: SavedRecording, who: Int, people: List<String>, sound:
         TopBar("Which lines are someone else's?", left = { BackButton(leave) })
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                Lead(if (guessed) "Two voices were heard here. The second one is ticked." else "Tick what ${r.label(who)} didn't say.")
+                Lead(if (guessed) "Two voices were heard here. The second one is ticked." else "Tick what somebody else said")
             }
             items(mine, key = { it.index }) { (i, l) ->
                 val on = i in ticked
@@ -138,6 +138,7 @@ internal fun PersonPage(
     Page(onBack, title = question, bottom = { BigButton("Save", enabled = typed.isNotBlank()) { onName(typed) } }) {
         Lead(hint ?: title)
         below()
+        Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = typed, onValueChange = { typed = it.take(60) }, placeholder = { Text("Name", color = Muted) }, singleLine = true, shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),

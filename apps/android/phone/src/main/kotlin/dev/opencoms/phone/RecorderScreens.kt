@@ -151,7 +151,7 @@ internal fun RecorderScreen(center: RecorderCenter, linked: Boolean, agents: Lis
         if (empty) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Glyph.MIC, if (on) Red else Muted, 88.dp) }
             Spacer(Modifier.height(20.dp))
-            if (on) Heading("Nothing recorded yet", "Record here, or swipe past your agents on the watch.\nFor a call, use the watch and put the call on speaker.")
+            if (on) Heading("Nothing recorded yet", "Your watch records too: swipe past your agents. For a call, use the watch, with the call on speaker.")
             else Heading("Record a conversation", "On this phone or your watch.\nMark what matters while people talk.")
             Spacer(Modifier.height(24.dp))
         }

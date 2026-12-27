@@ -261,7 +261,7 @@ private fun VoiceLink(center: VoiceCenter, service: SpeechService, onLinked: () 
     val own = service.id in settings.keys
     val shown = account(service)
 
-    Page(onBack, title = shown, bottom = {
+    Page(onBack, title = if (own) "$shown is linked" else "Link $shown", bottom = {
         BigButton(if (busy) "Checking…" else "Link", enabled = key.isNotBlank() && !busy) {
             busy = true
             error = null
@@ -272,7 +272,7 @@ private fun VoiceLink(center: VoiceCenter, service: SpeechService, onLinked: () 
         }
         if (own) QuietButton("Unlink", Bad) { center.unlink(service); onBack() }
     }) {
-        Lead(if (own) "Linked. Paste another key to change it." else "Two steps and it's linked")
+        if (own) Lead("Paste another key to change it.") else Spacer(Modifier.height(12.dp))
         listOf("Create a key.", "Paste it here.").forEachIndexed { i, s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Pill("${i + 1}", Brand)
