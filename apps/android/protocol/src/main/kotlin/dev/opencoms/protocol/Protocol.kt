@@ -17,7 +17,7 @@ object Protocol {
     const val VERSION = 0
     const val MAX_ENVELOPE_BYTES = 256 * 1024
     /** What both apps can show in a reply (msg.user `shows`). */
-    val SHOWS = listOf("markdown", "image", "video", "audio", "file")
+    val SHOWS = listOf("markdown", "image", "video", "audio", "file") + AnswerButton.KINDS
     const val MAX_SUMMARY_CHARS = 120
 
     /** The phone rings for an urgent message at most this often in 24 hours, and not again within the gap. */

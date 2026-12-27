@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +27,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Text
+import dev.opencoms.protocol.AnswerButton
+
+/** Answers to tap, in a row of their own above [ReplyActions]. At most two (MsgAgentBody.choices). */
+@Composable
+internal fun Choices(choices: List<AnswerButton.Reply>, accent: Color, d: Dp, modifier: Modifier, onChoice: (AnswerButton.Reply) -> Unit) {
+    val h = d * 0.18f
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        for (c in choices) {
+            Box(Modifier.height(TOUCH).clip(CircleShape).clickable(onClickLabel = "Send") { onChoice(c) }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(h).widthIn(min = d * 0.3f).clip(CircleShape).background(accent).padding(horizontal = d * 0.05f), contentAlignment = Alignment.Center) {
+                    Text(c.label, color = OnAccent, fontSize = with(LocalDensity.current) { (d * 0.075f).toSp() }, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+    }
+}
 
 /**
  * Under an answer: read all of it here, or open it on the phone. Null leaves a button out.

@@ -31,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -174,6 +175,7 @@ class TalkActivity : ComponentActivity() {
                     hub.tts.speak(lastReply.reply, Cast.byId(contact.id), agent = contact.id)
                 }
             },
+            onReply = { hub.tts.stop(); hub.sendFromPhone(contact.id, it) },
         )
     }
 
@@ -250,7 +252,7 @@ class TalkActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, problem: String?, onStart: () -> Unit, onEnd: () -> Unit, onTap: () -> Unit) {
+internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, problem: String?, onStart: () -> Unit, onEnd: () -> Unit, onTap: () -> Unit, onReply: ((String) -> Unit)? = null) {
     val brand = Brands.of(contact.kind, contact.name)
     val accent = Color(brand.accent)
     val listening = mood == "listening"
@@ -279,7 +281,7 @@ internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, probl
                         val plain = if (listening) words else (blocks.singleOrNull() as? MdBlock.Paragraph)?.spans?.joinToString("") { it.text }
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             val size = if (words.length <= 60) 24 else 19
-                            if (plain == null) RichText(words, accent, Modifier.fillMaxWidth().verticalScroll(scroll))
+                            if (plain == null) CompositionLocalProvider(LocalReply provides onReply) { RichText(words, accent, Modifier.fillMaxWidth().verticalScroll(scroll)) }
                             else Text(
                                 plain, color = Ink, fontSize = size.sp, lineHeight = (size * 1.35f).sp, textAlign = TextAlign.Center,
                                 modifier = Modifier.verticalScroll(scroll),
