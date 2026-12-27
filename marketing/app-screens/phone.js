@@ -1,5 +1,5 @@
 // The phone app, drawn live. Each part follows its Kotlin file in apps/android/phone, named above it.
-import { MONO, agentOf, alpha, badge, clamp, clipped, clock, disc, heightOf, icon, layer, lerp, ring, round, text, widthOf } from './lib.js';
+import { MONO, agentOf, alpha, badge, clamp, clipped, clock, disc, heightOf, icon, layer, lerp, ring, round, text, widthOf, wrap } from './lib.js';
 
 const W = 360, H = 780; // dp
 const TOP = 34, END = H - 18; // the status bar and the gesture bar
@@ -720,7 +720,13 @@ function rich(env, m, l, t, max, accent, on = true) {
 /** ApprovalScreens.kt, ApprovalCard, with its lower edge at [b]. Returns its upper edge. */
 function approvalCard(env, b, q) {
   const { x } = env, l = L + 16, w = IN - 32, o = type(15, { line: 21 }), about = type(14, { line: 19, color: Muted });
-  const h = 32 + 24 + 8 + 23 + (q.to ? 24 : 0) + (q.about ? 4 + heightOf(x, q.about, about, w) : 0) + 8 + heightOf(x, q.text, o, w) + 14 + 48;
+  const fits = q.text.length <= 180, gap = fits ? 14 : 48; // fitsOnCard: a longer one is cut, with "Read all"
+  const cut = (s, st, n) => {
+    const all = wrap(x, s, st, w);
+    return all.length > n ? `${all.slice(0, n).join(' ').replace(/[\s.,]+$/, '').slice(0, -2)}…` : s;
+  };
+  const what = fits ? q.text : cut(q.text, o, 3), which = q.about && (fits ? q.about : cut(q.about, about, 2));
+  const h = 32 + 24 + 8 + 23 + (q.to ? 24 : 0) + (which ? 4 + heightOf(x, which, about, w) : 0) + 8 + heightOf(x, what, o, w) + gap + 48;
   let y = b - h;
   round(x, L, y, IN, h, 20, Card, alpha(Warn, 0.5));
   y += 16;
@@ -729,9 +735,11 @@ function approvalCard(env, b, q) {
   y += 32;
   y += text(x, q.title, l, y, w, type(18, { weight: 600, line: 23 }));
   if (q.to) y += text(x, `To: ${q.to}`, l, y, w, type(14));
-  if (q.about) y += 4 + text(x, q.about, l, y + 4, w, about);
+  if (which) y += 4 + text(x, which, l, y + 4, w, about);
   y += 8;
-  y += text(x, q.text, l, y, w, o) + 14;
+  y += text(x, what, l, y, w, o);
+  if (!fits) { text(x, 'Read all', l, y + 15, w, type(15, { weight: 600, color: Brand })); touched(env, 'read', l, y, 80, 48, 12); }
+  y += gap;
   const half = (w - 10) / 2;
   round(x, l, y, half, 48, 24, Hairline); touched(env, 'deny', l, y, half, 48, 24);
   round(x, l + half + 10, y, half, 48, 24, Good); touched(env, 'allow', l + half + 10, y, half, 48, 24);

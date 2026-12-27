@@ -2,7 +2,7 @@ import { onWatch, pressed, track } from '../stage.js';
 import { appear } from '../steps.js';
 
 const mail = { kind: 'openclaw', name: 'Mail' };
-const ask = { from: 'Mail', title: 'Send an email', to: 'sam@example.com', text: 'Hi Sam, are we still on for Saturday at 9? I’ll bring the coffee if you bring the map.' };
+const ask = { from: 'Mail', title: 'Send an email', to: 'sam@example.com', text: 'Hi Sam, are we still on for Saturday at 9? I’ll bring the coffee if you bring the map. Let’s meet at the bridge and be back for lunch.' };
 const scroll = [[0, 0], [4.3, 0], [5.2, 0.45], [5.9, 0.45], [6.8, 1]];
 const allow = 8.5;
 
