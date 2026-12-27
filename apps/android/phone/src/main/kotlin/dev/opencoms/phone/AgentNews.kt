@@ -159,7 +159,7 @@ internal fun names(list: List<Vendor>): String = when (list.size) {
 }
 
 @Composable
-private fun Notice(title: String, detail: String, tone: androidx.compose.ui.graphics.Color, action: String? = null, onAction: () -> Unit = {}, onDismiss: () -> Unit) {
+internal fun Notice(title: String, detail: String, tone: androidx.compose.ui.graphics.Color, action: String? = null, onAction: () -> Unit = {}, onDismiss: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(Card)
             .clickable(enabled = action != null, onClickLabel = action, onClick = onAction).padding(start = 16.dp),

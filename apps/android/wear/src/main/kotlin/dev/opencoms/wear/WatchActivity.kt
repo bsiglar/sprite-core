@@ -406,6 +406,7 @@ class WatchActivity : ComponentActivity() {
         currentAgent = agent
         pressStartedAt = System.currentTimeMillis()
         hub.speaker.stop()
+        hub.startReply(agent)
         if (hub.outOfReach(agent)) {
             hub.sayOutOfReach(agent)
             return
@@ -747,6 +748,7 @@ fun WatchScreen(
                 else -> "idle"
             }
             val openChat = { hub.opener.chat(contact.id) }
+            val replying by hub.replying.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalOpenOnPhone provides openChat, LocalOpenLink provides hub.opener::link, LocalDial provides dial, LocalOnButton provides { hub.press(contact.id, it, context) }) {
                 TalkPage(
                     contact, st, emotion, speaking,
@@ -773,6 +775,8 @@ fun WatchScreen(
                     byButton = byButton,
                     released = released,
                     onFace = { faces[contact.id] = it },
+                    onAnswer = { if (it) hub.reading = contact.id else if (hub.reading == contact.id) hub.reading = null },
+                    to = replying?.takeIf { it.agent == contact.id }?.via,
                     onPhone = openChat,
                     still = resting,
                 )

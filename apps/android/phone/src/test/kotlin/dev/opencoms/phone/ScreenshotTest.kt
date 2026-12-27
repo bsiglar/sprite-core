@@ -26,6 +26,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
@@ -59,6 +62,7 @@ import dev.opencoms.protocol.Recording
 import dev.opencoms.protocol.RecordingNow
 import dev.opencoms.protocol.Senders
 import dev.opencoms.protocol.SetupJob
+import dev.opencoms.protocol.SetupReach
 import dev.opencoms.protocol.SetupStartup
 import dev.opencoms.protocol.SetupStateBody
 import dev.opencoms.protocol.SetupUpdate
@@ -104,6 +108,7 @@ class ScreenshotTest {
         Watch(name, name, link, WatchVersion.Is(AboutBody(version, build)))
 
     private fun paired() {
+        hub.urgent.questionSeen()
         force(hub.relay, "_state", RelayState.ONLINE)
         force(hub, "_onboarded", true)
         watches(watch())
@@ -965,9 +970,8 @@ class ScreenshotTest {
         force(hub.inbox, "_chats", listOf(ChatItem("a", "pc:grok-build", true, "Any news about the launch?", "phone")))
         show()
         val raw = "Grok failed (exit 1): Hooks loaded with 6 errors. See /hooks or grok inspect.\nError: You've hit your usage limit: Premium gives you more Agent usage, plus Grok Bot, Grok, and X."
-        val arrive = Hub::class.java.getDeclaredMethod("onRelayEnvelope", Envelope::class.java).apply { isAccessible = true }
-        arrive(hub, Envelope.make(Types.STATUS, StatusBody("error", raw, ref = "a"), from = Senders.BRIDGE, agent = "grok-build"))
-        arrive(hub, Envelope.make(Types.MSG_AGENT, Emotions.reply("<<<sad>>>I couldn't do that. $raw", replyTo = "a"), from = Senders.BRIDGE, agent = "grok-build"))
+        hub.onRelayEnvelope(Envelope.make(Types.STATUS, StatusBody("error", raw, ref = "a"), from = Senders.BRIDGE, agent = "grok-build"))
+        hub.onRelayEnvelope(Envelope.make(Types.MSG_AGENT, Emotions.reply("<<<sad>>>I couldn't do that. $raw", replyTo = "a"), from = Senders.BRIDGE, agent = "grok-build"))
         settle(); shot("46-error")
         rule.onNodeWithText("Grok says you've hit your usage limit.").assertExists()
         rule.onNodeWithText("Check that Grok is linked with the account that has your plan.").assertExists()
@@ -1140,8 +1144,72 @@ class ScreenshotTest {
 
     @Test fun urgentCalls() {
         paired()
-        show(); press("Settings"); tap("Urgent calls"); tap("Claude"); shot("50-urgent-settings")
+        show(); press("Settings"); tap("Calls and messages")
+        rule.onNodeWithText("Claude Duet and scheduled tasks").assertDoesNotExist()
+        tap("Claude"); shot("50-calls")
         assertTrue(hub.urgent.allowed.value == setOf("pc:claude"))
+    }
+
+    /** One switch for the agents' other windows on the computer. */
+    @Test fun otherChats() {
+        paired()
+        fun now(r: SetupReach) { hub.computer.onState(SetupStateBody("s_1", "ok", "0.2.0", "DESKTOP-1", reach = r)); settle() }
+        now(SetupReach(false))
+        show(); press("Settings"); tap("Calls and messages"); now(SetupReach(false))
+        rule.onNodeWithText("Chats on DESKTOP-1").assertExists(); shot("56-other-chats-off")
+        tap("Chats on DESKTOP-1"); rule.onNodeWithText("Connecting…").assertExists()
+        now(SetupReach(true, listOf("Claude Code", "Codex and the ChatGPT desktop app", "Copilot CLI"))); shot("57-other-chats-on")
+        now(SetupReach(true, listOf("Claude Code"), "Grok Build: couldn't connect"))
+        rule.onNodeWithText("Grok Build: couldn't connect").assertExists()
+    }
+
+    /** The vendor takes the address only on its own page, so the computer opens that and has it ready to paste. */
+    @Test fun openOnTheComputer() {
+        val opened = mutableListOf<String>()
+        var note by mutableStateOf<String?>(null)
+        rule.setContent { OpenComsTheme { ReachScreen(Reach.byId("chatgpt"), { Result.success("https://relay.example/mcp/p_1/secret") }, {}, OnComputer("DESKTOP-1", note) { opened += it }) } }
+        settle(); shot("67-reach-chatgpt")
+        tap("Open on DESKTOP-1"); assertTrue(opened == listOf("chatgpt"))
+        rule.onNodeWithText("Opened on DESKTOP-1").assertExists()
+        note = "This computer couldn't copy the address. Copy it on the phone instead."; settle()
+        rule.onNodeWithText("couldn't copy", substring = true).assertExists()
+        tap("Show address"); rule.onNodeWithText("https://relay.example/mcp/p_1/secret").assertExists()
+    }
+
+    /** One Claude: what it wrote somewhere else says so, and is answered there unless the person says otherwise. */
+    @Test fun oneChatPerAgent() {
+        paired()
+        force(hub.urgent, "_asked", false)
+        fun wrote(id: String, text: String, via: String?) =
+            hub.inbox.add(ChatItem(id, "pc:claude", false, text, "computer", reply = Emotions.reply(text), kind = InboxKind.NOTE, askedBy = via?.let { "mcp:claude" }, via = via), unread = via != null)
+        wrote("a", "The report is ready.", null)
+        wrote("b", "Two of your meetings on Friday clash. Shall I move one?", "Duet")
+        show(); rule.onNodeWithText("May your agents ring you?").assertExists()
+        rule.onNodeWithText("To Duet").assertExists(); shot("36-from-duet")
+        press("Don't answer Duet"); rule.onNodeWithText("To Duet").assertDoesNotExist()
+        press("Inbox"); rule.onNodeWithText("Claude · Duet").assertExists(); shot("37-inbox-duet")
+        tap("Two of your meetings on Friday clash. Shall I move one?"); tap("Reply")
+        rule.onNodeWithText("To Duet").assertExists()
+        press("Dismiss"); rule.onNodeWithText("May your agents ring you?").assertDoesNotExist()
+        assertTrue(hub.urgent.asked.value)
+    }
+
+    /** Before anything is said, it's clear who will hear it. */
+    @Test fun talkingToDuet() {
+        val claude = Hub.Contact("pc:claude", "Claude", "claude", "")
+        rule.setContent { OpenComsTheme { TalkScreen(claude, "idle", "Two of your meetings on Friday clash. Shall I move one?", null, {}, {}, {}, to = "Duet") } }
+        rule.onNodeWithText("Hold to talk to Duet").assertExists(); shot("38-talk-to-duet")
+    }
+
+    /** Claude's own link opens its form filled in, without showing the address here. */
+    @Test fun connectClaude() {
+        val opened = mutableListOf<String>()
+        rule.setContent { OpenComsTheme { ReachScreen(Reach.byId("claude"), { Result.success("https://relay.example/mcp/p_1/secret") }, {}) { _, url -> opened += url } } }
+        settle(); shot("64-reach-claude")
+        tap("Connect")
+        assertTrue(opened == listOf("https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=OpenComs&connectorUrl=https%3A%2F%2Frelay.example%2Fmcp%2Fp_1%2Fsecret"))
+        rule.onNodeWithText("relay.example", substring = true).assertDoesNotExist()
+        tap("Show address"); rule.onNodeWithText("https://relay.example/mcp/p_1/secret").assertExists()
     }
 
     @Test fun urgentCall() {

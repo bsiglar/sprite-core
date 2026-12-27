@@ -12,11 +12,12 @@ import { LOCAL_AGENTS } from "./accounts/local.js";
 import type { Place } from "./accounts/place.js";
 import { COPILOT_BLOCKED } from "./adapters/cli-agents.js";
 import { onPath, resolveLaunch, run } from "./adapters/spawn.js";
+import { PAGE_VENDORS, type PageVendor } from "./reach.js";
 
 /**
  * Setup run from the phone (SPEC.md §3, `setup.*`).
  *
- * A request is one of three actions plus one of a fixed list of vendors. Every command
+ * A request is one of a few actions plus one of a fixed list of vendors. Every command
  * that can run is in accounts/index.ts; nothing from a message ever reaches a
  * command line.
  */
@@ -29,6 +30,14 @@ export interface SetupVendorInfo { id: SetupVendor; state: "linked" | "off" | "n
 export interface SetupUpdater { state(): UpdateState; now(): void }
 /** Starting with the computer. */
 export interface SetupStartup { isOn(): Promise<boolean>; set(on: boolean): Promise<void> }
+/** The person's other chats on this computer (reach.ts). */
+export interface SetupReach {
+  /** the connected tools, by name; undefined when it's off */
+  agents(): string[] | undefined;
+  /** what didn't work, in plain words */
+  set(on: boolean): Promise<string | undefined>;
+  page(vendor: PageVendor): Promise<string | undefined>;
+}
 
 export interface SetupState {
   session: string;
@@ -39,13 +48,12 @@ export interface SetupState {
   job?: SetupJob;
   update?: UpdateState;
   startup?: { on: boolean; note?: string };
+  reach?: { on: boolean; agents?: string[]; note?: string };
   looking?: true;
 }
 
 export interface SetupDo { session: string; action: "link" | "unlink" | "cancel" | "update" | "startup" | "look" | "reach" | "page"; vendor?: SetupVendor; install?: boolean; switch?: true; on?: boolean }
 
-/** Whose own page for adding a connector the computer may open. */
-const PAGE_VENDORS = ["claude", "chatgpt", "grok", "gemini"];
 const DO_KEYS = ["session", "action", "vendor", "install", "switch", "on"];
 
 /** Strict on purpose: an unknown action, vendor or field means the request is dropped. */
@@ -58,7 +66,7 @@ export function parseSetupDo(body: unknown): SetupDo | null {
   if (b.action === "startup" || b.action === "reach") return typeof b.on === "boolean" && b.vendor === undefined && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
   if (b.on !== undefined) return null;
   if (b.action === "update" || b.action === "look") return b.vendor === undefined && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
-  if (b.action === "page") return PAGE_VENDORS.includes(b.vendor as string) && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
+  if (b.action === "page") return PAGE_VENDORS.includes(b.vendor as PageVendor) && b.install === undefined && b.switch === undefined ? (b as unknown as SetupDo) : null;
   if (b.vendor !== undefined && !SETUP_VENDORS.includes(b.vendor as SetupVendor)) return null;
   if (b.action !== "cancel" && b.vendor === undefined) return null;
   if (b.install !== undefined && typeof b.install !== "boolean") return null;
@@ -88,6 +96,8 @@ export interface SetupHostOptions {
   updater?: SetupUpdater;
   /** left out when this copy can't be started by the computer */
   startup?: SetupStartup;
+  /** left out when this copy can't connect other chats */
+  reach?: SetupReach;
   computer?: string;
   log?: (m: string) => void;
   // replaceable in tests
@@ -107,6 +117,7 @@ class Stop extends Error {
     super(step);
   }
 }
+const reachState = (agents: string[] | undefined, note?: string, to = !!agents) => ({ on: to, ...(to && agents ? { agents } : {}), ...(note ? { note } : {}) });
 const failed = (note: string) => new Stop("failed", { note: note.slice(0, 200) });
 
 export class SetupHost {
@@ -118,6 +129,11 @@ export class SetupHost {
   private running?: AbortController;
   private vendors: SetupVendorInfo[] = [];
   private startup?: { on: boolean; note?: string };
+  private reachNote?: string;
+  /** what the phone chose, while that is being done */
+  private reachTo?: boolean;
+  /** one after the other: each runs the tools' own commands */
+  private reaching: Promise<void> = Promise.resolve();
   private looks = 0;
   /** the phone asked to look again, and that isn't done yet */
   private looking = false;
@@ -198,7 +214,23 @@ export class SetupHost {
       await this.setStartup(r.on!);
       return this.snapshot();
     }
-    // This version can't do these yet, and says so by leaving `reach` out of its state.
+    if ((r.action === "reach" || r.action === "page") && this.o.reach) {
+      const reach = this.o.reach;
+      const page = r.vendor as PageVendor;
+      this.log(r.action === "page" ? `the phone opened the page of ${this.account(page).name} here` : `the phone turned messages from other chats here ${r.on ? "on" : "off"}`);
+      if (r.action === "reach") this.reachTo = r.on!;
+      this.reachNote = undefined;
+      // Behind the answer: asking every tool takes longer than the phone waits.
+      this.reaching = this.reaching
+        .then(() => (r.action === "page" ? reach.page(page) : reach.set(r.on!)))
+        .catch((e) => (e as Error).message)
+        .then((note) => {
+          this.reachNote = note?.slice(0, 200);
+          if (r.action === "reach" && this.reachTo === r.on) this.reachTo = undefined;
+          this.onChange(this.snapshot());
+        });
+      return this.snapshot();
+    }
     if (r.action === "reach" || r.action === "page") return this.snapshot();
     if (r.action === "look") {
       if (!this.looking && !this.running) void this.lookNow();
@@ -277,6 +309,7 @@ export class SetupHost {
       ...(ok && this.job ? { job: this.job } : {}),
       ...(ok && this.o.updater ? { update: this.o.updater.state() } : {}),
       ...(ok && this.startup ? { startup: this.startup } : {}),
+      ...(ok && this.o.reach ? { reach: reachState(this.o.reach.agents(), this.reachNote, this.reachTo) } : {}),
       ...(ok && this.looking ? { looking: true as const } : {}),
     };
   }

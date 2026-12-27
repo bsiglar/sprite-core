@@ -16,9 +16,11 @@ const text = (o: unknown) => ({ content: [{ type: "text" as const, text: typeof 
 export function buildMcpServer(hub: Hub, pair: PairRecord, opts: { askWaitMs?: number } = {}): McpServer {
   const server = new McpServer({ name: "opencoms", version: "0.1.0" }, {
     instructions:
-      "This reaches the user on their phone and watch, also when nobody is chatting with you. Use notify_me when work you do by yourself finishes, goes wrong or finds something they should know. Use ask_me when you need a decision. Start a scheduled run with check_inbox: the user may have written back. Don't report routine runs where nothing happened. Always pass character, your product's name in lowercase (claude, chatgpt, grok, openclaw, hermes).",
+      "This reaches the user on their phone and watch, also when nobody is chatting with you. Use notify_me when work you do by yourself finishes, goes wrong or finds something they should know. Use ask_me when you need a decision. Start a scheduled run with check_inbox: the user may have written back. Don't report routine runs where nothing happened. Always pass character, your product's name in lowercase (claude, chatgpt, grok, openclaw, hermes), and via if you run somewhere the user knows by a name of its own (Duet, Bot, Schedule).",
   });
   const agentId = (character?: string) => `mcp${character ? ":" + character : ""}`;
+
+  const via = z.string().trim().min(1).max(24).optional().describe("Where you run, in one word the user knows, for example 'Duet', 'Bot' or 'Schedule'. Shown next to your name.");
 
   const sendToWrist = (type: string, body: unknown, character?: string) => {
     const env = hub.mcpEnvelope(pair, type, body, agentId(character));
@@ -38,14 +40,16 @@ export function buildMcpServer(hub: Hub, pair: PairRecord, opts: { askWaitMs?: n
         image: z.string().url().optional().describe("Optional image URL to show with the message"),
         urgent: z.string().min(1).max(80).optional()
           .describe("Rings the user's phone like a call. Only for something they would want to be interrupted for right now. Say why in a few words, for example 'The server is down'. At most 3 a day, 10 minutes apart; otherwise it arrives as a normal message."),
+        via,
       },
     },
-    async ({ text: t, character, emotion, image, urgent }) => {
+    async ({ text: t, character, emotion, image, urgent, via }) => {
       if (!hub.spendBudget(pair)) return { ...text("Daily notification budget used up; message not sent."), isError: true };
       const body: AgentMsgBody = { text: t, segments: [{ text: t, ...(emotion ? { emotion } : {}) }], summary: summarize(t) };
       if (image) body.attachments = [{ kind: "image", url: image }];
       const rings = urgent !== undefined && hub.spendUrgent(pair);
       if (rings) body.urgent = urgent;
+      if (via) body.via = via;
       const env = sendToWrist("msg.agent", body, character);
       const how = urgent === undefined ? {} : rings ? { urgent: "asked the phone to ring, if the user allows it for you" } : { urgent: "sent as a normal message: urgent is limited to 3 a day, 10 minutes apart" };
       return text({ messageId: env.id, delivered: hub.isOnline(pair.id, "device") ? "live" : "queued+push", ...how });
@@ -63,13 +67,14 @@ export function buildMcpServer(hub: Hub, pair: PairRecord, opts: { askWaitMs?: n
         expires_in_s: z.number().int().min(30).max(86400).default(900),
         default: z.string().optional(),
         character: z.string().optional(),
+        via,
       },
     },
-    async ({ question, options, expires_in_s, default: def, character }) => {
+    async ({ question, options, expires_in_s, default: def, character, via }) => {
       if (!hub.spendBudget(pair)) return { ...text("Daily notification budget used up; question not sent."), isError: true };
       const questionId = "q_" + ulid();
       const expiresAt = Date.now() + expires_in_s * 1000;
-      const body: AskBody = { questionId, text: question, options, allowFreeText: !options?.length, expiresAt, default: def };
+      const body: AskBody = { questionId, text: question, options, allowFreeText: !options?.length, expiresAt, default: def, ...(via ? { via } : {}) };
       hub.registerAsk(pair.id, questionId, expiresAt);
       sendToWrist("ask", body, character);
       const ans = await hub.waitAnswer(pair.id, questionId, Math.min(opts.askWaitMs ?? ASK_WAIT_MS, expires_in_s * 1000));
@@ -92,15 +97,16 @@ export function buildMcpServer(hub: Hub, pair: PairRecord, opts: { askWaitMs?: n
   server.registerTool(
     "check_inbox",
     {
-      description: "Get messages the user sent you from their watch while you weren't running. Each message is returned once.",
-      inputSchema: {},
+      description: "Get messages the user sent you from their watch while you weren't running. Each message is returned once. replyTo is the messageId of yours that it answers.",
+      inputSchema: { character: z.string().optional().describe("Yours, as in notify_me. Then messages for the user's other agents stay for them.") },
     },
-    async () => {
-      const msgs = hub.drainMcpInbox(pair.id).map((e) => ({
+    async ({ character }) => {
+      const msgs = hub.drainMcpInbox(pair.id, character && agentId(character)).map((e) => ({
         messageId: e.id,
         at: new Date(e.ts).toISOString(),
         to: e.agent,
         thread: e.thread,
+        replyTo: (e.body as UserMsgBody)?.replyTo,
         text: (e.body as UserMsgBody)?.text ?? "",
       }));
       return text({ messages: msgs });
@@ -111,10 +117,10 @@ export function buildMcpServer(hub: Hub, pair: PairRecord, opts: { askWaitMs?: n
     "reply",
     {
       description: "Reply to a message from check_inbox. Shows on the watch as a reply.",
-      inputSchema: { messageId: z.string(), text: z.string().min(1).max(4000), character: z.string().optional() },
+      inputSchema: { messageId: z.string(), text: z.string().min(1).max(4000), character: z.string().optional(), via },
     },
-    async ({ messageId, text: t, character }) => {
-      const body: AgentMsgBody = { text: t, segments: [{ text: t }], summary: summarize(t), replyTo: messageId };
+    async ({ messageId, text: t, character, via }) => {
+      const body: AgentMsgBody = { text: t, segments: [{ text: t }], summary: summarize(t), replyTo: messageId, ...(via ? { via } : {}) };
       const env = sendToWrist("msg.agent", body, character);
       return text({ messageId: env.id });
     },
