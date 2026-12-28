@@ -41,7 +41,7 @@ object Problems {
     val COMPUTER_AWAY = Problem("Your computer isn't answering.", listOf("Check that it's on and online.", "Run ${command()} there, then send your message again."))
 
     /** It went back to a version from before the phone could tell who a message is really from (X1.lacksProof). */
-    val COMPUTER_OLD = Problem("Your computer needs an update.", listOf("OpenComs there went back to an older version.", "Open Settings, then Updates."))
+    val COMPUTER_OLD = Problem("Your computer needs an update.", listOf("OpenComs there went back to an older version.", "Open Settings, then Devices, then Updates."))
 
     /** Everyone shares one relay, and it has a limit. [again]: the time it works again, if it said so. */
     fun relayFull(again: String? = null) =
@@ -71,6 +71,9 @@ object Problems {
                 Problem("GitHub is blocking Copilot for this account.", listOf("Check that your GitHub plan includes Copilot.", "Turn on Copilot CLI in your Copilot settings.", again), WebLink("https://github.com/settings/copilot", "Open Copilot settings"))
             vendor == "gemini" && has("without asking") ->
                 Problem("Gemini may do everything without asking.", listOf("On your computer, open a terminal and run agy.", "Type /config and set Tool Permission to request-review.", again))
+            // Computers up to 0.1.21 let Codex ask although a rule there forbids it. Newer ones keep to the rule.
+            has("requirements.toml", "not in the allowed set") ->
+                Problem("A rule on your computer is stopping $name.", listOf("Update OpenComs there: open Settings, then Devices, then Updates.", again))
             // It asks which AI to use in a terminal, so the phone can't do this part.
             vendor == "opencode" && has("opencode auth login") ->
                 Problem("OpenCode has no AI to use yet.", listOf("On your computer, open a terminal and run opencode auth login.", again))

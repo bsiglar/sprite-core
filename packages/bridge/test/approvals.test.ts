@@ -104,6 +104,10 @@ describe("an agent's mode", () => {
   it("is Ask until the person picks another one", async () => {
     const { d, a, saved, choose, changes } = make();
     expect(d.state().modes).toEqual([{ agent: "claude-code", mode: "ask", offers: ["ask", "auto", "full"] }]);
+    // A rule on the computer: the phone has to know there will be no questions.
+    d.agents = () => [Object.assign(Object.create(a), { cantAsk: true })];
+    expect(d.state().modes![0]).toMatchObject({ mode: "ask", cantAsk: true });
+    d.agents = () => [a];
     expect((await choose("full")).modes![0]!.mode).toBe("full");
     expect([d.mode(a), saved["claude-code"], changes()]).toEqual(["full", "full", 1]);
   });

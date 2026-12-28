@@ -297,7 +297,7 @@ internal fun Pill(text: String, color: Color) {
 
 // ---------------------------------------------------------------- icons
 
-internal enum class Glyph { BACK, NEXT, CHECK, PLUS, SEND, PLAY, PAUSE, WATCH, PHONE, MENU, COPY, BARS, INBOX, CLOSE, CAMERA, PICTURE, FILE, LINK, SHARE, AGAIN, MIC, COMPUTER, RECORD, PIN, MORE, PENCIL }
+internal enum class Glyph { BACK, NEXT, CHECK, PLUS, SEND, PLAY, PAUSE, WATCH, PHONE, MENU, COPY, BARS, INBOX, CLOSE, CAMERA, PICTURE, FILE, LINK, SHARE, AGAIN, MIC, COMPUTER, RECORD, PIN, MORE, PENCIL, GRID, CODE }
 
 /** Line icons on a 24-unit grid, one stroke weight. */
 @Composable
@@ -394,6 +394,12 @@ private fun DrawScope.drawGlyph(g: Glyph, color: Color) {
             drawCircle(color, 2.2f * u, Offset(12f * u, 9.5f * u))
         }
         Glyph.MORE -> for (x in listOf(5f, 12f, 19f)) drawCircle(color, 1.8f * u, Offset(x * u, 12f * u))
+        Glyph.GRID -> for (x in listOf(7.5f, 16.5f)) for (y in listOf(7.5f, 16.5f)) drawCircle(color, 3f * u, Offset(x * u, y * u), style = line)
+        Glyph.CODE -> {
+            drawPath(poly(7.5f, 6.5f, 2.5f, 12f, 7.5f, 17.5f), color, style = line)
+            drawPath(poly(16.5f, 6.5f, 21.5f, 12f, 16.5f, 17.5f), color, style = line)
+            drawPath(poly(13.5f, 5f, 10.5f, 19f), color, style = line)
+        }
         Glyph.PENCIL -> {
             drawPath(poly(4f, 20f, 5f, 15.5f, 16f, 4.5f, 19.5f, 8f, 8.5f, 19f, close = true), color, style = line)
             drawPath(poly(13.5f, 7f, 17f, 10.5f), color, style = line)

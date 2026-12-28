@@ -87,8 +87,8 @@ class LinkAllTest {
 
     @Test fun `full auto and agents without a choice are left alone`() {
         val all = listOf("ask", "auto", "full")
-        val modes = listOf(AgentModeInfo("a", "ask", all), AgentModeInfo("b", "full", all), AgentModeInfo("c", "ask", listOf("ask", "full")), AgentModeInfo("d", "ask", all))
-        assertEquals(listOf("a"), askable(modes, setOf("a", "b", "c")).map { it.agent })
+        val modes = listOf(AgentModeInfo("a", "ask", all), AgentModeInfo("b", "full", all), AgentModeInfo("c", "ask", listOf("ask", "full")), AgentModeInfo("d", "ask", all), AgentModeInfo("e", "ask", all, cantAsk = true))
+        assertEquals(listOf("a"), askable(modes, setOf("a", "b", "c", "e")).map { it.agent })
     }
 
     private fun item(id: String, agent: String, fromUser: Boolean, origin: String) = ChatItem(id, agent, fromUser, id, origin)

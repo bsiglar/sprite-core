@@ -137,7 +137,7 @@ export class ApprovalDesk {
     const tools = this.tools();
     let left = MAX_BYTES - (tools.length ? Buffer.byteLength(JSON.stringify(tools)) : 0);
     const items = all.slice(0, MAX_ITEMS).filter((i, n) => (left -= Buffer.byteLength(JSON.stringify(i))) >= 0 || n === 0);
-    const modes = !this.o.modes || !this.o.allowed() ? [] : this.agents().filter((a) => a.offers).map((a) => ({ agent: a.id, mode: this.mode(a), offers: a.offers!() }));
+    const modes = !this.o.modes || !this.o.allowed() ? [] : this.agents().filter((a) => a.offers).map((a) => ({ agent: a.id, mode: this.mode(a), offers: a.offers!(), ...(a.cantAsk ? { cantAsk: true } : {}) }));
     return { session: this.session, access: claw?.access ?? "unavailable", ...(claw?.request ? { request: claw.request } : {}), items, ...(modes.length ? { modes } : {}), ...(tools.length ? { tools } : {}) };
   }
 

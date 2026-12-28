@@ -112,7 +112,7 @@ before 0.1.2 can't do this: run `npx opencoms@latest` once.
 `npx opencoms logs` prints what OpenComs noted on this computer: connections, errors
 and how long answers took, but not your messages. It is kept in
 `~/.opencoms/logs/computer.log` (at most 2 MB) and never sent anywhere. The phone and
-the watch keep their own once you turn on **Settings > Debug log** in the phone app;
+the watch keep their own once you turn on **Settings > Developer > Debug log** in the phone app;
 **Send the log** there makes one file of both. All three use the same way of writing
 the time, so they can be read side by side.
 
@@ -178,7 +178,7 @@ Codex has the same three. They replace its own sandbox and approval settings for
 - Codex: `apps._default` settings for its own `codex app-server`. An app or tool that the person set differently in Codex's config, for example with "don't ask again", keeps that. A Codex that is too old for this, or that has to run as `codex exec`, works without apps.
 - Tried December 27, 2026 with claude 2.1.358 and codex 0.180.0 and a pretend mailbox, not with a real account.
 
-A company or an app can forbid Codex to ask, with `allowed_approval_policies = ["never"]` in `/etc/codex/requirements.toml` or `C:\ProgramData\OpenAI\Codex\requirements.toml`. OpenComs keeps to that: each mode keeps its sandbox, what would need an OK is refused, and apps from the ChatGPT account are off.
+A company or an app can forbid Codex to ask, with `allowed_approval_policies = ["never"]` in `/etc/codex/requirements.toml` or `C:\ProgramData\OpenAI\Codex\requirements.toml`. OpenComs keeps to that: each mode keeps its sandbox, what would need an OK is refused, and apps from the ChatGPT account are off. The phone says so on ChatGPT's page.
 
 If `codex app-server` can't start, Codex can't ask: it keeps the sandbox of the chosen mode, and what would need an OK doesn't happen.
 

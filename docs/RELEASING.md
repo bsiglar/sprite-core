@@ -62,7 +62,7 @@ tarball the workflow publishes.
 # Releasing the phone and watch apps
 
 Every push to the base branch publishes both apps on GitHub, and the phone app
-offers that build under Settings > Updates. Google Play gets a second build of the
+offers that build under Settings > Devices > Updates. Google Play gets a second build of the
 same code (the `release` build type): it can't update itself, because Play does
 that and forbids apps that do. Both report the same build number, so phone and
 watch still match when one comes from Play and the other from GitHub.
