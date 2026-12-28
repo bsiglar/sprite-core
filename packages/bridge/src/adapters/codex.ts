@@ -159,6 +159,8 @@ export class CodexAdapter implements Adapter {
   private execUntil = 0;
   /** Codex threads the running server has open */
   private loaded = new Set<string>();
+  /** and those it is opening again right now */
+  private resuming = new Map<string, Promise<void>>();
   /** the instructions each conversation has been given */
   private told = new Map<string, string>();
   /** Codex threads that were last told to use a model, or thinking, chosen on the phone */
@@ -335,6 +337,7 @@ export class CodexAdapter implements Adapter {
 
   private launch() {
     this.loaded.clear();
+    this.resuming.clear();
     this.spare = undefined;
     const s: CodexServer = new CodexServer(
       this.o.bin ?? "codex",
@@ -369,9 +372,17 @@ export class CodexAdapter implements Adapter {
     return r.thread.id;
   }
 
-  private async resume(s: CodexServer, thread: string) {
-    await s.request("thread/resume", { threadId: thread, cwd: this.o.cwd, approvalPolicy: "never", excludeTurns: true });
-    this.opened(s, thread);
+  /** A first message can come while `warm` is still at it: both wait for the same one. */
+  private resume(s: CodexServer, thread: string): Promise<void> {
+    const under = this.resuming.get(thread);
+    if (under) return under;
+    const p = s.request("thread/resume", { threadId: thread, cwd: this.o.cwd, approvalPolicy: "never", excludeTurns: true })
+      .then(() => this.opened(s, thread))
+      .finally(() => {
+        if (this.resuming.get(thread) === p) this.resuming.delete(thread);
+      });
+    this.resuming.set(thread, p);
+    return p;
   }
 
   /** Remember an open thread, and let go of the one that was used longest ago. */

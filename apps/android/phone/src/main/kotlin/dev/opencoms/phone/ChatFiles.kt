@@ -14,7 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
-import android.util.Log
+import dev.opencoms.ui.Log
 import android.util.LruCache
 import android.webkit.MimeTypeMap
 import android.widget.Toast

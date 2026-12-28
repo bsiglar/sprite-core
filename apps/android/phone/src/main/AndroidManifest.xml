@@ -170,6 +170,16 @@
             </intent-filter>
         </service>
 
+        <!-- Takes the watch's debug log when the person sends it (DebugCenter.kt). -->
+        <service
+            android:name=".DebugChannelService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/opencoms/debug" />
+            </intent-filter>
+        </service>
+
         <!-- Short videos the person taps on the watch (WatchVideos.kt). -->
         <service
             android:name=".VideoChannelService"

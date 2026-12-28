@@ -3,7 +3,7 @@ package dev.opencoms.phone
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import dev.opencoms.protocol.Problems
@@ -361,6 +361,26 @@ class VoiceCenter private constructor(private val context: Context) : SpeechSour
             onError(it)
         }
         return SttSession(service.listen(), keyFor(service) ?: return null, onPartial, done, failed)
+    }
+
+    /** For [SpeechPress]: how the service that listens for this AI writes down a whole recording. Null if it can't. */
+    fun whole(agent: String): (suspend (ByteArray) -> String)? {
+        val service = listenerFor(aiFor(agent))?.takeIf { it.writes } ?: return null
+        val key = keyFor(service) ?: return null
+        return { pcm ->
+            val began = System.currentTimeMillis()
+            try {
+                service.write(key, pcm).also {
+                    Log.i(TAG, "${service.id} wrote down the whole recording in ${System.currentTimeMillis() - began} ms, ${it.length} characters")
+                    _problem.value = null
+                    if (it.isNotBlank()) note(service) { c -> c.copy(hears = VoiceCheck.Works) }
+                }
+            } catch (e: IOException) {
+                _problem.value = problemText(service, e.message)
+                note(service) { c -> c.copy(hears = VoiceCheck.failed(e.message)) }
+                throw e
+            }
+        }
     }
 
     private fun problemText(service: SpeechService, why: String?) = "${service.name}: ${Problems.voice(why)}"

@@ -113,6 +113,15 @@ describe("bridge behaviour", () => {
     expect((await device.next((e) => e.type === "agents.list.result")).body).toMatchObject({ agents: [{ id: "fake" }] });
   });
 
+  it("keeps what was said out of the log file", async () => {
+    const { device, bridge } = await setup({ secure: true });
+    const kept: string[] = [];
+    (bridge as any).log = (m: string, k = m) => kept.push(k);
+    await device.send("msg.user", { text: "my private words" }, { agent: "fake" });
+    await until(() => kept.some((l) => /replied in .*, \d+ characters\n {4}timing:/.test(l)));
+    expect(kept.join("\n")).not.toContain("private");
+  });
+
   it("logs once that the phone is connected", async () => {
     const { device, bridge } = await setup({ secure: true });
     const lines: string[] = [];

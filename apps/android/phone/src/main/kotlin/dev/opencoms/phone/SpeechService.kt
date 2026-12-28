@@ -39,6 +39,12 @@ sealed class SpeechService(val id: String, val name: String, val keyUrl: String,
         return available[(if (known >= 0) known else Math.floorMod(ai.hashCode(), available.size)) % available.size].id
     }
 
+    /** true = it can also write down a whole recording sent in one go, see [write]. */
+    open val writes: Boolean get() = false
+
+    /** The words of [pcm] (16 kHz), sent all at once. For when the signal is too weak for [listen]. */
+    open suspend fun write(key: String, pcm: ByteArray, language: String = Locale.getDefault().language): String = throw UnsupportedOperationException(id)
+
     abstract suspend fun speak(key: String, voice: String, text: String, onAudio: suspend (ByteArray) -> Unit)
     /** [language], such as "en", is what will be spoken, for a service that wants to be told. */
     abstract fun listen(language: String = Locale.getDefault().language): SttDialect
@@ -64,6 +70,8 @@ interface SttDialect {
     /** Text frame for this audio, or null to send the raw bytes. */
     fun audioFrame(pcm: ByteArray): String?
     val goodbye: List<String>
+    /** It always says when it has written down everything ([Transcript.done]). Without that, the end is missing. */
+    val tellsEnd: Boolean get() = false
     fun onMessage(msg: JsonObject, heard: Transcript)
 }
 
@@ -125,9 +133,10 @@ internal val JSON_BODY = "application/json".toMediaType()
 internal suspend fun postStreaming(
     request: Request,
     problem: (Int, String) -> String = { code, body -> "$code: ${Http.errorMessage(body)}" },
+    http: OkHttpClient = speechHttp,
     onBody: suspend (Response) -> Unit,
 ) = withContext(Dispatchers.IO) {
-    val call = speechHttp.newCall(request)
+    val call = http.newCall(request)
     val watcher = launch { try { awaitCancellation() } finally { call.cancel() } }
     call.execute().use { r ->
         if (!r.isSuccessful) throw IOException(problem(r.code, r.body?.string().orEmpty()))

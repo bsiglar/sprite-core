@@ -11,7 +11,7 @@ import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
+import dev.opencoms.ui.Log
 
 /**
  * Hold-to-talk speech recognition. When the phone has a speech service linked,
@@ -28,6 +28,10 @@ class VoiceInput(
     private val agent: () -> String = { "" },
     /** Why nothing was heard, when that's known. Comes just before [onFinal]. */
     private val onProblem: (String) -> Unit = {},
+    /** Whether words can come back while the person talks. */
+    private val onLive: (Boolean) -> Unit = {},
+    /** The connection failed: whom it was for, and all the sound. */
+    private val onKept: (String, ByteArray) -> Unit = { _, _ -> },
 ) {
     private val phone = PhoneVoice.get(context)
     private var viaPhone: PhoneListener? = null
@@ -64,7 +68,8 @@ class VoiceInput(
         pressedAt = SystemClock.elapsedRealtime()
         if (phone.flags.stt) {
             Log.i(TAG, "talking: the phone listens")
-            viaPhone = PhoneListener(context, agent(), onPartial, ::finish, onLevel, ::micOpen, onProblem).also { it.start() }
+            val to = agent()
+            viaPhone = PhoneListener(context, to, onPartial, ::finish, onLevel, ::micOpen, onProblem, onLive, onKept = { onKept(to, it) }).also { it.start() }
             return
         }
         Log.i(TAG, "talking: the watch's own recognizer listens")
@@ -141,6 +146,11 @@ class VoiceInput(
         }
         recognizer?.stopListening()
         main.postDelayed({ finish(joined(kept, partial)) }, 5_000)
+    }
+
+    /** The next message starts before the last one is through: that one goes on by itself. */
+    fun setAside() {
+        if (viaPhone != null) cancel() else finish(joined(kept, partial))
     }
 
     fun cancel() {

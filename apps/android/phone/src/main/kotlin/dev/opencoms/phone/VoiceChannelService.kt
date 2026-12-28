@@ -1,6 +1,6 @@
 package dev.opencoms.phone
 
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
@@ -12,6 +12,8 @@ import dev.opencoms.protocol.VoiceWire
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.io.InputStream
@@ -62,6 +64,8 @@ class VoiceChannelService : WearableListenerService() {
         val press = SpeechPress(
             open = { onPartial, onFinal, onError -> voice.listen(req.agent, onPartial, onFinal, onError) },
             onPartial = { tell(HeardEvent(partial = it)) },
+            whole = voice.whole(req.agent),
+            onBroken = { tell(HeardEvent(busy = true)) },
         )
         try {
             val buf = ByteArray(3_200) // 0.1 s
@@ -75,10 +79,19 @@ class VoiceChannelService : WearableListenerService() {
                 if (n > 1) press.audio(buf.copyOf(n - n % 2))
                 if (n < buf.size) break
             }
-            val heard = press.finish()
+            val heard = coroutineScope {
+                // The watch gives up on a phone that says nothing.
+                val busy = launch {
+                    while (true) {
+                        delay(BUSY_MS)
+                        tell(HeardEvent(busy = true))
+                    }
+                }
+                press.finish().also { busy.cancel() }
+            }
             Log.i(TAG, "heard ${press.millis} ms of speech as ${heard.getOrNull()?.length ?: 0} characters")
             heard.onSuccess { tell(HeardEvent(final = it)) }
-                .onFailure { Log.w(TAG, "speech to text failed: ${it.message}"); tell(HeardEvent(error = voice.problem.value ?: Problems.voice(it.message))) }
+                .onFailure { Log.w(TAG, "speech to text failed: ${it.message}"); tell(HeardEvent(error = voice.problem.value ?: Problems.voice(it.message), again = it is SpeechPress.NoSignal)) }
         } finally {
             press.cancel()
         }
@@ -95,6 +108,8 @@ class VoiceChannelService : WearableListenerService() {
 
     companion object {
         private const val TAG = "OpenComsVoice"
+        /** Long enough that a normal answer comes first. */
+        private const val BUSY_MS = 2_500L
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

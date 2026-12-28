@@ -96,6 +96,10 @@ internal fun TalkPage(
     byButton: Boolean = false,
     /** Talking is over, but the last words aren't in yet. */
     released: Boolean = false,
+    /** Words come back while you talk. If not, it says that everything is recorded. */
+    live: Boolean = true,
+    /** How many messages to this agent wait for a signal. */
+    unsent: Int = 0,
     /** Opens this chat on the phone. Null = no button for it. */
     onPhone: (() -> Unit)? = null,
     /** Whether the logo fills the screen, for what is drawn on top of it. */
@@ -198,7 +202,18 @@ internal fun TalkPage(
     LaunchedEffect(stage == Stage.LOGO) { onFace(stage == Stage.LOGO) }
     val ink = faceInk(brand)
     LaunchedEffect(stage == Stage.REPLY) { onAnswer(stage == Stage.REPLY) }
-    val letGo = if (released) "Sending…" else if (to != null) "To $to" else if (byButton) "Press again to send" else "Let go to send"
+    val letGo = when {
+        released -> if (live) "Sending…" else "Weak signal, sending…"
+        to != null -> "To $to"
+        !live -> if (byButton) "Recording. Press to send" else "Recording. Let go to send"
+        byButton -> "Press again to send"
+        else -> "Let go to send"
+    }
+    val calm = when (unsent) {
+        0 -> "Hold to talk to ${contact.name}"
+        1 -> "1 message waits for signal"
+        else -> "$unsent messages wait for signal"
+    }
 
     val body = st.last.takeIf { stage == Stage.REPLY && (open || pictures.isNotEmpty()) }
     viewing = body != null
@@ -248,7 +263,7 @@ internal fun TalkPage(
             ReplyActions(accent, d, Modifier.align(Alignment.BottomCenter), onMore = if (showMore) ({ open = true }) else null, onPhone = onPhone)
         } else Box(Modifier.align(Alignment.BottomCenter).padding(bottom = d * 0.075f).height(d * 0.12f), contentAlignment = Alignment.Center) {
             when {
-                stage == Stage.LOGO -> FaceLine(if (!listening) "Hold to talk to ${contact.name}" else letGo, ink, d)
+                stage == Stage.LOGO -> FaceLine(if (!listening) calm else letGo, ink, d)
                 listening -> Footer(letGo, accent, d)
                 st.thinking -> if (!still) Row(verticalAlignment = Alignment.CenterVertically) {
                     if (stage == Stage.YOU) AiBadge(brand, "thinking", Modifier.size(d * 0.12f))

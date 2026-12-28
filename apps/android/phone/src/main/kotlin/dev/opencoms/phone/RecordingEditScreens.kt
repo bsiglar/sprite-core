@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.media.MediaPlayer
-import android.util.Log
+import dev.opencoms.ui.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

@@ -487,7 +487,7 @@ internal fun TypingDots(accent: Color, name: String, doing: Hub.Doing? = null) {
 // ---------------------------------------------------------------- settings
 
 @Composable
-internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> Unit, onAdd: () -> Unit, onDetails: () -> Unit, onWatch: () -> Unit, onVoice: () -> Unit, onUpdates: () -> Unit, onCalls: () -> Unit, onPrivacy: () -> Unit, onRecorder: () -> Unit, onRestart: () -> Unit) {
+internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> Unit, onAdd: () -> Unit, onDetails: () -> Unit, onWatch: () -> Unit, onVoice: () -> Unit, onUpdates: () -> Unit, onCalls: () -> Unit, onPrivacy: () -> Unit, onDebug: () -> Unit, onRecorder: () -> Unit, onRestart: () -> Unit) {
     val conns by hub.connections.collectAsStateWithLifecycle()
     val relayState by hub.relay.state.collectAsStateWithLifecycle()
     val agents by hub.agents.collectAsStateWithLifecycle()
@@ -555,13 +555,13 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
                 RowDivider()
                 ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Tile(Glyph.BARS) }) { RowStatus(false) }
                 RowDivider()
-                Last(parts, onPrivacy, onUpdates)
+                Last(parts, hub.debug, onPrivacy, onDebug, onUpdates)
             }
         } else {
             Spacer(Modifier.height(12.dp))
             CardGroup { AddRow(onAdd) }
             Spacer(Modifier.height(16.dp))
-            CardGroup { Last(parts, onPrivacy, onUpdates) }
+            CardGroup { Last(parts, hub.debug, onPrivacy, onDebug, onUpdates) }
         }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             QuietButton("Run setup again", onClick = onRestart)
@@ -576,8 +576,11 @@ private fun UpdatesRow(parts: Parts, onClick: () -> Unit) = ListRow("Updates", p
 
 /** What is seldom needed. Updates stand at the top instead while there is one. */
 @Composable
-private fun Last(parts: Parts, onPrivacy: () -> Unit, onUpdates: () -> Unit) {
+private fun Last(parts: Parts, debug: DebugCenter, onPrivacy: () -> Unit, onDebug: () -> Unit, onUpdates: () -> Unit) {
+    val logging by debug.on.collectAsStateWithLifecycle()
     ListRow("Privacy", onClick = onPrivacy, leading = { Tile(Glyph.FILE) }) { RowStatus(false) }
+    RowDivider()
+    ListRow("Debug log", if (logging) "On" else null, onDebug, leading = { Tile(Glyph.PENCIL) }) { RowStatus(false) }
     if (!parts.notable) {
         RowDivider()
         UpdatesRow(parts, onUpdates)

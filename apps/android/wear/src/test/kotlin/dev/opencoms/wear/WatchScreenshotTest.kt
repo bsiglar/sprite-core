@@ -96,6 +96,8 @@ class WatchScreenshotTest {
     private var byButton by mutableStateOf(false)
     private val turns = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 8)
     private var listening by mutableStateOf(false)
+    private var released by mutableStateOf(false)
+    private var live by mutableStateOf(true)
     private var heard by mutableStateOf<String?>(null)
     private val events = mutableListOf<String>()
 
@@ -108,7 +110,7 @@ class WatchScreenshotTest {
             MaterialTheme {
                 WatchScreen(
                     hub, null, listening, heard, 0.5f, onPageAgent = {}, onSettings = { events += "settings" },
-                    onPressStart = { events += "start $it" }, onPressEnd = { events += "end $it" }, byButton = byButton, turns = turns, entered = entered,
+                    onPressStart = { events += "start $it" }, onPressEnd = { events += "end $it" }, byButton = byButton, turns = turns, entered = entered, released = released, live = live,
                 )
             }
         }
@@ -120,15 +122,16 @@ class WatchScreenshotTest {
     private fun shot(name: String) = rule.onRoot().captureRoboImage("build/shots/watch-$name.png")
     private fun sees(text: String) = rule.onNodeWithText(text).assertIsDisplayed()
 
-    /** Known before you talk, so nothing you say is lost. */
-    @Test fun phoneOutOfReach() {
-        assertFalse(hub.outOfReach("pc:claude"))
-        force("_link", PhoneLink.NONE, hub.finder)
-        assertTrue(hub.outOfReach("pc:claude"))
-        show(); hub.sayOutOfReach("pc:claude"); settle(); shot("out-of-reach")
-        sees(WatchHub.NO_PHONE)
-        force("_contacts", listOf(Contact("demo", "Demo", "mock")))
-        assertFalse(hub.outOfReach("demo")) // answers on the watch itself
+    /** Without a phone or a signal you can go on talking, and the screen says that nothing is lost. */
+    @Test fun weakSignal() {
+        show()
+        claude(AgentState()); live = false; listening = true; settle(); sees("Recording. Let go to send"); shot("weak-recording")
+        released = true; settle(); sees("Weak signal, sending…"); shot("weak-sending")
+        listening = false; released = false; live = true
+        claude(AgentState()); hub.hint("pc:claude", Unsent.SAVED); settle(); sees(Unsent.SAVED); shot("weak-saved")
+        claude(AgentState()); force("_waiting", listOf(UnsentMessage("1", "pc:claude", 0)), hub.unsent); settle()
+        sees("1 message waits for signal"); shot("weak-waiting")
+        force("_waiting", emptyList<UnsentMessage>(), hub.unsent)
     }
 
     /** An answer from an agent you turned away from waits, and never pulls you back. */

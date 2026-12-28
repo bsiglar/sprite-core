@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.content.Context
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.AboutBody
 import dev.opencoms.protocol.AgentInfo
 import dev.opencoms.protocol.AnswerBody
@@ -154,6 +154,15 @@ class Hub(private val context: Context) {
     val watchAlerts = WatchAlerts(context, scope)
 
     val recorder = RecorderCenter(context, scope)
+
+    /** What goes wrong here and on the watches, while the person has that switched on. */
+    internal val debug = DebugCenter(context, scope, reachable = watchSender::look, known = { watches.all.value.orEmpty() }, facts = {
+        listOf(
+            "relay: ${relay.state.value}${relay.trouble.value?.let { ", ${it.title}" }.orEmpty()}",
+            "computer: ${computer.reach.value}",
+            "voice: ${VoiceCenter.get(context).problem.value ?: "no problem noted"}",
+        )
+    })
 
     val updates = Updates(context, scope, recording = { recorder.core.now.value != null })
 
@@ -668,6 +677,20 @@ class Hub(private val context: Context) {
         }
     }
 
+    /** A weak signal comes and goes, so one failure isn't the end. The computer drops a repeated id. */
+    private suspend fun sendPatiently(env: Envelope): Boolean {
+        val until = System.nanoTime() + PATIENT_MS * 1_000_000
+        var pause = 1_000L
+        while (!relay.send(env)) {
+            if (relay.trouble.value != null || relay.state.value == RelayState.UNPAIRED || System.nanoTime() > until) return false
+            Log.i(TAG, "no way to the relay, trying again in $pause ms")
+            delay(pause)
+            pause = (pause * 2).coerceAtMost(8_000)
+            relay.nudge()
+        }
+        return true
+    }
+
     private fun onUserMessage(env: Envelope, sourceNode: String?) {
         val agentId = env.agent ?: DEMO
         val said = env.bodyAs<MsgUserBody>()
@@ -715,7 +738,7 @@ class Hub(private val context: Context) {
                 // Same id, so the bridge's replyTo/ref matches what the watch is waiting on.
                 Timing.mark(env.id, "sent")
                 unheard += env.id
-                if (relay.send(env.copy(pair = relayPair, from = Senders.PHONE, agent = relayAgent.id))) {
+                if (sendPatiently(env.copy(pair = relayPair, from = Senders.PHONE, agent = relayAgent.id))) {
                     waitForComputer(env.id)
                     return@launch
                 }
@@ -799,6 +822,7 @@ class Hub(private val context: Context) {
         internal const val ELSEWHERE = "another chat"
         private const val VIA_LENGTH = 24
         internal const val TRY_CALL_MS = 5_000L
+        private const val PATIENT_MS = 30_000L
 
         internal fun named(name: String, via: String?) = if (via == null) name else "$name · $via"
 

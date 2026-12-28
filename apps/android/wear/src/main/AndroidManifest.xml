@@ -104,6 +104,11 @@
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/opencoms" />
             </intent-filter>
+            <!-- The phone is back: send what was said meanwhile (Unsent.kt). -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
+                <data android:scheme="wear" android:host="*" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

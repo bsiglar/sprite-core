@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.PairAcceptBody
 import dev.opencoms.protocol.Problem
@@ -497,7 +497,12 @@ class RelayLink(private val context: Context, private val scope: CoroutineScope,
         runCatching {
             val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) = nudge()
+                override fun onAvailable(network: android.net.Network) {
+                    Log.i(TAG, "network: there")
+                    nudge()
+                }
+
+                override fun onLost(network: android.net.Network) = Log.i(TAG, "network: lost")
             })
         }.onFailure { Log.w(TAG, "no network callback", it) }
     }

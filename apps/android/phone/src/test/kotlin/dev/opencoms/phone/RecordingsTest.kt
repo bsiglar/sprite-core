@@ -133,6 +133,7 @@ class RecordingsTest {
     }
 
     @Test fun theSoundCanBeSharedUnderAReadableName() {
+        freshFileProvider()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val c = center("share")
         val send = soundToShare(context, c.shelf.sound("share"), c.shelf.all().first { it.id == "share" })

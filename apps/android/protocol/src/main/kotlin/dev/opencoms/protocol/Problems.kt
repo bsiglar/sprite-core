@@ -158,6 +158,17 @@ object Problems {
         }
     }
 
+    /** Whether a speech service may do better with the same sound later: bad signal and trouble there pass, a refused key doesn't. */
+    fun voiceMayPass(why: String?): Boolean {
+        val low = why.orEmpty().lowercase()
+        val code = (CODE.find(low) ?: BARE_CODE.find(low))?.groupValues?.get(1)?.toIntOrNull()
+        return when {
+            code == 408 || code == 429 -> true
+            code in 400..499 -> false
+            else -> "api key" !in low && "quota" !in low && "credit" !in low && "linked" !in low
+        }
+    }
+
     /**
      * The tool's own reason, for whoever wants the details: without colors, the lines some print
      * while starting, our own "failed (exit 1)" and the JSON around it.

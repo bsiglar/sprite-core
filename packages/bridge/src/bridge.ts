@@ -34,7 +34,8 @@ export interface BridgeOptions {
   models?: ModelDesk;
   /** how long a phone has to prove itself before we say so in the log */
   proofWaitMs?: number;
-  log?: (m: string) => void;
+  /** `kept` is for the log file, when `m` holds something someone wrote */
+  log?: (m: string, kept?: string) => void;
   historyTurns?: number;
   /** only waits for answers to its own questions, beside the bridge that runs the agents */
   answersOnly?: boolean;
@@ -62,7 +63,7 @@ export class Bridge {
   private tidying?: NodeJS.Timeout;
   private history = new Map<string, ChatMsg[]>();
   private answerWaiters = new Map<string, (a: AnswerBody) => void>();
-  private log: (m: string) => void;
+  private log: (m: string, kept?: string) => void;
   private adapters: Adapter[];
   private claim?: Claim;
   private answering = 0;
@@ -492,7 +493,9 @@ export class Bridge {
         `finished ${secs(finished - arrived)}`,
         `sent ${secs(Date.now() - arrived)}`,
       ];
-      this.log(`${adapter.name} replied in ${secs(finished - arrived)}: ${msg.summary}\n    timing: ${steps.join(", ")}${seq ? `, ${seq} early part${seq > 1 ? "s" : ""}` : ""}`);
+      const timing = `\n    timing: ${steps.join(", ")}${seq ? `, ${seq} early part${seq > 1 ? "s" : ""}` : ""}`;
+      const took = `${adapter.name} replied in ${secs(finished - arrived)}`;
+      this.log(`${took}: ${msg.summary}${timing}`, `${took}, ${said.length} characters${timing}`);
     } catch (e) {
       const note = (e as Error).message;
       this.log(`${agentId} error: ${note}`);

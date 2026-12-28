@@ -40,7 +40,8 @@ class SpeechToPhoneTest {
 
     private val ears = ArrayDeque<Ear>()
     private val partials = mutableListOf<String>()
-    private fun TestScope.speech() = SpeechToPhone(backgroundScope, { ears.removeFirstOrNull() ?: throw PhoneAway() }, { partials += it }, { currentTime })
+    private val live = mutableListOf<Boolean>()
+    private fun TestScope.speech() = SpeechToPhone(backgroundScope, { ears.removeFirstOrNull() ?: throw PhoneAway() }, { partials += it }, { currentTime }, { live += it })
     private fun TestScope.after(ms: Long) { advanceTimeBy(ms); runCurrent() }
     private fun SpeechToPhone.say(vararg b: Byte) = b.forEach { add(byteArrayOf(it)) }
 
@@ -73,14 +74,16 @@ class SpeechToPhoneTest {
         assertEquals("1 2 3 4.", text.await())
     }
 
-    @Test fun `letting go sends what was heard, even if everything hangs`() = runTest {
+    @Test fun `when everything hangs it ends, and half a message isn't sent as if it were all`() = runTest {
         repeat(20) { ears += Ear(frozenAfter = 1) }
         val s = speech()
         val text = backgroundScope.async { s.run() }
         s.say(1, 2); after(1_000)
         s.end(); after(SpeechToPhone.LIMIT_MS)
         assertTrue(text.isCompleted)
-        assertEquals("1", text.await())
+        assertNull(text.await())
+        assertTrue(s.again)
+        assertEquals(listOf<Byte>(1, 2), s.all().toList())
     }
 
     @Test fun `without any words it says why`() = runTest {
@@ -111,12 +114,90 @@ class SpeechToPhoneTest {
         assertEquals("1 2.", text.await())
     }
 
-    @Test fun `no phone is said at once`() = runTest {
+    @Test fun `without a phone it goes on recording, and says so`() = runTest {
         val s = speech()
         val text = backgroundScope.async { s.run() }
-        after(10)
-        assertTrue(text.isCompleted)
+        s.say(1); after(30_000)
+        assertFalse(text.isCompleted)
+        assertFalse(live.last())
+        s.say(2); s.end(); after(2_000)
+        assertNull(text.await())
+        assertTrue(s.again)
+        assertTrue(s.away)
         assertEquals(WatchHub.NO_PHONE, s.problem)
+        assertEquals(listOf<Byte>(1, 2), s.all().toList())
+    }
+
+    @Test fun `a phone that shows up while you talk hears it from the start`() = runTest {
+        val s = speech()
+        val text = backgroundScope.async { s.run() }
+        s.say(1, 2); after(5_000)
+        ears += Ear(); after(3_000)
+        assertEquals("1 2", partials.last())
+        assertTrue(live.last())
+        s.say(3); s.end(); after(500)
+        assertEquals("1 2 3.", text.await())
+        assertFalse(s.again)
+    }
+
+    @Test fun `an end that comes while you still talk isn't the end`() = runTest {
+        val early = Ear()
+        ears += early; ears += Ear()
+        val s = speech()
+        val text = backgroundScope.async { s.run() }
+        s.say(1); after(100)
+        early.events.trySend(HeardEvent(final = "1")); after(1_500)
+        assertFalse(text.isCompleted)
+        s.say(2); s.end(); after(500)
+        assertEquals("1 2.", text.await())
+    }
+
+    @Test fun `a refusal while you talk doesn't interrupt`() = runTest {
+        val e = Ear()
+        ears += e
+        val s = speech()
+        val text = backgroundScope.async { s.run() }
+        s.say(1); e.events.trySend(HeardEvent(error = "Wrong key.")); after(5_000)
+        assertFalse(text.isCompleted)
+        s.end(); after(500)
+        assertTrue(text.isCompleted)
+        assertFalse(s.again)
+    }
+
+    @Test fun `a phone that is still at it gets more time`() = runTest {
+        val e = Ear(answers = false)
+        ears += e
+        val s = speech()
+        val text = backgroundScope.async { s.run() }
+        s.say(1); s.end(); after(100)
+        repeat(15) { e.events.trySend(HeardEvent(busy = true)); after(2_500) }
+        assertFalse(text.isCompleted)
+        assertFalse(live.last())
+        e.events.trySend(HeardEvent(final = "all of it")); after(300)
+        assertEquals("all of it", text.await())
+    }
+
+    @Test fun `but not for ever`() = runTest {
+        val e = Ear(answers = false)
+        ears += e
+        val s = speech()
+        val text = backgroundScope.async { s.run() }
+        s.say(1); s.end(); after(100)
+        repeat(26) { e.events.trySend(HeardEvent(busy = true)); after(2_500) }
+        assertTrue(text.isCompleted)
+        assertTrue(s.again)
+    }
+
+    @Test fun `a phone without a signal means later, at once`() = runTest {
+        val e = Ear(answers = false)
+        ears += e; ears += Ear()
+        val s = speech()
+        val text = backgroundScope.async { s.run() }
+        s.say(1); s.end(); after(10)
+        e.events.trySend(HeardEvent(error = "No answer.", again = true)); after(300)
+        assertNull(text.await())
+        assertTrue(s.again)
+        assertFalse(s.away)
     }
 
     @Test fun `the phone's own reason is kept`() = runTest {

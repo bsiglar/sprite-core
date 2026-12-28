@@ -9,6 +9,8 @@ import dev.opencoms.protocol.OpenAnswer
 import dev.opencoms.protocol.OpenRequest
 import dev.opencoms.protocol.OpenWire
 import dev.opencoms.protocol.Protocol
+import dev.opencoms.ui.DebugLog
+import dev.opencoms.ui.Log
 
 class OpenComsApp : Application() {
     lateinit var hub: Hub
@@ -17,9 +19,11 @@ class OpenComsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        DebugLog.start(this)
         hub = Hub(this)
         VoiceCenter.get(this).tellWatch()
         hub.recorder.recover()
+        hub.debug.tellWatches()
         Widgets.start(this, hub)
         Push.start(this, hub.relay)
     }
@@ -38,7 +42,7 @@ class PhoneListenerService : WearableListenerService() {
         val env = try {
             Envelope.decode(event.data)
         } catch (e: Exception) {
-            android.util.Log.w("OpenComs", "bad envelope from ${event.sourceNodeId}", e)
+            Log.w("OpenComs", "bad envelope from ${event.sourceNodeId}", e)
             return
         }
         OpenComsApp.instance.hub.handle(env, event.sourceNodeId)
@@ -50,9 +54,9 @@ class PhoneListenerService : WearableListenerService() {
             val answer = OpenComsApp.instance.hub.openFromWatch.onRequest(Protocol.json.decodeFromString(OpenRequest.serializer(), event.data.decodeToString()))
             Wearable.getMessageClient(applicationContext)
                 .sendMessage(event.sourceNodeId, OpenWire.ANSWER_PATH, Protocol.json.encodeToString(OpenAnswer.serializer(), answer).encodeToByteArray())
-                .addOnFailureListener { android.util.Log.w("OpenComs", "can't answer the watch", it) }
+                .addOnFailureListener { Log.w("OpenComs", "can't answer the watch", it) }
         } catch (e: Exception) {
-            android.util.Log.w("OpenComs", "bad open request from ${event.sourceNodeId}", e)
+            Log.w("OpenComs", "bad open request from ${event.sourceNodeId}", e)
         }
     }
 }
