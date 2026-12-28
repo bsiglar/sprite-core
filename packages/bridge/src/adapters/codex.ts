@@ -43,6 +43,9 @@ const GO = `Go ahead and do the whole job now. Don't reply ${WORK} again.`;
 
 const LATER = "The person can't answer in the middle of this. Go on with the most sensible choice and say which one you made, or if you can't go on without the answer, ask in your final reply.";
 
+/** A rule on the computer forbids Codex to ask. It should say so, not leave the person waiting for a question. */
+const CANT_ASK = "A Codex rule on this computer (requirements.toml) keeps you from asking the person for permission. When something you tried is refused, don't look for a way around it: say what was refused, and that this rule is why you couldn't ask.";
+
 /** What the phone shows while Codex is busy with something. */
 const DOING: Record<string, string> = {
   commandExecution: "running a command",
@@ -62,16 +65,18 @@ interface Workspace { writable_roots?: string[]; network_access?: boolean; exclu
  * allows everything else. auto: it works in its folder, and OpenAI's automatic
  * review decides on anything beyond that. full: no limits. In every mode the
  * person decides when an app from their account would send or change something
- * (`askApps`).
+ * (`askApps`). Where Codex may not ask (`cantAsk`), it keeps the mode's sandbox
+ * and refuses by itself what would have needed a yes.
  */
-function access(mode: AgentMode, w: Workspace = {}, askApps = false) {
+function access(mode: AgentMode, w: Workspace = {}, askApps = false, cantAsk = false) {
+  const approvalPolicy = cantAsk ? "never" : "on-request";
   if (mode === "full") return { ...(askApps ? { approvalPolicy: "on-request", approvalsReviewer: "user" } : { approvalPolicy: "never" }), sandboxPolicy: { type: "dangerFullAccess" } };
-  if (mode === "ask") return { approvalPolicy: "on-request", approvalsReviewer: "user", sandboxPolicy: { type: "readOnly", networkAccess: false } };
+  if (mode === "ask") return { approvalPolicy, approvalsReviewer: "user", sandboxPolicy: { type: "readOnly", networkAccess: false } };
   const sandboxPolicy = {
     type: "workspaceWrite", writableRoots: w.writable_roots ?? [], networkAccess: w.network_access ?? false,
     excludeTmpdirEnvVar: w.exclude_tmpdir_env_var ?? false, excludeSlashTmp: w.exclude_slash_tmp ?? false,
   };
-  return { approvalPolicy: "on-request", approvalsReviewer: "auto_review", sandboxPolicy };
+  return { approvalPolicy, approvalsReviewer: "auto_review", sandboxPolicy };
 }
 
 /** After app-server failed to start, how long to use `codex exec` before trying it again. */
@@ -155,6 +160,8 @@ export class CodexAdapter implements Adapter {
   private settings?: Promise<void>;
   /** this codex can ask the person about apps; if not, it runs without them */
   private askApps = true;
+  /** a rule on this computer lets Codex work only without asking; read when codex starts */
+  private cantAsk = false;
   /** this codex's app-server didn't start: use `codex exec` until then, and always with a test runner */
   private execUntil = 0;
   /** Codex threads the running server has open */
@@ -242,7 +249,7 @@ export class CodexAdapter implements Adapter {
   }
 
   private instructions(system: string) {
-    return [system, DIRECT, ...(this.always ? [] : [ASK_WORK])].join("\n\n");
+    return [system, DIRECT, ...(this.always ? [] : [ASK_WORK]), ...(this.cantAsk ? [CANT_ASK] : [])].join("\n\n");
   }
 
   /**
@@ -360,7 +367,14 @@ export class CodexAdapter implements Adapter {
     const config = (await s.request("config/read", { cwd: this.o.cwd, includeLayers: false }).catch((e) => {
       if (e instanceof ServerLost) throw e;
     }))?.config;
-    if (this.askApps && !asksForApps(config)) throw new CantAsk();
+    // An older codex doesn't know this question. Then it's taken to be free to ask.
+    const rules = (await s.request("configRequirements/read", undefined).catch((e) => {
+      if (e instanceof ServerLost) throw e;
+    }))?.requirements;
+    const policies: unknown[] = rules?.allowedApprovalPolicies ?? [];
+    this.cantAsk = policies.includes("never") && !policies.includes("on-request");
+    // Without asking, Full auto would let apps act unasked.
+    if (this.askApps && (this.cantAsk || !asksForApps(config))) throw new CantAsk();
     this.own = config?.sandbox_mode === "danger-full-access" && config.approval_policy === "never" ? "full" : undefined;
     this.workspace = config?.sandbox_workspace_write ?? undefined;
   }
@@ -513,7 +527,7 @@ export class CodexAdapter implements Adapter {
       turn.signal?.addEventListener("abort", onAbort);
       const begin = (mode?: AgentMode): Promise<any> => {
         r.full = mode === "full";
-        return s.request("turn/start", { threadId: thread, input: [{ type: "text", text, text_elements: [] }], ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(mode ? access(mode, this.workspace, this.askApps) : {}) }).catch((e: Error) => {
+        return s.request("turn/start", { threadId: thread, input: [{ type: "text", text, text_elements: [] }], ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(mode ? access(mode, this.workspace, this.askApps, this.cantAsk) : {}) }).catch((e: Error) => {
           // An older codex, or a company's rules. Ask instead, never do more than was chosen.
           if (!mode || mode === "ask" || e instanceof ServerLost || !/approv|sandbox|permission|unknown variant/i.test(e.message)) throw e;
           this.onModeRefused?.(mode);
