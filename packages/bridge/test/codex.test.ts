@@ -30,6 +30,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   const p = m.params;
   if (m.method === "initialize") return ok({});
   if (m.method === "thread/start") return ok({ thread: { id: "t" + process.pid + "-" + ++threads } });
+  if (m.method === "thread/resume" && fs.existsSync(__dirname + "/slow-resume")) return setTimeout(() => ok({ thread: { id: p.threadId } }), 300);
   if (m.method === "thread/resume") return p.threadId === "gone" ? out({ id: m.id, error: { code: -32600, message: "no rollout found" } }) : ok({ thread: { id: p.threadId } });
   if (m.method === "thread/inject_items") return ok({});
   if (m.method === "config/read") return ok({ config: { model: null, model_reasoning_effort: fs.existsSync(__dirname + "/xhigh") ? "xhigh" : null, ...(asksForApps && !fs.existsSync(__dirname + "/ignores") ? { apps: { _default: { default_tools_approval_mode: "writes", approvals_reviewer: "user" } } } : {}), ...(fs.existsSync(__dirname + "/config.json") ? JSON.parse(fs.readFileSync(__dirname + "/config.json", "utf8")) : {}) } });
@@ -198,6 +199,16 @@ describe("Codex, kept open", () => {
     expect(calls("thread/start")).toHaveLength(1);
     await a.send(turn({ thread: "b" }), quiet);
     expect(calls("thread/start")).toHaveLength(2);
+  });
+
+  it("a message that comes while the last conversation is being opened doesn't open it twice", async () => {
+    const { a, calls, dir } = setup();
+    writeFileSync(join(dir, "slow-resume"), "");
+    a.sessions.set("a", "old-1");
+    a.warm("NEW");
+    await vi.waitFor(() => expect(calls("thread/resume")).toHaveLength(1));
+    await a.send(turn({ system: "NEW" }), quiet);
+    expect(calls("thread/resume")).toHaveLength(1);
   });
 
   it("after a restart it opens the last conversation again, and passes on new instructions once", async () => {
