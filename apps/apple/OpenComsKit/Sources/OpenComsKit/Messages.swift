@@ -429,6 +429,8 @@ public struct AgentModeInfo: Codable, Equatable, Sendable {
     public var agent: String
     public var mode: String
     @EmptyIfMissing public var offers: [String]
+    /// a rule on the computer forbids it to ask, so it refuses what would need a yes
+    public var cantAsk: Bool?
 }
 
 /// One connected (MCP) tool, by the agent's own exact name.

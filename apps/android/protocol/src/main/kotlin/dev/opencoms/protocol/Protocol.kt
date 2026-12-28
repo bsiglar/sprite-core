@@ -312,7 +312,13 @@ data class Approval(
 
 /** An agent whose mode the person can choose, and which ones it offers. */
 @Serializable
-data class AgentModeInfo(val agent: String, val mode: String, val offers: List<String> = emptyList())
+data class AgentModeInfo(
+    val agent: String,
+    val mode: String,
+    val offers: List<String> = emptyList(),
+    /** a rule on the computer forbids it to ask, so it refuses what would need a yes */
+    val cantAsk: Boolean = false,
+)
 
 /** One connected (MCP) tool, by the agent's own exact name (server and tool). */
 @Serializable

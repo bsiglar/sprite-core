@@ -44,7 +44,7 @@ class ProtocolTest {
                         assertEquals(listOf("sam@example.com"), a.to)
                         assertTrue(a.canAllow)
                     } else {
-                        assertEquals(listOf(AgentModeInfo("claude-code", AgentModes.ASK, listOf(AgentModes.ASK, AgentModes.AUTO, AgentModes.FULL))), s.modes)
+                        assertEquals(listOf(AgentModeInfo("claude-code", AgentModes.ASK, listOf(AgentModes.ASK, AgentModes.AUTO, AgentModes.FULL), cantAsk = f.name == "approvals-state-cant-ask.json")), s.modes)
                     }
                 }
                 Types.MSG_READ -> assertEquals(MsgReadBody(listOf("01JFAAAAAAAAAAAAAAAAAAAAR2", "01JFAAAAAAAAAAAAAAAAAAAAR3")), env.bodyAs())
