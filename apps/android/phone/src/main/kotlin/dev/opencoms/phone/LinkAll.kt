@@ -114,7 +114,7 @@ internal fun nextToLink(steps: List<Pair<Vendor, LinkStep>>, setup: SetupStateBo
 
 /** Those that can be asked how much they may do. One that is on Full auto was set that way by hand, so it's left alone. */
 internal fun askable(modes: List<AgentModeInfo>, mine: Set<String>): List<AgentModeInfo> =
-    modes.filter { it.agent in mine && it.mode != AgentModes.FULL && AgentModes.ASK in it.offers && AgentModes.AUTO in it.offers }
+    modes.filter { it.agent in mine && !it.cantAsk && it.mode != AgentModes.FULL && AgentModes.ASK in it.offers && AgentModes.AUTO in it.offers }
 
 /** Every picked agent on one page. They link one after another; a row asks only when it needs the person. */
 @Composable

@@ -741,6 +741,13 @@ class ScreenshotTest {
         hub.approvals.onState(ApprovalsStateBody("a_1", "unavailable", modes = listOf(AgentModeInfo("codex", "auto", listOf("ask", "auto", "full"))))); settle(); shot("41-mode-codex")
         rule.onNodeWithText("Before Codex acts").assertExists()
         rule.onNodeWithText("Its safety check decides risky steps").assertExists()
+        // A rule on the computer forbids it to ask: nothing here may promise a question.
+        fun cantAsk(mode: String) { hub.approvals.onState(ApprovalsStateBody("a_1", "unavailable", modes = listOf(AgentModeInfo("codex", mode, listOf("ask", "auto", "full"), cantAsk = true)))); settle() }
+        cantAsk("ask"); shot("41-mode-codex-cant-ask")
+        rule.onNodeWithText("Look only").assertExists()
+        rule.onNodeWithText("You decide each time").assertDoesNotExist()
+        rule.onNodeWithText("A rule on your computer keeps it from asking you").assertExists()
+        cantAsk("auto"); rule.onNodeWithText("Anything more is refused", substring = true).assertExists()
         hub.approvals.clear()
     }
 

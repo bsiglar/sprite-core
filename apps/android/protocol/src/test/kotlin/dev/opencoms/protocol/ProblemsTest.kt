@@ -60,6 +60,7 @@ class ProblemsTest {
         assertEquals("OpenCode has no AI to use yet.", title("OpenCode is not signed in. On the computer, run: opencode auth login", "opencode", "OpenCode"))
         assertEquals("Kimi Code isn't signed in any more.", title("Kimi Code is not signed in. On the computer, run: kimi login", "kimi", "Kimi Code"))
         assertEquals("Gemini isn't signed in any more.", title("Gemini is not signed in. On the computer, run: agy login", "gemini", "Gemini"))
+        assertEquals("A rule on your computer is stopping ChatGPT.", title("Codex failed: invalid thread settings override: invalid value for `approval_policy`: `OnRequest` is not in the allowed set [Never] (set by C:\\ProgramData\\OpenAI\\Codex\\requirements.toml)", "chatgpt", "ChatGPT"))
         // packages/bridge/src/adapters/acp-agents.ts writes this
         assertEquals("Gemini may do everything without asking.", title("Gemini is set to do everything without asking. On the computer, run agy, type /config and set Tool Permission to request-review.", "gemini", "Gemini"))
         assertEquals("Hermes needs a key.", title("Hermes needs a key. Put API_SERVER_ENABLED=true and an API_SERVER_KEY in /h/.hermes/.env, then run: hermes gateway", "hermes", "Hermes"))

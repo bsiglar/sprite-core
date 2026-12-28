@@ -207,8 +207,7 @@ internal fun ModeCard(hub: Hub, agent: String, name: String) {
     BeforeCard(name) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().clip(CircleShape).background(Hairline).padding(4.dp).selectableGroup()) {
-            for ((id, label) in MODES) {
-                if (id !in info.offers) continue
+            for ((id, label) in labels(info)) {
                 val on = id == mode
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape).background(if (on) Brand else Color.Transparent)
@@ -223,11 +222,12 @@ internal fun ModeCard(hub: Hub, agent: String, name: String) {
         Spacer(Modifier.height(12.dp))
         if (!confirm) {
             Text(
-                if (mode == AgentModes.FULL) "Nothing is checked" else modeLine(agent, name, mode),
-                color = if (mode == AgentModes.FULL) Warn else Muted, fontSize = 14.sp,
+                if (mode == AgentModes.FULL) "Nothing is checked" else modeLine(info, name, mode),
+                color = if (mode == AgentModes.FULL) Warn else Muted, fontSize = 14.sp, lineHeight = 19.sp,
             )
+            if (info.cantAsk) Text(CANT_ASK, color = Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 8.dp))
         } else {
-            Text(modeLine(agent, name, AgentModes.FULL), color = Warn, fontSize = 14.sp, lineHeight = 19.sp)
+            Text(modeLine(info, name, AgentModes.FULL), color = Warn, fontSize = 14.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PlainButton("Cancel", Ink, Hairline, Modifier.weight(1f)) { confirm = false }
@@ -281,17 +281,24 @@ internal fun ActsCard(hub: Hub, info: AgentTools, name: String) {
 private const val ACTS = "Change things on my computer"
 
 /** Who decides. Codex's own check has the last word; Claude's leaves what it stops to the person. */
-internal fun modeLine(agent: String, name: String, mode: String) = when (mode) {
-    AgentModes.AUTO -> if (agent == "codex") "Its safety check decides risky steps" else "You decide only what its safety check stops"
+internal fun modeLine(info: AgentModeInfo, name: String, mode: String) = when (mode) {
+    AgentModes.AUTO -> if (info.cantAsk) "It changes files in its own folder. Anything more is refused" else if (info.agent == "codex") "Its safety check decides risky steps" else "You decide only what its safety check stops"
     AgentModes.FULL -> "Nothing is checked. A bad email or web page could make $name delete or send your files."
-    else -> "You decide each time"
+    else -> if (info.cantAsk) "It looks around and answers. Changes are refused" else "You decide each time"
 }
+
+/** Why there is no question in any mode. */
+private const val CANT_ASK = "A rule on your computer keeps it from asking you"
+
+/** Those it offers, by name. Where it can't ask, "Ask" would promise a question that never comes. */
+private fun labels(info: AgentModeInfo) =
+    MODES.filter { it.first in info.offers }.map { (id, label) -> id to if (id == AgentModes.ASK && info.cantAsk) "Look only" else label }
 
 /** The last step of linking an agent. Nothing changes until the person continues. */
 @Composable
 internal fun ModeStep(hub: Hub, v: Vendor, info: AgentModeInfo, name: String, onBack: () -> Unit, onDone: () -> Unit) {
     BackHandler(onBack = onBack)
-    val offers = listOf(AgentModes.AUTO, AgentModes.ASK, AgentModes.FULL).map { it to MODES.toMap().getValue(it) }.filter { it.first in info.offers }
+    val offers = listOf(AgentModes.AUTO, AgentModes.ASK, AgentModes.FULL).mapNotNull { id -> labels(info).firstOrNull { it.first == id } }
     var pick by rememberSaveable(info.agent) { mutableStateOf(if (info.mode == AgentModes.ASK) offers.first().first else info.mode) }
     Page(onBack, bottom = {
         BigButton("Use ${offers.first { it.first == pick }.second}") {
@@ -300,7 +307,7 @@ internal fun ModeStep(hub: Hub, v: Vendor, info: AgentModeInfo, name: String, on
         }
     }) {
         VendorHeader(v, 64.dp)
-        Heading("What may $name do by itself?", "You can change this any time")
+        Heading("What may $name do by itself?", if (info.cantAsk) CANT_ASK else "You can change this any time")
         Spacer(Modifier.height(24.dp))
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((id, label) in offers) {
@@ -314,7 +321,7 @@ internal fun ModeStep(hub: Hub, v: Vendor, info: AgentModeInfo, name: String, on
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (id == AgentModes.AUTO) Pill("Recommended", Brand)
                         Text(label, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                        Text(modeLine(info.agent, name, id), color = if (id == AgentModes.FULL) Warn else Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                        Text(modeLine(info, name, id), color = if (id == AgentModes.FULL) Warn else Muted, fontSize = 14.sp, lineHeight = 19.sp)
                     }
                     Spacer(Modifier.width(12.dp))
                     Tick(on)

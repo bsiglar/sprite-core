@@ -71,6 +71,9 @@ object Problems {
                 Problem("GitHub is blocking Copilot for this account.", listOf("Check that your GitHub plan includes Copilot.", "Turn on Copilot CLI in your Copilot settings.", again), WebLink("https://github.com/settings/copilot", "Open Copilot settings"))
             vendor == "gemini" && has("without asking") ->
                 Problem("Gemini may do everything without asking.", listOf("On your computer, open a terminal and run agy.", "Type /config and set Tool Permission to request-review.", again))
+            // Computers up to 0.1.21 let Codex ask although a rule there forbids it. Newer ones keep to the rule.
+            has("requirements.toml", "not in the allowed set") ->
+                Problem("A rule on your computer is stopping $name.", listOf("Update OpenComs there: open Settings, then Updates.", again))
             // It asks which AI to use in a terminal, so the phone can't do this part.
             vendor == "opencode" && has("opencode auth login") ->
                 Problem("OpenCode has no AI to use yet.", listOf("On your computer, open a terminal and run opencode auth login.", again))
