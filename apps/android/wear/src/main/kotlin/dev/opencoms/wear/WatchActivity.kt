@@ -367,7 +367,10 @@ class WatchActivity : ComponentActivity() {
         buttons.open(this)
         hub.foreground = true
         // Someone who opens the app gets it on the first page instead.
-        if (!opened) hub.seeShown()
+        if (!opened) {
+            hub.seeShown()
+            hub.looked()
+        }
         opened = false
         hub.lookForPhone()
         hub.updates.check()

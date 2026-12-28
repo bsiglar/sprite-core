@@ -39,6 +39,7 @@ import dev.opencoms.protocol.AboutBody
 import dev.opencoms.protocol.AppFile
 import dev.opencoms.protocol.AppRelease
 import dev.opencoms.protocol.AgentInfo
+import dev.opencoms.protocol.Alerts
 import dev.opencoms.protocol.AgentModeInfo
 import dev.opencoms.protocol.AgentModel
 import dev.opencoms.protocol.AgentModels
@@ -1159,6 +1160,16 @@ class ScreenshotTest {
         rule.onNodeWithText("Claude Duet and scheduled tasks").assertDoesNotExist()
         tap("Claude"); shot("50-calls")
         assertTrue(hub.urgent.allowed.value == setOf("pc:claude"))
+    }
+
+    /** One choice for all agents. It's told to the watch and still there next time. */
+    @Test fun watchAlerts() {
+        paired()
+        show(); press("Settings"); tap("Calls and messages")
+        assertEquals(Alerts.LOOK, hub.watchAlerts.how.value)
+        tap("Buzz, then speak"); assertEquals(Alerts.SPEAK, hub.watchAlerts.how.value)
+        tap("Buzz only"); shot("90-watch-alerts")
+        assertEquals(Alerts.BUZZ, WatchAlerts(ApplicationProvider.getApplicationContext(), kotlinx.coroutines.MainScope()).how.value)
     }
 
     /** One switch for the agents' other windows on the computer. */

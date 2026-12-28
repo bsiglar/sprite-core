@@ -151,6 +151,8 @@ class Hub(private val context: Context) {
     /** What the buttons on the side of each watch do. */
     val watchButtons = ButtonCenter(context, scope)
 
+    val watchAlerts = WatchAlerts(context, scope)
+
     val recorder = RecorderCenter(context, scope)
 
     /** What goes wrong here and on the watches, while the person has that switched on. */

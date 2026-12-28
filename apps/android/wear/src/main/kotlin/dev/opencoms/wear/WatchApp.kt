@@ -26,6 +26,7 @@ import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import dev.opencoms.protocol.AboutBody
 import dev.opencoms.protocol.AgentsListResultBody
+import dev.opencoms.protocol.Alerts
 import dev.opencoms.protocol.AnswerButton
 import dev.opencoms.protocol.Approval
 import dev.opencoms.protocol.ApprovalActions
@@ -161,8 +162,64 @@ class WatchHub(private val context: Context) {
     /** Answers (by question) of which a part came while the person was elsewhere, so the rest isn't spoken either. */
     private val missed = ConcurrentHashMap.newKeySet<String>()
 
-    /** Only then is an answer spoken by itself: the person is still with this agent, and looking or waiting for it. */
-    private fun isHere(agent: String, replyTo: String?) = open && shown == agent && (foreground || waiting.isFor(replyTo))
+    /** Questions from this watch whose answer began in time, or that failed: what still comes is part of the conversation. */
+    private val going = ConcurrentHashMap.newKeySet<String>()
+
+    /** The person asked on this watch a moment ago. Everything else is a message, which announces itself first ([announce]). */
+    private fun isConversation(replyTo: String?) = waiting.isFor(replyTo) || (replyTo != null && replyTo in going)
+
+    /** Only then is an answer spoken right away: the person is still with this agent, and looking or waiting for it. */
+    private fun isHere(agent: String, replyTo: String?) =
+        open && shown == agent && isConversation(replyTo) && (foreground || waiting.isFor(replyTo))
+
+    /** Runs something a little later. Tests take the clock from here. */
+    internal var later: (Long, () -> Unit) -> Unit = { ms, then ->
+        scope.launch {
+            delay(ms)
+            then()
+        }
+    }
+
+    /** The message that last buzzed, and when. */
+    @Volatile private var announced: Pair<WaitingMessage, Long>? = null
+
+    internal val alerts = MessageAlerts(context, scope)
+
+    /** From the buzzes to the voice, with the screen off too. Lets go by itself. */
+    private val awake = StayAwake(context, "message", PAUSE_MS + 1_000)
+
+    /** Buzz, buzz, buzz, and who it's from. What comes after that is the person's choice, but nothing starts to talk out of nowhere. */
+    private fun announce(message: WaitingMessage) {
+        announced = message to SystemClock.elapsedRealtime()
+        // Elsewhere the notification buzzes, the same way, unless Do Not Disturb is on.
+        if ((foreground || !mayNotify()) && !alerts.quiet) buzz(THREE)
+        // An urgent one rings by itself.
+        if (message.body.urgent != null) return
+        awake.set(true)
+        later(PAUSE_MS) { afterBuzzes(message) }
+    }
+
+    private fun afterBuzzes(message: WaitingMessage) {
+        val agent = message.agent
+        if (message !in _messages.value || message.body.spoken.isBlank() || alerts.quiet || recorder.now.value != null) return
+        val looking = open && foreground && shown == agent && _states.value[agent]?.last == message.body
+        when (alerts.how) {
+            Alerts.LOOK -> if (looking && !micOpen && speaker.playing.value == null) play(agent)
+            Alerts.SPEAK -> if (looking || !alerts.charging) {
+                // After whatever is being said, by an agent or by the person.
+                aloud(message.body, agent, true, 0)
+                // Nobody knows if it was heard, so it waits until the person looks.
+                changeMessages { all -> all.map { if (it == message) it.copy(said = true) else it } }
+                if (looking) seeShown()
+            }
+        }
+    }
+
+    /** The person looks at the watch. If it has just buzzed for the agent on screen, they hear why. */
+    fun looked() {
+        val (message, at) = announced ?: return
+        if (message.agent == shown && message.body.urgent == null && SystemClock.elapsedRealtime() - at < LOOK_MS) later(LOOK_PAUSE_MS) { afterBuzzes(message) }
+    }
 
     private val prefs = context.getSharedPreferences("opencoms_watch", Context.MODE_PRIVATE)
 
@@ -407,6 +464,7 @@ class WatchHub(private val context: Context) {
 
     /** Demo answers itself on the watch; a real AI never gets a made-up reply, only an honest error. */
     private suspend fun localReply(agentId: String, text: String, replyTo: String, note: String) {
+        if (waiting.isFor(replyTo)) going += replyTo
         waiting.over(replyTo)
         if (_contacts.value.firstOrNull { it.id == agentId }?.isDemo != true) {
             val why = if (note.startsWith("Phone didn't answer")) "Phone didn't answer. Open OpenComs on your phone and try again."
@@ -430,6 +488,7 @@ class WatchHub(private val context: Context) {
                 val s = env.bodyAs<StatusBody>()
                 s.about?.let { timeouts.remove(it)?.cancel() }
                 if (s.state == StatusStates.ERROR) {
+                    s.about?.takeIf(waiting::isFor)?.let { going += it }
                     waiting.over(s.about)
                     s.about?.let { missed -= it }
                 }
@@ -460,8 +519,9 @@ class WatchHub(private val context: Context) {
                 timeouts.remove(part.replyTo)?.cancel()
                 val upd = parts.onPart(part) ?: return
                 setState(agent) { it.copy(last = Emotions.reply(upd.shown).bySentence(), status = null, thinking = false, mood = part.emotion) }
-                if (part.seq == 0) buzz()
+                if (waiting.isFor(part.replyTo)) going += part.replyTo
                 if (!isHere(agent, part.replyTo)) missed += part.replyTo
+                if (part.seq == 0 && part.replyTo !in missed) buzz()
                 if (part.replyTo !in missed) {
                     var first = upd.before
                     upd.speak.forEach { sp ->
@@ -519,9 +579,10 @@ class WatchHub(private val context: Context) {
         setState(agent) { it.copy(last = body, lastId = id, status = note, thinking = false, mood = null) }
         val here = isHere(agent, body.replyTo)
         val known = !here && id != null && synchronized(readOnPhone) { id in readOnPhone }
-        if (!streamed && !known) buzz()
         val cut = body.replyTo?.let { missed.remove(it) } == true
-        Log.i(TAG, "answer from $agent, screen ${if (foreground) "on" else "off"}, ${if (here) "spoken" else if (known) "read on the phone" else "kept as a message"}")
+        body.replyTo?.let { going -= it }
+        if (here && (!streamed || cut)) buzz()
+        Log.i(TAG, "answer from $agent, screen ${if (foreground) "on" else "off"}, ${if (here) "spoken" else if (known) "read on the phone" else "announced as a message"}")
         if (here) {
             when {
                 body.spoken.isBlank() -> {}
@@ -538,9 +599,12 @@ class WatchHub(private val context: Context) {
         } else if (known) {
             return
         } else {
-            changeMessages { it + WaitingMessage(agent, body, id) }
+            val message = WaitingMessage(agent, body, id)
+            changeMessages { it + message }
+            announce(message)
         }
-        if (!foreground) notify(agent, body, silent = here)
+        // An urgent one rings by itself.
+        if (!foreground) notify(agent, body, silent = here || body.urgent != null)
     }
 
     private val parts = dev.opencoms.protocol.PartTracker(short = true)
@@ -579,10 +643,10 @@ class WatchHub(private val context: Context) {
         NotificationManagerCompat.from(context).cancel(agent.hashCode())
     }
 
-    private fun buzz() {
+    private fun buzz(effect: VibrationEffect = VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)) {
         try {
             val v = context.getSystemService(Vibrator::class.java) ?: return
-            v.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE))
+            v.vibrate(effect)
         } catch (e: Exception) {
             Log.w(TAG, "vibrate failed", e)
         }
@@ -642,7 +706,18 @@ class WatchHub(private val context: Context) {
     private fun post(id: Int, title: String, text: String, full: String, kind: String?, open: Intent, onPhone: Intent, channel: String = CHANNEL, silent: Boolean = false) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(channel) == null) {
-            nm.createNotificationChannel(NotificationChannel(channel, if (channel == ASKS) "Needs your OK" else "Agent replies", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
+            // How a channel buzzes can't be changed later, so the one from before the three buzzes makes room for a new one.
+            nm.deleteNotificationChannel("replies")
+            nm.createNotificationChannel(
+                NotificationChannel(channel, if (channel == ASKS) "Needs your OK" else "Agent replies", NotificationManager.IMPORTANCE_HIGH).apply {
+                    enableVibration(true)
+                    if (channel == CHANNEL) {
+                        vibrationPattern = BUZZES
+                        // It buzzes, and speaks if that's wanted. A chime would be neither.
+                        setSound(null, null)
+                    }
+                },
+            )
         }
         if (!mayNotify()) return
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -660,6 +735,8 @@ class WatchHub(private val context: Context) {
             .setContentIntent(pi)
             .addAction(R.drawable.ic_notification, "Open on phone", phone)
             .setAutoCancel(true)
+            // Swiped away while it's read out: enough.
+            .setDeleteIntent(PendingIntent.getBroadcast(context, 0, Intent(context, HushReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -689,7 +766,17 @@ class WatchHub(private val context: Context) {
         const val TAG = "OpenComsWatch"
         private const val MIC = "microphone"
         const val PHONE_CAPABILITY = "opencoms_phone"
-        const val CHANNEL = "replies"
+        const val CHANNEL = "messages"
+
+        /** wait, buzz, wait, buzz, wait, buzz: strong and slow enough to count, in ms */
+        internal val BUZZES = longArrayOf(0, 180, 170, 180, 170, 180)
+        private val THREE get() = VibrationEffect.createWaveform(BUZZES, -1)
+
+        /** From the first buzz to the voice: time to look, turn away or press. */
+        internal const val PAUSE_MS = 2_000L
+        /** Turning the wrist within this time after the buzzes means: let me hear it. */
+        internal const val LOOK_MS = 30_000L
+        internal const val LOOK_PAUSE_MS = 1_000L
         const val ASKS = "approvals"
         internal const val URGENT = "urgent"
         internal const val URGENT_ID = 1
@@ -707,6 +794,11 @@ class WatchHub(private val context: Context) {
 /** "Later" on an urgent message. */
 class LaterReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = WatchApp.instance.hub.stopRinging()
+}
+
+/** A message's notification was swiped away. */
+class HushReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = WatchApp.instance.hub.speaker.stop()
 }
 
 /** Receives envelopes from the phone over the Wear Data Layer. */
