@@ -88,6 +88,11 @@ class TalkActivity : ComponentActivity() {
     /** The message from elsewhere that is answered here (ChatItem.via). */
     private val replyTo = mutableStateOf<String?>(null)
     private var job: Job? = null
+    /** Let go, and the words aren't in yet. */
+    private val sending = mutableStateOf(false)
+    /** Messages that found no signal, oldest first. A tap sends them again. */
+    private val kept = ArrayDeque<Kept>()
+    private class Kept(val contact: String, val press: SpeechPress, val replyTo: String?)
     private var released = CompletableDeferred<Unit>()
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -169,8 +174,15 @@ class TalkActivity : ComponentActivity() {
             },
             problem = problem.value,
             onStart = { start(contact.id) },
-            onEnd = { released.complete(Unit) },
-            onTap = {
+            onEnd = {
+                if (listening.value) sending.value = true
+                released.complete(Unit)
+            },
+            onTap = tap@{
+                if (kept.isNotEmpty()) {
+                    sendKept()
+                    return@tap
+                }
                 val lastReply = items.lastOrNull { it.agent == contact.id && !it.fromUser }
                 if (reply != null) {
                     hub.tts.stop()
@@ -182,6 +194,7 @@ class TalkActivity : ComponentActivity() {
             },
             onReply = { hub.tts.stop(); hub.sendFromPhone(contact.id, it, replyTo = reply?.takeIf { r -> r.via != null }?.id) },
             to = items.firstOrNull { it.id == replyTo.value }?.via,
+            sending = sending.value,
         )
     }
 
@@ -190,10 +203,13 @@ class TalkActivity : ComponentActivity() {
             askMic.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
-        stopListening()
+        // One that was let go still gets sent, also while the next one is spoken.
+        if (!released.isCompleted) stopListening()
         hub.tts.stop()
         problem.value = null
         heard.value = ""
+        sending.value = false
+        val about = replyTo.value
         val done = CompletableDeferred<Unit>()
         released = done
         val center = VoiceCenter.get(this)
@@ -204,18 +220,59 @@ class TalkActivity : ComponentActivity() {
         listening.value = true
         job = lifecycleScope.launch {
             var press: SpeechPress? = null
+            // The next message may already be on screen.
+            fun say(why: String) { if (released === done) problem.value = why }
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val p = SpeechPress(open = { part, end, fail -> center.listen(contact, part, end, fail) }, onPartial = { t -> runOnUiThread { if (released === done) heard.value = t } })
+                    val p = SpeechPress(open = { part, end, fail -> center.listen(contact, part, end, fail) }, onPartial = { t -> runOnUiThread { if (released === done) heard.value = t } }, whole = center.whole(contact))
                     press = p
                     if (record(done, p::audio)) p.finish() else Result.failure(IllegalStateException("The microphone is busy"))
                 }
-                result.onSuccess { if (it.isBlank()) problem.value = "I didn't catch that" else hub.sendFromPhone(contact, it.trim(), replyTo = replyTo.value) }
-                    .onFailure { problem.value = if (it is IllegalStateException) "The microphone is busy. Close other apps that use it." else "Couldn't hear you. ${center.problem.value ?: Problems.voice(it.message)}" }
+                result.onSuccess {
+                    if (it.isBlank()) say("I didn't catch that") else hub.sendFromPhone(contact, it.trim(), replyTo = about)
+                    // There is a signal again.
+                    if (kept.isNotEmpty()) sendKept()
+                }.onFailure {
+                    if (it is SpeechPress.NoSignal) {
+                        kept += Kept(contact, press!!, about)
+                        press = null
+                    }
+                    say(
+                        when (it) {
+                            is SpeechPress.NoSignal -> NO_SIGNAL
+                            is IllegalStateException -> "The microphone is busy. Close other apps that use it."
+                            else -> "Couldn't hear you. ${center.problem.value ?: Problems.voice(it.message)}"
+                        },
+                    )
+                }
             } finally {
                 press?.cancel()
-                if (released === done) listening.value = false
+                if (released === done) {
+                    listening.value = false
+                    sending.value = false
+                }
             }
+        }
+    }
+
+    /** The oldest one, and the others after it as long as there is a signal. */
+    private fun sendKept() {
+        val k = kept.removeFirstOrNull() ?: return
+        if (!listening.value) problem.value = "Sending…"
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { k.press.finish() }
+            val why = result.exceptionOrNull()
+            if (why is SpeechPress.NoSignal) kept.addFirst(k) else k.press.cancel()
+            result.getOrNull()?.takeIf { it.isNotBlank() }?.let { hub.sendFromPhone(k.contact, it.trim(), replyTo = k.replyTo) }
+            if (!listening.value) {
+                problem.value = when {
+                    why is SpeechPress.NoSignal -> NO_SIGNAL
+                    why != null -> "Couldn't hear you. ${Problems.voice(why.message)}"
+                    result.getOrNull().isNullOrBlank() -> "I didn't catch that"
+                    else -> null
+                }
+            }
+            if (why !is SpeechPress.NoSignal && kept.isNotEmpty()) sendKept()
         }
     }
 
@@ -223,6 +280,7 @@ class TalkActivity : ComponentActivity() {
         job?.cancel()
         job = null
         listening.value = false
+        sending.value = false
     }
 
     /** Records until [done], plus a moment, because people let go during the last word. False when the microphone didn't open. */
@@ -255,11 +313,12 @@ class TalkActivity : ComponentActivity() {
         const val EXTRA_CONTACT = "contact"
         const val EXTRA_SHOW_REPLY = "show_reply"
         const val EXTRA_REPLY_TO = "reply_to"
+        private const val NO_SIGNAL = "No signal. Your message is kept: tap to send it."
     }
 }
 
 @Composable
-internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, problem: String?, onStart: () -> Unit, onEnd: () -> Unit, onTap: () -> Unit, onReply: ((String) -> Unit)? = null, to: String? = null) {
+internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, problem: String?, onStart: () -> Unit, onEnd: () -> Unit, onTap: () -> Unit, onReply: ((String) -> Unit)? = null, to: String? = null, sending: Boolean = false) {
     val brand = Brands.of(contact.kind, contact.name)
     val accent = Color(brand.accent)
     val listening = mood == "listening"
@@ -304,7 +363,7 @@ internal fun TalkScreen(contact: Hub.Contact, mood: String, words: String, probl
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    problem ?: (if (listening) "Let go to send" else "Hold to talk") + if (to == null) "" else " to $to",
+                    problem ?: if (sending) "Sending…" else (if (listening) "Let go to send" else "Hold to talk") + if (to == null) "" else " to $to",
                     color = if (problem != null) Warn else if (listening) accent else Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
                 )
             }

@@ -36,6 +36,7 @@ object GrokSpeech : SpeechService(Vendors.grok) {
             .header("Authorization", "Bearer $key").build()
         override val readyType = "transcript.created"
         override fun audioFrame(pcm: ByteArray): String? = null
+        override val tellsEnd = true
         override val goodbye = listOf("""{"type":"audio.done"}""")
         override fun onMessage(msg: JsonObject, heard: Transcript) {
             when (msg.str("type")) {

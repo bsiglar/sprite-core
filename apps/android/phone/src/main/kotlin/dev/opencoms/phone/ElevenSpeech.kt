@@ -1,5 +1,6 @@
 package dev.opencoms.phone
 
+import android.util.Log
 import dev.opencoms.protocol.Protocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,9 +10,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 object ElevenSpeech : SpeechService("elevenlabs", "ElevenLabs", "https://elevenlabs.io/app/developers/api-keys", "sk_") {
     override val voices: List<VoiceOption> = emptyList()
@@ -58,7 +63,40 @@ object ElevenSpeech : SpeechService("elevenlabs", "ElevenLabs", "https://elevenl
         postStreaming(req, ::problem) { rawAudio(it, onAudio) }
     }
 
+    override val writes = true
+
+    /** A weak signal needs time for every piece. */
+    private val patient: OkHttpClient by lazy { speechHttp.newBuilder().writeTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build() }
+
+    override suspend fun write(key: String, pcm: ByteArray, language: String): String = write(key, pcm, language, "https://api.elevenlabs.io/v1/speech-to-text")
+
+    internal suspend fun write(key: String, pcm: ByteArray, language: String, url: String, squeeze: (ByteArray) -> ByteArray? = ::aacOf): String {
+        val small = withContext(Dispatchers.Default) { squeeze(pcm) }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("model_id", "scribe_v3")
+            // These are words for an AI: no "(laughter)" in between.
+            .addFormDataPart("tag_audio_events", "false")
+            .addFormDataPart("timestamps_granularity", "none")
+            .apply { language.takeIf { it.length == 2 }?.let { addFormDataPart("language_code", it) } }
+            .apply {
+                if (small != null) {
+                    addFormDataPart("file", "message.aac", small.toRequestBody("audio/aac".toMediaType()))
+                } else {
+                    addFormDataPart("file_format", "pcm_s16le_16")
+                    addFormDataPart("file", "message.pcm", pcm.toRequestBody("application/octet-stream".toMediaType()))
+                }
+            }.build()
+        Log.i("OpenComsVoice", "sending the whole recording: ${pcm.size / 32} ms of sound in ${small?.size ?: pcm.size} bytes")
+        var words = ""
+        postStreaming(Request.Builder().url(url).header("xi-api-key", key).post(body).build(), { code, text -> "error $code: ${problem(code, text)}" }, patient) { r ->
+            // A Wi-Fi that wants a sign-in first answers with its own page.
+            words = runCatching { Protocol.json.parseToJsonElement(r.body!!.string()).jsonObject.str("text") }.getOrNull()?.trim() ?: throw IOException("no answer that makes sense")
+        }
+        return words
+    }
+
     override fun listen(language: String): SttDialect = object : SttDialect {
+        override val tellsEnd = true
         override fun request(key: String): Request {
             val url = "https://api.elevenlabs.io/v1/speech-to-text/realtime".toHttpUrl().newBuilder()
                 .addQueryParameter("model_id", "scribe_v3_live").addQueryParameter("audio_format", "pcm_16000")

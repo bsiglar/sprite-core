@@ -94,6 +94,10 @@ class WatchActivity : ComponentActivity() {
     private val heard = mutableStateOf<String?>(null)
     private val level = mutableStateOf(0f)
     private var currentAgent: String = "demo"
+    /** Whom the words are for, also when another page is on screen by the time they're in. */
+    private var talkingTo: String = "demo"
+    /** Words come back while you talk. Without a good connection they come later. */
+    private val live = mutableStateOf(true)
 
     private val buttons get() = (application as WatchApp).buttons
     /** Pages to go forward (or back) because a side button was pressed. */
@@ -105,7 +109,8 @@ class WatchActivity : ComponentActivity() {
     private var asking = false
     private var tooLong: Job? = null
     private val talkPress = TalkPress(
-        SystemClock::elapsedRealtime, { listening.value },
+        // A message on its way out doesn't stand in the way of the next one.
+        SystemClock::elapsedRealtime, { listening.value && !released.value },
         start = {
             byButton.value = true
             // From the settings page, back to the agent that's going to hear it.
@@ -166,11 +171,13 @@ class WatchActivity : ComponentActivity() {
                 heard.value = null
                 val why = notHeard
                 notHeard = null
-                if (text.isNullOrBlank() && why != null) hub.hint(currentAgent, why) else hub.sendText(currentAgent, text.orEmpty())
+                if (text.isNullOrBlank() && why != null) hub.hint(talkingTo, why) else hub.sendText(talkingTo, text.orEmpty())
             },
             onLevel = { level.value = it },
-            agent = { currentAgent },
+            agent = { talkingTo },
             onProblem = { notHeard = it },
+            onLive = { live.value = it },
+            onKept = hub::keep,
         )
         try {
             lifecycle.addObserver(AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
@@ -204,6 +211,7 @@ class WatchActivity : ComponentActivity() {
                         onPressEnd = ::stopTalking,
                         byButton = byButton.value,
                         released = released.value,
+                        live = live.value,
                         turns = turns,
                         onAsking = { asking = it },
                         onSettings = { hub.updates.check(now = true) },
@@ -373,6 +381,7 @@ class WatchActivity : ComponentActivity() {
         }
         opened = false
         hub.lookForPhone()
+        hub.unsent.kick(here = true)
         hub.updates.check()
     }
 
@@ -392,6 +401,7 @@ class WatchActivity : ComponentActivity() {
         // Swiped away while the screen was already dark.
         if (isFinishing) leave()
         voice.cancel()
+        hub.micOpen = false
         super.onDestroy()
     }
 
@@ -400,20 +410,24 @@ class WatchActivity : ComponentActivity() {
     /** A finger on the screen; the side buttons go through [talkPress]. */
     private fun touchTalking(agent: String) {
         // Already listening because of a side button: letting go sends.
-        if (listening.value) return
+        if (listening.value && !released.value) return
         byButton.value = false
         startTalking(agent)
     }
 
     private fun startTalking(agent: String) {
+        // The last message is still looking for a signal: it goes on by itself.
+        if (listening.value) {
+            Log.i("OpenComsVoice", "pressed again while the last message was on its way")
+            tooLong?.cancel()
+            voice.setAside()
+            hub.micOpen = false
+        }
         currentAgent = agent
+        talkingTo = agent
         pressStartedAt = System.currentTimeMillis()
         hub.speaker.stop()
         hub.startReply(agent)
-        if (hub.outOfReach(agent)) {
-            hub.sayOutOfReach(agent)
-            return
-        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
             return
@@ -423,6 +437,7 @@ class WatchActivity : ComponentActivity() {
         notHeard = null
         listening.value = true
         released.value = false
+        live.value = true
         hub.micOpen = true
         voice.start()
     }
@@ -435,7 +450,8 @@ class WatchActivity : ComponentActivity() {
             launchSystemVoice()
             return
         }
-        if (!listening.value) return
+        if (!listening.value || released.value) return
+        Log.i("OpenComsVoice", "let go after $held ms, live words=${live.value}")
         if (held < 350) {
             voice.cancel()
             listening.value = false
@@ -524,6 +540,8 @@ fun WatchScreen(
     minute: Int = 0,
     /** Changes when the person opens the app. */
     entered: Int = 0,
+    /** Words come back while the person talks. */
+    live: Boolean = true,
 ) {
     val states by hub.states.collectAsStateWithLifecycle()
     val playing by hub.speaker.playing.collectAsStateWithLifecycle()
@@ -539,6 +557,7 @@ fun WatchScreen(
     val pictures by hub.pictures.collectAsStateWithLifecycle()
     val onPhone by hub.opener.state.collectAsStateWithLifecycle()
     val messages by hub.messages.collectAsStateWithLifecycle()
+    val unsent by hub.unsent.waiting.collectAsStateWithLifecycle()
     val senders = remember(messages, contacts) { messages.asReversed().map { it.agent }.distinct().mapNotNull { id -> contacts.firstOrNull { it.id == id } } }
     var hasMessages by remember { mutableStateOf(senders.isNotEmpty()) }
     var news by remember { mutableStateOf(false) }
@@ -777,6 +796,8 @@ fun WatchScreen(
                     },
                     byButton = byButton,
                     released = released,
+                    live = live,
+                    unsent = unsent.count { it.agent == contact.id },
                     onFace = { faces[contact.id] = it },
                     onAnswer = { if (it) hub.reading = contact.id else if (hub.reading == contact.id) hub.reading = null },
                     to = replying?.takeIf { it.agent == contact.id }?.via,

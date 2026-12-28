@@ -29,9 +29,13 @@ object VoiceWire {
 @Serializable
 data class SpeechRequest(val agent: String = "", val text: String = "")
 
-/** Exactly one field is set. [partial] is everything heard so far, not only the new words. */
+/**
+ * One of [partial], [final], [error] and [busy] is set. [partial] is everything heard so far, not only the new words.
+ * [busy]: no live words right now, but the phone has the sound and is still at it. [again], with an [error]: the
+ * signal was the problem and not the sound, so the same sound may work later. Older apps know neither.
+ */
 @Serializable
-data class HeardEvent(val partial: String? = null, val final: String? = null, val error: String? = null)
+data class HeardEvent(val partial: String? = null, val final: String? = null, val error: String? = null, val busy: Boolean? = null, val again: Boolean? = null)
 
 @Serializable
 data class VoiceFlags(val stt: Boolean = false, val tts: Boolean = false)
