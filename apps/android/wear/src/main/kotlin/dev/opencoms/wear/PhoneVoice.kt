@@ -8,6 +8,7 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
+import dev.opencoms.protocol.HeardEvent
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.SpeechRequest
 import dev.opencoms.protocol.SpeechSource
@@ -62,6 +63,31 @@ class PhoneVoice private constructor(private val context: Context) : SpeechSourc
     }
 
     fun close(channel: ChannelClient.Channel) { channels.close(channel) }
+
+    /** The phone, listening to what is said to [agent]. */
+    internal suspend fun ear(agent: String): PhoneEar {
+        val began = SystemClock.elapsedRealtime()
+        val ch = open(VoiceWire.PATH_STT)
+        try {
+            val output = channels.getOutputStream(ch).await()
+            val input = channels.getInputStream(ch).await().bufferedReader()
+            val ear = object : PhoneEar {
+                override suspend fun write(pcm: ByteArray) {
+                    output.write(pcm)
+                    output.flush()
+                }
+                override suspend fun done() = output.close()
+                override suspend fun read() = input.readLine()?.let { Protocol.json.decodeFromString(HeardEvent.serializer(), it) }
+                override fun close() = this@PhoneVoice.close(ch)
+            }
+            ear.write((Protocol.json.encodeToString(SpeechRequest.serializer(), SpeechRequest(agent)) + "\n").toByteArray())
+            Log.i(TAG, "the phone listens after ${SystemClock.elapsedRealtime() - began} ms")
+            return ear
+        } catch (e: Throwable) {
+            close(ch)
+            throw e
+        }
+    }
 
     override suspend fun stream(agent: String, text: String, onAudio: suspend (ByteArray) -> Unit) = withContext(Dispatchers.IO) {
         if (!flags.tts) error("no AI voice is linked on the phone")

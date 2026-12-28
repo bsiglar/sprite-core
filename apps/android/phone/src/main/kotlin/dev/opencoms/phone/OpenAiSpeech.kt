@@ -104,6 +104,7 @@ object OpenAiSpeech : SpeechService(Vendors.chatgpt) {
         )
         override val rate = 24_000
         override fun audioFrame(pcm: ByteArray) = """{"type":"input_audio_buffer.append","audio":"${b64(pcm)}"}"""
+        override val tellsEnd = true
         override val goodbye = listOf("""{"type":"input_audio_buffer.commit"}""")
         override fun onMessage(msg: JsonObject, heard: Transcript) {
             when (msg.str("type")) {

@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
@@ -95,6 +96,7 @@ class WatchApp : Application() {
         super.onCreate()
         instance = this
         hub = WatchHub(this)
+        hub.unsent.start()
         buttons = SideButtons(this)
         buttons.recover()
         // Left over if Android ended the app while it was open.
@@ -262,6 +264,34 @@ class WatchHub(private val context: Context) {
     private val _answers = MutableStateFlow<Map<String, String>>(emptyMap())
     val answers: StateFlow<Map<String, String>> = _answers.asStateFlow()
 
+    /** What was said while there was no phone or no signal. */
+    internal val unsent = Unsent(
+        java.io.File(context.filesDir, "unsent"), scope, hear = ::hearKept, send = ::sendKept, tell = ::notice,
+        awake = StayAwake(context, "unsent", Unsent.AWAKE_MS)::set,
+    )
+
+    /** What was said to [agent] just now, for later. */
+    fun keep(agent: String, sound: ByteArray) = unsent.add(agent, sound, _replying.getAndUpdate { null }?.takeIf { it.agent == agent }?.id)
+
+    private suspend fun hearKept(m: UnsentMessage, sound: ByteArray): Heard {
+        val speech = SpeechToPhone(scope, { PhoneVoice.get(context).ear(m.agent) }, {}, SystemClock::elapsedRealtime, mostMs = KEPT_MS)
+        for (at in sound.indices step 3_200) speech.add(sound.copyOfRange(at, minOf(at + 3_200, sound.size)))
+        speech.end()
+        // The phone's app needs to stay awake for this, too.
+        waiting.asked(m.id)
+        val text = try { speech.run() } finally { waiting.over(m.id) }
+        return when {
+            !text.isNullOrBlank() -> Heard.Words(text.trim())
+            speech.again -> Heard.Later(speech.away)
+            else -> Heard.Never(speech.problem ?: "Didn't catch that. Hold and talk.")
+        }
+    }
+
+    private suspend fun sendKept(m: UnsentMessage, text: String): Boolean {
+        val node = phoneNode() ?: return false
+        return post(question(m.agent, text, m.replyTo), m.agent, text, node)
+    }
+
     val opener = PhoneOpener(
         scope, node = ::phoneNode, send = { path, data, node -> sendBytes(path, data, node) }, start = { link, node -> PhoneOpener.startOnPhone(context, link, node) },
     )
@@ -324,14 +354,6 @@ class WatchHub(private val context: Context) {
 
     fun stopLooking() = finder.close()
 
-    /** Known before anything is said: only the phone can answer, and it's out of reach. */
-    fun outOfReach(agentId: String) = phone.value == PhoneLink.NONE && _contacts.value.firstOrNull { it.id == agentId }?.isDemo != true
-
-    fun sayOutOfReach(agentId: String) {
-        setState(agentId) { it.copy(status = NO_PHONE, thinking = false, mood = "sad", last = null) }
-        buzz()
-    }
-
     /** Where to reach the phone right now, or null. */
     suspend fun phoneNode(): String? = finder.node()
 
@@ -352,6 +374,12 @@ class WatchHub(private val context: Context) {
     fun hint(agentId: String, text: String) {
         _replying.value = null
         setState(agentId) { it.copy(status = text, thinking = false, last = null) }
+    }
+
+    /** About an earlier message, so it leaves alone what is being said right now. */
+    private fun notice(agentId: String, text: String) {
+        setState(agentId) { if (it.thinking) it else it.copy(status = text, last = null) }
+        buzz()
     }
 
     /** A button in an answer. What no app on the watch can do opens on the phone. */
@@ -375,35 +403,49 @@ class WatchHub(private val context: Context) {
             setState(agentId) { it.copy(status = "Didn't catch that. Hold and talk.", thinking = false) }
             return
         }
-        val env = Envelope.make(Types.MSG_USER, MsgUserBody(text = clean, replyTo = replyTo, shows = Protocol.SHOWS), from = Senders.WATCH, agent = agentId)
-        setState(agentId) { it.copy(status = "“${clean.take(60)}”", thinking = true, asked = SystemClock.elapsedRealtime()) }
-        waiting.asked(env.id)
+        val env = question(agentId, clean, replyTo)
+        asking(agentId, clean)
         scope.launch {
             val node = phoneNode()
-            if (node == null) {
+            if (node != null && post(env, agentId, clean, node)) return@launch
+            if (_contacts.value.firstOrNull { it.id == agentId }?.isDemo == true) {
                 localReply(agentId, clean, env.id, "Phone not connected, demo reply")
                 return@launch
             }
-            timeouts[env.id] = scope.launch {
-                delay(ACK_TIMEOUT_MS)
-                timeouts.remove(env.id)
-                localReply(agentId, clean, env.id, "Phone didn't answer, demo reply")
-            }
-            if (!send(env, node)) {
-                timeouts.remove(env.id)?.cancel()
-                localReply(agentId, clean, env.id, "Couldn't reach phone, demo reply")
-                return@launch
-            }
+            hint(agentId, Unsent.SAVED)
+            buzz()
+            unsent.add(agentId, clean, replyTo)
         }
+    }
+
+    private fun question(agentId: String, text: String, replyTo: String?) =
+        Envelope.make(Types.MSG_USER, MsgUserBody(text = text, replyTo = replyTo, shows = Protocol.SHOWS), from = Senders.WATCH, agent = agentId)
+
+    private fun asking(agentId: String, text: String) =
+        setState(agentId) { it.copy(status = "“${text.take(60)}”", thinking = true, asked = SystemClock.elapsedRealtime()) }
+
+    /** Off to the phone. False when it certainly didn't get there. */
+    private suspend fun post(env: Envelope, agentId: String, text: String, node: String): Boolean {
+        waiting.asked(env.id)
+        timeouts[env.id] = scope.launch {
+            delay(ACK_TIMEOUT_MS)
+            timeouts.remove(env.id)
+            localReply(agentId, text, env.id, "Phone didn't answer, demo reply")
+        }
+        if (send(env, node)) {
+            asking(agentId, text)
+            return true
+        }
+        timeouts.remove(env.id)?.cancel()
+        waiting.over(env.id)
+        return false
     }
 
     /** Demo answers itself on the watch; a real AI never gets a made-up reply, only an honest error. */
     private suspend fun localReply(agentId: String, text: String, replyTo: String, note: String) {
         waiting.over(replyTo)
         if (_contacts.value.firstOrNull { it.id == agentId }?.isDemo != true) {
-            val why = if (note.startsWith("Phone didn't answer")) "Phone didn't answer. Open OpenComs on your phone and try again."
-            else NO_PHONE
-            setState(agentId) { it.copy(status = why, thinking = false, mood = "sad", last = null) }
+            setState(agentId) { it.copy(status = "Phone didn't answer. Open OpenComs on your phone and try again.", thinking = false, mood = "sad", last = null) }
             buzz()
             return
         }
@@ -416,6 +458,7 @@ class WatchHub(private val context: Context) {
     fun onEnvelope(env: Envelope, node: String? = null) {
         node?.let(finder::onHeard)
         recorder.phoneSeen()
+        unsent.kick(here = false)
         val agent = env.agent ?: "demo"
         when (env.type) {
             Types.STATUS -> {
@@ -680,6 +723,8 @@ class WatchHub(private val context: Context) {
     companion object {
         const val TAG = "OpenComsWatch"
         private const val MIC = "microphone"
+        /** A message that is sent later has time. */
+        private const val KEPT_MS = 5 * 60_000L
         const val PHONE_CAPABILITY = "opencoms_phone"
         const val CHANNEL = "replies"
         const val ASKS = "approvals"
@@ -703,6 +748,11 @@ class LaterReceiver : android.content.BroadcastReceiver() {
 
 /** Receives envelopes from the phone over the Wear Data Layer. */
 class WatchListenerService : WearableListenerService() {
+    /** The phone came back into reach, also when the app isn't open. */
+    override fun onCapabilityChanged(info: CapabilityInfo) {
+        if (info.name == WatchHub.PHONE_CAPABILITY && info.nodes.isNotEmpty()) WatchApp.instance.hub.unsent.kick(here = false)
+    }
+
     override fun onMessageReceived(event: MessageEvent) {
         val hub = WatchApp.instance.hub
         try {
