@@ -1942,6 +1942,9 @@
                     "full"
                   ]
                 }
+              },
+              "cantAsk": {
+                "type": "boolean"
               }
             }
           }

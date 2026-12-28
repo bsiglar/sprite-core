@@ -439,8 +439,8 @@ export interface ApprovalsStateBody {
   /** the pending request to join, while waiting */
   request?: string;
   items: Approval[];
-  /** agents whose mode the person can choose, and which ones each offers. Absent: none */
-  modes?: { agent: string; mode: AgentMode; offers: AgentMode[] }[];
+  /** agents whose mode the person can choose, and which ones each offers. Absent: none. cantAsk: a rule on this computer forbids it to ask, so it refuses what would need a yes */
+  modes?: { agent: string; mode: AgentMode; offers: AgentMode[]; cantAsk?: boolean }[];
   /** agents whose connected tools the person switches on one by one. Absent: none */
   tools?: AgentTools[];
 }
