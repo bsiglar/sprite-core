@@ -34,6 +34,9 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   if (m.method === "thread/resume") return p.threadId === "gone" ? out({ id: m.id, error: { code: -32600, message: "no rollout found" } }) : ok({ thread: { id: p.threadId } });
   if (m.method === "thread/inject_items") return ok({});
   if (m.method === "config/read") return ok({ config: { model: null, model_reasoning_effort: fs.existsSync(__dirname + "/xhigh") ? "xhigh" : null, ...(asksForApps && !fs.existsSync(__dirname + "/ignores") ? { apps: { _default: { default_tools_approval_mode: "writes", approvals_reviewer: "user" } } } : {}), ...(fs.existsSync(__dirname + "/config.json") ? JSON.parse(fs.readFileSync(__dirname + "/config.json", "utf8")) : {}) } });
+  const rules = fs.existsSync(__dirname + "/rules.json") ? JSON.parse(fs.readFileSync(__dirname + "/rules.json", "utf8")) : null;
+  if (m.method === "configRequirements/read") return fs.existsSync(__dirname + "/no-rules") ? out({ id: m.id, error: { code: -32600, message: "unknown variant" } }) : ok({ requirements: rules });
+  if (m.method === "turn/start" && rules && p.approvalPolicy && !rules.allowedApprovalPolicies.includes(p.approvalPolicy)) return out({ id: m.id, error: { code: -32600, message: "invalid value for \`approval_policy\`: not in the allowed set" } });
   if (m.method === "model/list") return ok({ data: [{ model: "other", defaultReasoningEffort: "low" }, { model: "main", displayName: "Main", isDefault: true, defaultReasoningEffort: "medium" }, { model: "secret", hidden: true }, ...["gpt-6.1-sol", "gpt-6.2-sol"].map((model) => ({ model, defaultReasoningEffort: "medium", supportedReasoningEfforts: ["low", "medium", "high", "persistent"].map((reasoningEffort) => ({ reasoningEffort })) }))] });
   if (m.method === "thread/unsubscribe") return ok({ status: "unsubscribed" });
   const threadId = p?.threadId ?? asked?.threadId, turnId = p?.turnId ?? (m.method ? "u" + ++turns : asked?.turnId);
@@ -394,6 +397,31 @@ describe("Codex, kept open", () => {
       const starts = readFileSync(join(dir, "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((l) => l.start);
       expect(starts.map((s) => s.args.includes("features.apps=false"))).toEqual([false, true]);
       expect(calls("turn/start")[0].approvalPolicy).toBe("never");
+    }
+  });
+
+  it("answers where a rule on the computer forbids asking, with each mode's own limits and without apps", async () => {
+    const { a, dir, calls, log } = setup();
+    writeFileSync(join(dir, "rules.json"), JSON.stringify({ allowedApprovalPolicies: ["never"] }));
+    let mode: AgentMode = "ask";
+    const refused: string[] = [];
+    a.mode = () => mode;
+    a.onModeRefused = (m) => refused.push(m);
+    for (mode of ["ask", "auto", "full"] as const) expect(await a.send(turn(), quiet)).toMatch(/^Answer/);
+    expect(calls("turn/start").map((p) => [p.approvalPolicy, p.sandboxPolicy.type])).toEqual([["never", "readOnly"], ["never", "workspaceWrite"], ["never", "dangerFullAccess"]]);
+    expect(refused).toEqual([]);
+    expect(log().filter((l) => l.start).at(-1).args).toEqual(["-c", "features.apps=false"]);
+    expect(calls("thread/start").at(-1).developerInstructions).toContain("requirements.toml");
+  });
+
+  it("asks as always when the rules allow it, or this codex can't say", async () => {
+    for (const file of ["rules.json", "no-rules"]) {
+      const { a, dir, calls } = setup();
+      writeFileSync(join(dir, file), JSON.stringify({ allowedApprovalPolicies: ["on-request", "never"] }));
+      a.mode = () => "ask";
+      await a.send(turn(), quiet);
+      expect(calls("turn/start")[0].approvalPolicy).toBe("on-request");
+      expect(calls("thread/start")[0].developerInstructions).not.toContain("requirements.toml");
     }
   });
 
