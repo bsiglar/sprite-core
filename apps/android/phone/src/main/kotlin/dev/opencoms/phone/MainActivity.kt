@@ -119,13 +119,31 @@ private sealed interface Screen {
     data object Home : Screen
     data object Inbox : Screen
     data object Settings : Screen
+    data object Agents : Screen
+    data object Devices : Screen
+    data object Developer : Screen
+    data object Chats : Screen
     data object Details : Screen
     data class Voice(val from: Screen) : Screen
-    data object Updates : Screen
+    data class Updates(val from: Screen) : Screen
     data class Calls(val from: Screen) : Screen
     data object Privacy : Screen
     data object Debug : Screen
     data class Recorder(val from: Screen) : Screen
+}
+
+private fun settings(p: SettingsPage, from: Screen): Screen = when (p) {
+    SettingsPage.AGENTS -> Screen.Agents
+    SettingsPage.VOICE -> Screen.Voice(from)
+    SettingsPage.CALLS -> Screen.Calls(from)
+    SettingsPage.DEVICES -> Screen.Devices
+    SettingsPage.RECORDER -> Screen.Recorder(from)
+    SettingsPage.PRIVACY -> Screen.Privacy
+    SettingsPage.DEVELOPER -> Screen.Developer
+    SettingsPage.UPDATES -> Screen.Updates(from)
+    SettingsPage.DETAILS -> Screen.Details
+    SettingsPage.DEBUG -> Screen.Debug
+    SettingsPage.CHATS -> Screen.Chats
 }
 
 @Composable
@@ -166,10 +184,11 @@ fun PhoneRoot(
         is Screen.Reach -> s.from
         is Screen.Watch -> s.from
         Screen.Settings, Screen.Inbox -> Screen.Home
-        Screen.Details -> Screen.Settings
+        Screen.Agents, Screen.Devices, Screen.Developer, Screen.Privacy -> Screen.Settings
+        Screen.Details, Screen.Debug, Screen.Chats -> Screen.Developer
         is Screen.Voice -> s.from
         is Screen.Calls -> s.from
-        Screen.Updates, Screen.Privacy, Screen.Debug -> Screen.Settings
+        is Screen.Updates -> s.from
         is Screen.Recorder -> s.from
     }
     BackHandler(enabled = backFrom(screen) != null) { backFrom(screen)?.let { screen = it } }
@@ -241,8 +260,8 @@ fun PhoneRoot(
                 }
                 Screen.Details -> ConnectionDetailsScreen(hub, back)
                 is Screen.Voice -> VoiceSettingsScreen(hub, back)
-                Screen.Updates -> UpdateScreen(hub, back)
-                is Screen.Calls -> CallsScreen(hub, back) { screen = Screen.Reach(it, s) }
+                is Screen.Updates -> UpdateScreen(hub, back)
+                is Screen.Calls -> CallsScreen(hub, back)
                 Screen.Privacy -> PrivacyScreen(hub, back)
                 Screen.Debug -> DebugScreen(hub.debug, back)
                 is Screen.Recorder -> RecorderScreen(hub.recorder, linked = hub.recorder.canTranscribe(), agents = hub.askable(), onAsk = { who, question, files ->
@@ -250,23 +269,14 @@ fun PhoneRoot(
                     picked = who.id
                     screen = Screen.Home
                 }, onVoice = { screen = Screen.Voice(s) }, onBack = back)
-                Screen.Settings -> SettingsScreen(
-                    hub, back,
-                    onSetup = { screen = Screen.Setup(it) },
-                    onAdd = { screen = Screen.Add(Screen.Settings) },
-                    onDetails = { screen = Screen.Details },
-                    onWatch = { screen = Screen.Watch(Screen.Settings) },
-                    onVoice = { screen = Screen.Voice(Screen.Settings) },
-                    onUpdates = { screen = Screen.Updates },
-                    onCalls = { screen = Screen.Calls(Screen.Settings) },
-                    onPrivacy = { screen = Screen.Privacy },
-                    onDebug = { screen = Screen.Debug },
-                    onRecorder = { screen = Screen.Recorder(Screen.Settings) },
-                    onRestart = {
-                        hub.setOnboarded(false)
-                        screen = Screen.Welcome
-                    },
-                )
+                Screen.Settings -> SettingsScreen(hub, back) { screen = settings(it, s) }
+                Screen.Agents -> AgentsScreen(hub, back, onAgent = { screen = Screen.Setup(it, s) }) { screen = Screen.Add(s) }
+                Screen.Devices -> DevicesScreen(hub, back, onWatch = { screen = Screen.Watch(s) }, onComputer = { screen = Screen.Setup(Vendors.computer.id, s) }) { screen = Screen.Updates(s) }
+                Screen.Chats -> OtherChatsScreen(hub, back) { screen = Screen.Reach(it, s) }
+                Screen.Developer -> DeveloperScreen(hub, back, { screen = settings(it, s) }) {
+                    hub.setOnboarded(false)
+                    screen = Screen.Welcome
+                }
             }
         }
     }

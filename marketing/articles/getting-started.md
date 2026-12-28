@@ -52,7 +52,7 @@ A QR code appears in the terminal, and the same code opens in your browser. On t
 
 The phone and computer don't have to be on the same Wi-Fi, and you don't have to change your router or firewall.
 
-Keep the terminal window open: closing it disconnects your phone from your agents. (Once everything works, **Settings** > your computer > **Start with the computer** saves you from starting it by hand.)
+Keep the terminal window open: closing it disconnects your phone from your agents. (Once everything works, **Settings** > **Devices** > your computer > **Start with the computer** saves you from starting it by hand.)
 
 ## 4. Let it link your agents
 
