@@ -3,7 +3,7 @@ package dev.opencoms.phone
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.util.Log
+import dev.opencoms.ui.Log
 import java.io.ByteArrayOutputStream
 
 private const val AAC_RATE = 16_000

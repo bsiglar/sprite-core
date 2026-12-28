@@ -15,6 +15,7 @@ import { OpenClawApprovals } from "./openclaw-approvals.js";
 import { Bridge, type BridgeOptions } from "./bridge.js";
 import { addInstallDirs, SetupHost } from "./setup.js";
 import { openPage, setReach } from "./reach.js";
+import { keepLine, logPath, readLog } from "./log-file.js";
 import { isRunning, takeOver } from "./single.js";
 import { findStartup } from "./startup.js";
 import { assignCharacters, defaultCharactersDir, loadCharacters } from "./characters.js";
@@ -59,6 +60,7 @@ Without the phone
   npx opencoms mcp-url          Print your personal MCP connector URL (--new replaces it)
   npx opencoms reach on|off     Let your other chats with agents (Claude Code, Codex, Grok...) on this
                                 computer message you too. Run it again after replacing the address
+  npx opencoms logs             What OpenComs noted on this computer, without your messages
   npx opencoms reset            Forget the pairing
 
 Options
@@ -140,7 +142,11 @@ const { values: flags, positionals } = argsOrExit();
 
 const cmd = positionals[0] ?? "start";
 const BRIDGE_VERSION = (createRequire(import.meta.url)("../package.json") as { version: string }).version;
-const log = (m: string) => console.log(`${new Date().toLocaleTimeString()}  ${m}`);
+/** `kept` goes to the log file instead of `m` when `m` holds something someone wrote. */
+const log = (m: string, kept = m) => {
+  console.log(`${new Date().toLocaleTimeString()}  ${m}`);
+  if (cmd === "start" || cmd === "setup") keepLine(kept);
+};
 
 function showQr(link: string) {
   showPairing(link, { browser: !flags["no-browser"], help: true });
@@ -286,6 +292,12 @@ async function main() {
       if (act === "off") await s.turnOff(await isRunning());
       return console.log((await s.isOn()) ? "OpenComs starts when you sign in to this computer." : "OpenComs doesn't start by itself.");
     }
+    case "logs": {
+      const text = readLog();
+      if (!text) return console.log("Nothing noted yet.");
+      process.stdout.write(text);
+      return console.error(`\nThe file: ${logPath()}`);
+    }
     case "reset":
       delete cfg.pairing;
       saveConfig(cfg);
@@ -377,6 +389,7 @@ async function startLocalRelay(host: string) {
 }
 
 async function start(cfg: BridgeConfig) {
+  process.on("uncaughtExceptionMonitor", (e) => keepLine(`crashed: ${e.stack ?? e}`));
   log(`OpenComs ${BRIDGE_VERSION}`);
   const background = !!flags.background;
   // Nobody is there to scan a code.

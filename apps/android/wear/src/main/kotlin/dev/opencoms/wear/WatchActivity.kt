@@ -12,7 +12,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
-import android.util.Log
+import dev.opencoms.ui.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent

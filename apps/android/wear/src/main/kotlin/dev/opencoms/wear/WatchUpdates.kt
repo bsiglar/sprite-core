@@ -12,7 +12,7 @@ import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.AppFile
 import dev.opencoms.protocol.AppRelease
 import dev.opencoms.ui.RecorderCore

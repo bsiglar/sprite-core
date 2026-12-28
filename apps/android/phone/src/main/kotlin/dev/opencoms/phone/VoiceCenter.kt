@@ -3,7 +3,7 @@ package dev.opencoms.phone
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import dev.opencoms.protocol.Problems

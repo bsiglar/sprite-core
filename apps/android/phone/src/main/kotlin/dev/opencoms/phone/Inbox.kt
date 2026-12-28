@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.util.AtomicFile
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.MsgReadBody
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.Ulid

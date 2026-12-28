@@ -88,7 +88,7 @@ export interface OpenClawApprovalsOptions {
   /** the agent as the phone knows it, by OpenClaw's id */
   agent?: (id: string) => { id: string; name: string } | undefined;
   version?: string;
-  log?: (m: string) => void;
+  log?: (m: string, kept?: string) => void;
   retryMs?: number;
 }
 
@@ -132,7 +132,7 @@ export class OpenClawApprovals {
   private n = 0;
   private retry?: NodeJS.Timeout;
   private expiry?: NodeJS.Timeout;
-  private log: (m: string) => void;
+  private log: (m: string, kept?: string) => void;
 
   constructor(private o: OpenClawApprovalsOptions) {
     this.log = o.log ?? (() => {});
@@ -197,7 +197,8 @@ export class OpenClawApprovals {
     try {
       const r = await this.call("approval.resolve", { id, kind: "plugin", decision: action === "allow" ? "allow-once" : "deny" });
       this.take(r.approval);
-      this.log(`${item.agentName}: ${item.title}: ${this.items.get(id)?.state}`);
+      const state = this.items.get(id)?.state;
+      this.log(`${item.agentName}: ${item.title}: ${state}`, `${item.agentName}: a request: ${state}`);
     } catch (e) {
       this.log(`couldn't answer OpenClaw: ${(e as Error).message}`);
       await this.refresh(id);

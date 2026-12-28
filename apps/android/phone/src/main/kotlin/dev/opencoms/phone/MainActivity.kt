@@ -124,6 +124,7 @@ private sealed interface Screen {
     data object Updates : Screen
     data class Calls(val from: Screen) : Screen
     data object Privacy : Screen
+    data object Debug : Screen
     data class Recorder(val from: Screen) : Screen
 }
 
@@ -168,7 +169,7 @@ fun PhoneRoot(
         Screen.Details -> Screen.Settings
         is Screen.Voice -> s.from
         is Screen.Calls -> s.from
-        Screen.Updates, Screen.Privacy -> Screen.Settings
+        Screen.Updates, Screen.Privacy, Screen.Debug -> Screen.Settings
         is Screen.Recorder -> s.from
     }
     BackHandler(enabled = backFrom(screen) != null) { backFrom(screen)?.let { screen = it } }
@@ -243,6 +244,7 @@ fun PhoneRoot(
                 Screen.Updates -> UpdateScreen(hub, back)
                 is Screen.Calls -> CallsScreen(hub, back) { screen = Screen.Reach(it, s) }
                 Screen.Privacy -> PrivacyScreen(hub, back)
+                Screen.Debug -> DebugScreen(hub.debug, back)
                 is Screen.Recorder -> RecorderScreen(hub.recorder, linked = hub.recorder.canTranscribe(), agents = hub.askable(), onAsk = { who, question, files ->
                     hub.sendFromPhone(who.id, if (files.isEmpty() || "file" in who.takes) question else question + files.joinToString("") { "\n\n${it.second}" }, if ("file" in who.takes) files.map { (name, text) -> hub.files.offer(name, text) } else emptyList())
                     picked = who.id
@@ -258,6 +260,7 @@ fun PhoneRoot(
                     onUpdates = { screen = Screen.Updates },
                     onCalls = { screen = Screen.Calls(Screen.Settings) },
                     onPrivacy = { screen = Screen.Privacy },
+                    onDebug = { screen = Screen.Debug },
                     onRecorder = { screen = Screen.Recorder(Screen.Settings) },
                     onRestart = {
                         hub.setOnboarded(false)

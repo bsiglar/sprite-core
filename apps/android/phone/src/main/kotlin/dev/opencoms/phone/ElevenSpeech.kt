@@ -1,6 +1,6 @@
 package dev.opencoms.phone
 
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.Protocol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

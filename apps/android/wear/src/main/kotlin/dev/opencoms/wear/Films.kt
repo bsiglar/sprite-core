@@ -6,7 +6,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.util.Log
+import dev.opencoms.ui.Log
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.Image

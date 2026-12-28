@@ -2,7 +2,7 @@ package dev.opencoms.phone
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
+import dev.opencoms.ui.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box

@@ -10,7 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.util.Log
+import dev.opencoms.ui.Log
 import androidx.core.content.ContextCompat
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.DataClient

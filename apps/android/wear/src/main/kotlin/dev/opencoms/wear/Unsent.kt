@@ -1,6 +1,6 @@
 package dev.opencoms.wear
 
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.Protocol
 import dev.opencoms.protocol.writeWhole
 import kotlinx.coroutines.CoroutineScope

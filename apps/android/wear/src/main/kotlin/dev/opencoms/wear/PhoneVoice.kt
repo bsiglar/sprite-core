@@ -2,7 +2,7 @@ package dev.opencoms.wear
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataItem

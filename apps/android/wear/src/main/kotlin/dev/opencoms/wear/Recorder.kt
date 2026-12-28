@@ -7,7 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.util.Log
+import dev.opencoms.ui.Log
 import androidx.core.content.ContextCompat
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataItem

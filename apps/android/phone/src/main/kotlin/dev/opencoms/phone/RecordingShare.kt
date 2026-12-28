@@ -201,7 +201,7 @@ private const val END = "opencoms.end"
 
 internal fun sharedDir(context: Context) = File(context.cacheDir, "shared")
 
-private fun emptyShared(context: Context): File = sharedDir(context).apply {
+internal fun emptyShared(context: Context): File = sharedDir(context).apply {
     // The last one has long been read.
     deleteRecursively()
     mkdirs()
@@ -216,7 +216,7 @@ internal fun dataToShare(context: Context, shelf: RecordingShelf, r: SavedRecord
     return lend(context, "application/json", *listOfNotNull(data, words).toTypedArray())
 }
 
-private fun lend(context: Context, mime: String, vararg files: File, name: String? = null): Intent {
+internal fun lend(context: Context, mime: String, vararg files: File, name: String? = null): Intent {
     val uris = files.map { FileProvider.getUriForFile(context, "${context.packageName}.files", it, name ?: it.name) }
     val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]) else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
     return send.setType(mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

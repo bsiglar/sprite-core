@@ -6,7 +6,7 @@ import ai.onnxruntime.OrtSession
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.Protocol
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer

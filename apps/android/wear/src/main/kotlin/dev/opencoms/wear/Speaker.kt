@@ -1,7 +1,7 @@
 package dev.opencoms.wear
 
 import android.content.Context
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.Character
 import dev.opencoms.protocol.MsgAgentBody
 import dev.opencoms.protocol.Segment

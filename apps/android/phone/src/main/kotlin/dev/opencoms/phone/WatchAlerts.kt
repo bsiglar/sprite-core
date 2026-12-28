@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.content.Context
-import android.util.Log
+import dev.opencoms.ui.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

@@ -1,6 +1,6 @@
 package dev.opencoms.wear
 
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.HeardEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
