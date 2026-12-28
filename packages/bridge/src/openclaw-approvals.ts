@@ -40,7 +40,7 @@ export interface ApprovalsState {
   request?: string;
   items: Approval[];
   /** agents whose mode the person can choose */
-  modes?: { agent: string; mode: AgentMode; offers: AgentMode[] }[];
+  modes?: { agent: string; mode: AgentMode; offers: AgentMode[]; cantAsk?: boolean }[];
   /** agents whose connected tools the person switches on one by one */
   tools?: AgentTools[];
 }

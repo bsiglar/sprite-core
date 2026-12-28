@@ -161,7 +161,7 @@ export class CodexAdapter implements Adapter {
   /** this codex can ask the person about apps; if not, it runs without them */
   private askApps = true;
   /** a rule on this computer lets Codex work only without asking; read when codex starts */
-  private cantAsk = false;
+  cantAsk = false;
   /** this codex's app-server didn't start: use `codex exec` until then, and always with a test runner */
   private execUntil = 0;
   /** Codex threads the running server has open */

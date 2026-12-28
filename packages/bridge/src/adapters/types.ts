@@ -63,6 +63,8 @@ export interface Adapter {
   askFirst?: (r: ActionRequest, signal: AbortSignal) => Promise<ActionAnswer>;
   /** the modes it can work in on this computer. Left out: the person can't choose */
   offers?(): AgentMode[];
+  /** a rule on this computer forbids it to ask: it refuses by itself what would need a yes */
+  readonly cantAsk?: boolean;
   /** what the person's own settings for this agent already allow, used until they choose. Left out or undefined: ask */
   ownMode?(): AgentMode | undefined;
   /** set by the bridge: the mode to work in right now */
