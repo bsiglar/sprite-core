@@ -105,6 +105,7 @@ class WaitingTest {
 
     @Test fun `an answer never talks into the open microphone`() {
         hub.foreground = true
+        hub.waiting.asked("q1")
         hub.micOpen = true
         answer("q1")
         assertEquals(emptyList<String>(), spoken)

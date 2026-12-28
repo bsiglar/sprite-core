@@ -551,7 +551,7 @@ internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onSetup: (String) -> U
             }
             Spacer(Modifier.height(16.dp))
             CardGroup {
-                ListRow("Calls and messages", "Who may ring you", onCalls, leading = { Tile(Glyph.PHONE) }) { RowStatus(false) }
+                ListRow("Calls and messages", "Who may ring, what your watch does", onCalls, leading = { Tile(Glyph.PHONE) }) { RowStatus(false) }
                 RowDivider()
                 ListRow("Connection details", "Where each agent runs, and usage", onDetails, leading = { Tile(Glyph.BARS) }) { RowStatus(false) }
                 RowDivider()

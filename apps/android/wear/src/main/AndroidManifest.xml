@@ -94,6 +94,7 @@
         </receiver>
 
         <receiver android:name=".LaterReceiver" android:exported="false" />
+        <receiver android:name=".HushReceiver" android:exported="false" />
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
 
         <service
