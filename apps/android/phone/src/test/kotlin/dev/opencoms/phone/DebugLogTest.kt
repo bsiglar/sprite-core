@@ -47,6 +47,7 @@ class DebugLogTest {
     }
 
     @Test fun oneFileWithBothDevices() {
+        freshFileProvider()
         debug.turn(true)
         Log.i("Test", "on the phone")
         debug.receive("node/1", zipped("1798485678000 I Voice: on the watch\n").inputStream())
