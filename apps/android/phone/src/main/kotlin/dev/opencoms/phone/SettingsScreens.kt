@@ -1,0 +1,255 @@
+package dev.opencoms.phone
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.opencoms.protocol.Brands
+import dev.opencoms.protocol.SetupReach
+import dev.opencoms.ui.AiBadge
+
+/** The pages behind Settings. What only helps to find a fault, or takes some knowing, belongs on [DEVELOPER]. */
+internal enum class SettingsPage { AGENTS, VOICE, CALLS, DEVICES, RECORDER, PRIVACY, DEVELOPER, UPDATES, DETAILS, DEBUG, CHATS }
+
+/** Short on purpose: each row says how things are, and everything to change is a page further. */
+@Composable
+internal fun SettingsScreen(hub: Hub, onBack: () -> Unit, onOpen: (SettingsPage) -> Unit) {
+    val relay by hub.relay.state.collectAsStateWithLifecycle()
+    val watches by hub.watches.all.collectAsStateWithLifecycle()
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val reach by hub.computer.reach.collectAsStateWithLifecycle()
+    val fault by hub.relay.trouble.collectAsStateWithLifecycle()
+    KeepAsking(hub, relay)
+    val parts = rememberParts(hub)
+    val agents = rememberAgentRows(hub)
+    val (health, problem) = computerHealth(relay, reach, fault)
+    Page(onBack, title = "Settings") {
+        Spacer(Modifier.height(12.dp))
+        // Only while there is something to do. Otherwise it's under Devices.
+        if (parts.notable) {
+            CardGroup { UpdatesRow(parts) { onOpen(SettingsPage.UPDATES) } }
+            Spacer(Modifier.height(16.dp))
+        }
+        CardGroup {
+            Go("Agents", agentsLine(agents), Glyph.GRID, agents.any { it.trouble != null }) { onOpen(SettingsPage.AGENTS) }
+            RowDivider()
+            Go("Voice", "How they talk and listen", Glyph.PLAY) { onOpen(SettingsPage.VOICE) }
+            RowDivider()
+            Go("Calls and messages", "Who may ring you", Glyph.INBOX) { onOpen(SettingsPage.CALLS) }
+            RowDivider()
+            val lost = problem.takeIf { relay != RelayState.UNPAIRED && health == Health.BAD }
+            Go("Devices", lost ?: devicesLine(watches.orEmpty(), (setup?.computer ?: Vendors.computer.name).takeIf { relay != RelayState.UNPAIRED }), Glyph.WATCH, lost != null) { onOpen(SettingsPage.DEVICES) }
+        }
+        Spacer(Modifier.height(16.dp))
+        CardGroup {
+            Go("Recorder", "Experimental", Glyph.RECORD) { onOpen(SettingsPage.RECORDER) }
+            RowDivider()
+            Go("Privacy", null, Glyph.FILE) { onOpen(SettingsPage.PRIVACY) }
+            RowDivider()
+            Go("Developer", null, Glyph.CODE) { onOpen(SettingsPage.DEVELOPER) }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun Go(title: String, detail: String?, glyph: Glyph, look: Boolean = false, onClick: () -> Unit) =
+    ListRow(title, detail, onClick, leading = { Tile(glyph) }) { if (look) Dot(Warn) else RowStatus(false) }
+
+@Composable
+private fun Dot(color: Color) = Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+
+@Composable
+private fun UpdatesRow(parts: Parts, onClick: () -> Unit) =
+    ListRow("Updates", parts.summary, onClick, leading = { Tile(Glyph.AGAIN) }) { if (parts.notable) Dot(Brand) else RowStatus(false) }
+
+/** An agent under Settings. [trouble]: why it can't answer now. [lost]: it's gone, and stays here until it's back or the person lets it go. */
+internal data class AgentLine(val vendor: Vendor, val trouble: String?, val lost: Boolean = false)
+
+@Composable
+private fun rememberAgentRows(hub: Hub): List<AgentLine> {
+    val conns by hub.connections.collectAsStateWithLifecycle()
+    val relay by hub.relay.state.collectAsStateWithLifecycle()
+    val agents by hub.agents.collectAsStateWithLifecycle()
+    val reach by hub.computer.reach.collectAsStateWithLifecycle()
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val fault by hub.relay.trouble.collectAsStateWithLifecycle()
+    val news by hub.agentNews.news.collectAsStateWithLifecycle()
+    val (on, off) = remember(conns, relay, agents, setup) { Vendors.all.partition { hub.isConnected(it.id) } }
+    val (health, problem) = computerHealth(relay, reach, fault)
+    return on.map { v ->
+        AgentLine(
+            v, problem.takeIf { health == Health.BAD && hub.runsOnComputer(v.id) }
+                ?: AgentNews.silent(setup?.vendors?.firstOrNull { it.id == v.id }, setup?.computer)?.let { AgentNews.lost(v, setup) },
+        )
+    } + off.filter { news[it.id] == AgentChange.LOST && relay != RelayState.UNPAIRED }.map { AgentLine(it, AgentNews.lost(it, setup), lost = true) }
+}
+
+/** What is wrong if anything is, otherwise who is there. */
+internal fun agentsLine(rows: List<AgentLine>): String {
+    val bad = rows.filter { it.trouble != null }
+    val names = rows.map { it.vendor.name }
+    return when {
+        rows.isEmpty() -> "Add your first"
+        bad.size == 1 -> "${bad[0].vendor.name}: ${bad[0].trouble}"
+        bad.isNotEmpty() -> bad.map { it.trouble!! }.distinct().singleOrNull() ?: "${bad.size} need a look"
+        names.size <= 3 -> names.joinToString(", ")
+        else -> "${names[0]}, ${names[1]} and ${names.size - 2} more"
+    }
+}
+
+/** The connected ones by name. [computer]: null while none is paired. */
+internal fun devicesLine(watches: List<Watch>, computer: String?): String =
+    (watches.filter { it.link.connected }.map { watchName(it) } + listOfNotNull(computer)).joinToString(", ").ifEmpty { "Connect your watch and computer" }
+
+@Composable
+internal fun AgentsScreen(hub: Hub, onBack: () -> Unit, onAgent: (String) -> Unit, onAdd: () -> Unit) {
+    KeepAsking(hub, hub.relay.state.collectAsStateWithLifecycle().value)
+    val rows = rememberAgentRows(hub)
+    Page(onBack, title = "Agents") {
+        Spacer(Modifier.height(12.dp))
+        CardGroup {
+            rows.forEach { r ->
+                ListRow(r.vendor.name, r.trouble, onClick = { onAgent(r.vendor.id) }, leading = { AiBadge(Brands.of(r.vendor.id), "idle", Modifier.size(52.dp)) }) { RowStatus(r.trouble == null) }
+                RowDivider()
+            }
+            ListRow("Add an agent", onClick = onAdd, leading = { Tile(Glyph.PLUS, Brand) }) { RowStatus(false) }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+internal fun DevicesScreen(hub: Hub, onBack: () -> Unit, onWatch: () -> Unit, onComputer: () -> Unit, onUpdates: () -> Unit) {
+    val relay by hub.relay.state.collectAsStateWithLifecycle()
+    val watches by hub.watches.all.collectAsStateWithLifecycle()
+    val reach by hub.computer.reach.collectAsStateWithLifecycle()
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val fault by hub.relay.trouble.collectAsStateWithLifecycle()
+    KeepAsking(hub, relay)
+    val (health, problem) = computerHealth(relay, reach, fault)
+    Page(onBack, title = "Devices") {
+        Spacer(Modifier.height(12.dp))
+        CardGroup {
+            val all = watches.orEmpty()
+            if (all.size < 2) {
+                ListRow(watchName(all.firstOrNull()), watchLabel(watches), onWatch, leading = { Tile(Glyph.WATCH) }) { RowStatus(all.any { it.link.connected }) }
+            } else all.forEachIndexed { i, w ->
+                if (i > 0) RowDivider()
+                ListRow(w.name, watchLabel(w.link), onWatch, leading = { Tile(Glyph.WATCH) }) { RowStatus(w.link.connected) }
+            }
+            RowDivider()
+            val paired = relay != RelayState.UNPAIRED
+            ListRow(
+                setup?.computer?.takeIf { paired } ?: Vendors.computer.name,
+                if (!paired) "Not connected" else if (health == Health.GOOD) "Connected to this phone" else problem,
+                onComputer, leading = { Tile(Glyph.COMPUTER) },
+            ) { RowStatus(paired && health == Health.GOOD) }
+        }
+        Spacer(Modifier.height(16.dp))
+        CardGroup { UpdatesRow(rememberParts(hub), onUpdates) }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+internal fun DeveloperScreen(hub: Hub, onBack: () -> Unit, onOpen: (SettingsPage) -> Unit, onRestart: () -> Unit) {
+    val logging by hub.debug.on.collectAsStateWithLifecycle()
+    Page(onBack, title = "Developer") {
+        Spacer(Modifier.height(12.dp))
+        CardGroup {
+            Go("Debug log", if (logging) "On" else "Off", Glyph.PENCIL) { onOpen(SettingsPage.DEBUG) }
+            RowDivider()
+            Go("Connection details", "Where each agent runs, and usage", Glyph.BARS) { onOpen(SettingsPage.DETAILS) }
+            RowDivider()
+            Go("Other chats", "Let agents elsewhere message you", Glyph.LINK) { onOpen(SettingsPage.CHATS) }
+        }
+        Spacer(Modifier.height(16.dp))
+        CardGroup { Go("Run setup again", null, Glyph.AGAIN, onClick = onRestart) }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Agents in other windows and apps, which reach the phone through its address. */
+@Composable
+internal fun OtherChatsScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> Unit) {
+    val relay by hub.relay.state.collectAsStateWithLifecycle()
+    val setup by hub.computer.state.collectAsStateWithLifecycle()
+    val chats by hub.inbox.chats.collectAsStateWithLifecycle()
+    KeepAsking(hub, relay)
+    Page(onBack, title = "Other chats") {
+        Lead("They can message you too")
+        setup?.takeIf { it.control == "ok" }?.let { s -> s.reach?.let { ChatsOnComputer(it, s.computer, hub.computer::reachFromChats) } }
+        // They come in through the relay, so it has to be one they can reach.
+        if (relay != RelayState.UNPAIRED && hub.relay.relayUrl?.startsWith("http://") != true) {
+            SectionLabel("Also when your computer is off")
+            CardGroup {
+                Reach.all.forEachIndexed { i, r ->
+                    if (i > 0) RowDivider()
+                    val heard = chats.any { it.askedBy == "mcp:${r.brand}" }
+                    ListRow(r.name, if (heard) "Connected" else null, onClick = { onReach(r.id) }, leading = { AiBadge(Brands.of(r.brand), "idle", Modifier.size(44.dp)) }) { RowStatus(heard) }
+                }
+            }
+        } else if (relay == RelayState.UNPAIRED) Note("Connect your computer first")
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** One switch for every agent's other windows on the computer. */
+@Composable
+private fun ChatsOnComputer(r: SetupReach, computer: String?, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+            .toggleable(r.on, role = Role.Switch, onValueChange = onChange).padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Chats on ${computer ?: "your computer"}", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            val detail = r.note ?: when {
+                !r.on -> "Claude Code, Codex and others there can message you"
+                r.agents.isEmpty() -> "Connecting…"
+                else -> r.agents.joinToString(" · ")
+            }
+            Text(detail, color = if (r.note != null) Warn else Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            r.on, null,
+            colors = SwitchDefaults.colors(checkedThumbColor = Bg, checkedTrackColor = Brand, uncheckedThumbColor = Muted, uncheckedTrackColor = Card, uncheckedBorderColor = Muted),
+        )
+    }
+}
+
+@Composable
+internal fun SectionLabel(text: String) {
+    Text(text, color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
+}
+
+@Composable
+internal fun RowStatus(ok: Boolean) {
+    if (ok) Icon(Glyph.CHECK, Good, 18.dp) else Icon(Glyph.NEXT, Muted, 18.dp)
+}

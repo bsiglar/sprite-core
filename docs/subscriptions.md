@@ -190,7 +190,7 @@ Checked December 23, 2026.
 
 ## Usage, only where the vendor reports it
 
-Phone app, Settings, Connection details. Checked December 22, 2026.
+Phone app, Settings, Developer, Connection details. Checked December 22, 2026.
 
 | | Where the numbers come from |
 |---|---|

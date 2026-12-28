@@ -183,7 +183,7 @@ open class StorePicturesTest {
         )
         hub.models.onState(ModelsStateBody("m_1", listOf(AgentModels("claude-code", "sonnet", "low", list))))
         hub.approvals.onState(ApprovalsStateBody("a_1", "unavailable", modes = listOf(AgentModeInfo("claude-code", "auto", listOf("ask", "auto", "full"))))); settle()
-        press("Settings"); tap("Claude"); shot("agent")
+        press("Settings"); tap("Agents"); tap("Claude"); shot("agent")
         tap("Model"); shot("models")
         rule.onNodeWithText("Sonnet 5.6").assertExists()
     }
