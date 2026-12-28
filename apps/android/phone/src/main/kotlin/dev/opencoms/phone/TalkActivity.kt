@@ -90,8 +90,8 @@ class TalkActivity : ComponentActivity() {
     private var job: Job? = null
     /** Let go, and the words aren't in yet. */
     private val sending = mutableStateOf(false)
-    /** A message that found no signal, and for whom. A tap sends it again. */
-    private var kept: Kept? = null
+    /** Messages that found no signal, oldest first. A tap sends them again. */
+    private val kept = ArrayDeque<Kept>()
     private class Kept(val contact: String, val press: SpeechPress, val replyTo: String?)
     private var released = CompletableDeferred<Unit>()
 
@@ -179,8 +179,8 @@ class TalkActivity : ComponentActivity() {
                 released.complete(Unit)
             },
             onTap = tap@{
-                kept?.let {
-                    sendKept(it)
+                if (kept.isNotEmpty()) {
+                    sendKept()
                     return@tap
                 }
                 val lastReply = items.lastOrNull { it.agent == contact.id && !it.fromUser }
@@ -231,11 +231,10 @@ class TalkActivity : ComponentActivity() {
                 result.onSuccess {
                     if (it.isBlank()) say("I didn't catch that") else hub.sendFromPhone(contact, it.trim(), replyTo = about)
                     // There is a signal again.
-                    kept?.let(::sendKept)
+                    if (kept.isNotEmpty()) sendKept()
                 }.onFailure {
                     if (it is SpeechPress.NoSignal) {
-                        kept?.press?.cancel()
-                        kept = Kept(contact, press!!, about)
+                        kept += Kept(contact, press!!, about)
                         press = null
                     }
                     say(
@@ -256,17 +255,14 @@ class TalkActivity : ComponentActivity() {
         }
     }
 
-    private fun sendKept(k: Kept) {
-        kept = null
+    /** The oldest one, and the others after it as long as there is a signal. */
+    private fun sendKept() {
+        val k = kept.removeFirstOrNull() ?: return
         if (!listening.value) problem.value = "Sending…"
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { k.press.finish() }
             val why = result.exceptionOrNull()
-            if (why is SpeechPress.NoSignal && kept == null) {
-                kept = k
-            } else {
-                k.press.cancel()
-            }
+            if (why is SpeechPress.NoSignal) kept.addFirst(k) else k.press.cancel()
             result.getOrNull()?.takeIf { it.isNotBlank() }?.let { hub.sendFromPhone(k.contact, it.trim(), replyTo = k.replyTo) }
             if (!listening.value) {
                 problem.value = when {
@@ -276,6 +272,7 @@ class TalkActivity : ComponentActivity() {
                     else -> null
                 }
             }
+            if (why !is SpeechPress.NoSignal && kept.isNotEmpty()) sendKept()
         }
     }
 
