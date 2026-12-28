@@ -11,7 +11,7 @@ import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.util.Log
+import dev.opencoms.ui.Log
 
 /**
  * Hold-to-talk speech recognition. When the phone has a speech service linked,

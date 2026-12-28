@@ -15,7 +15,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
-import android.util.Log
+import dev.opencoms.ui.Log
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews

@@ -1009,6 +1009,17 @@ class ScreenshotTest {
         assertTrue(hub.items.value.isEmpty())
     }
 
+    @Test fun debugLog() {
+        paired(); show()
+        press("Settings")
+        tap("Debug log"); shot("70-debug-log-off")
+        rule.onNodeWithText("Send the log").assertIsNotEnabled()
+        tap("Keep a log"); shot("71-debug-log-on")
+        rule.onNodeWithText("Send the log").assertIsEnabled()
+        tap("Keep a log")
+        assertFalse(hub.debug.on.value)
+    }
+
     private var next = 0
     private fun attachment(kind: String, name: String, mime: String, w: Int? = null, h: Int? = null, write: (java.io.File) -> Unit): Attachment {
         val id = "01JFAAAAAAAAAAAAAAAAAAAAG" + next++

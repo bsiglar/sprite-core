@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
-import android.util.Log
 import dev.opencoms.protocol.AnswerButton
 
 /** What a tap on a button in an answer opens. A reply opens nothing: it's sent. */

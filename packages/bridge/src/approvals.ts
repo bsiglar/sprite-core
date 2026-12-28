@@ -23,7 +23,7 @@ export interface ApprovalDeskOptions {
   tools?: { get: (agent: string) => string[]; set: (agent: string, tools: string[]) => void };
   /** may an agent that can't ask run commands and change files? */
   acts?: { get: (agent: string) => boolean; set: (agent: string, on: boolean) => void };
-  log?: (m: string) => void;
+  log?: (m: string, kept?: string) => void;
 }
 
 /**
@@ -39,7 +39,7 @@ export class ApprovalDesk {
   agents: () => Adapter[] = () => [];
   private items = new Map<string, Approval & { closedAt?: number; done: (a: ActionAnswer) => void }>();
   private lookups = new Map<string, Pick<AgentTools, "state" | "blocked"> & { names: string[] }>();
-  private log: (m: string) => void;
+  private log: (m: string, kept?: string) => void;
 
   constructor(private o: ApprovalDeskOptions) {
     this.log = o.log ?? (() => {});
@@ -192,7 +192,7 @@ export class ApprovalDesk {
     const i = this.items.get(id);
     if (i?.state !== "open") return;
     Object.assign(i, { state, closedAt: Date.now() });
-    this.log(`${i.agentName}: ${i.title}: ${state}`);
+    this.log(`${i.agentName}: ${i.title}: ${state}`, `${i.agentName}: a request: ${state}`);
     i.done(state);
     for (const [k, x] of this.items) if (x.closedAt && Date.now() - x.closedAt > KEEP_CLOSED_MS) this.items.delete(k);
     this.onChange(this.state());

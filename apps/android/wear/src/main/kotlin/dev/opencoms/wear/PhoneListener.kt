@@ -7,7 +7,7 @@ import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.Wearable
 import android.content.Context
 import dev.opencoms.protocol.HeardEvent

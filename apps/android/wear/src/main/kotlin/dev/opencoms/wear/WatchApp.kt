@@ -13,7 +13,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.util.Log
+import dev.opencoms.ui.DebugLog
+import dev.opencoms.ui.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.app.NotificationCompat
@@ -34,6 +35,7 @@ import dev.opencoms.protocol.Brands
 import dev.opencoms.protocol.Cast
 import dev.opencoms.protocol.Emotions
 import dev.opencoms.protocol.EmptyBody
+import dev.opencoms.protocol.DebugWire
 import dev.opencoms.protocol.Envelope
 import dev.opencoms.protocol.FilePartBody
 import dev.opencoms.protocol.MockAgent
@@ -94,6 +96,7 @@ class WatchApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        DebugLog.start(this)
         hub = WatchHub(this)
         buttons = SideButtons(this)
         buttons.recover()
@@ -135,6 +138,10 @@ class WatchHub(private val context: Context) {
 
     /** The app is in front and the screen is on. */
     @Volatile var foreground = false
+        set(now) {
+            if (now != field && DebugLog.on) Log.i(TAG, "${if (now) "in front" else "at rest"}, battery ${DebugLog.battery(context)}%")
+            field = now
+        }
 
     /** The person hasn't left the app. Stays true while the wrist is turned away and the screen rests. */
     @Volatile var open = false
@@ -252,6 +259,7 @@ class WatchHub(private val context: Context) {
     }
 
     val recorder = Recorder(context, scope, ::phoneNode)
+    internal val debug = WatchDebug(context, scope)
     val updates = WatchUpdates(context, scope, recording = { recorder.now.value != null })
 
     /** What agents want to do that needs an OK, oldest deadline first. The phone keeps this up to date. */
@@ -709,6 +717,7 @@ class WatchListenerService : WearableListenerService() {
             when (event.path) {
                 Protocol.WEAR_PATH -> hub.onEnvelope(Envelope.decode(event.data), event.sourceNodeId)
                 OpenWire.ANSWER_PATH -> hub.opener.onAnswer(event.data)
+                DebugWire.PATH_GET -> hub.debug.send(event.sourceNodeId)
                 RecorderWire.PATH_DO -> hub.recorder.onDo(event.data.decodeToString())
             }
         } catch (e: Exception) {

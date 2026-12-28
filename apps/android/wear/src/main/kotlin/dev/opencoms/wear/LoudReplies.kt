@@ -3,7 +3,7 @@ package dev.opencoms.wear
 import android.content.Context
 import android.media.AudioManager
 import android.media.audiofx.LoudnessEnhancer
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.ui.ReplySound
 
 /**

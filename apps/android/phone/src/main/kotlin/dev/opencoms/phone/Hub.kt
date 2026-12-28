@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.content.Context
-import android.util.Log
+import dev.opencoms.ui.Log
 import dev.opencoms.protocol.AboutBody
 import dev.opencoms.protocol.AgentInfo
 import dev.opencoms.protocol.AnswerBody
@@ -152,6 +152,15 @@ class Hub(private val context: Context) {
     val watchButtons = ButtonCenter(context, scope)
 
     val recorder = RecorderCenter(context, scope)
+
+    /** What goes wrong here and on the watches, while the person has that switched on. */
+    internal val debug = DebugCenter(context, scope, reachable = watchSender::look, known = { watches.all.value.orEmpty() }, facts = {
+        listOf(
+            "relay: ${relay.state.value}${relay.trouble.value?.let { ", ${it.title}" }.orEmpty()}",
+            "computer: ${computer.reach.value}",
+            "voice: ${VoiceCenter.get(context).problem.value ?: "no problem noted"}",
+        )
+    })
 
     val updates = Updates(context, scope, recording = { recorder.core.now.value != null })
 

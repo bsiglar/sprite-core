@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.content.Context
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import dev.opencoms.protocol.Envelope

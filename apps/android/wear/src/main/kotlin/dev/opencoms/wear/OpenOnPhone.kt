@@ -3,7 +3,7 @@ package dev.opencoms.wear
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
+import dev.opencoms.ui.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

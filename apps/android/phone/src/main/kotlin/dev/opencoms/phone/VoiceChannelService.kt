@@ -1,6 +1,6 @@
 package dev.opencoms.phone
 
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService

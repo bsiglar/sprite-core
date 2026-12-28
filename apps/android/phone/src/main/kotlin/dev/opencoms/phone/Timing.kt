@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.os.SystemClock
-import android.util.Log
+import dev.opencoms.ui.Log
 import java.util.concurrent.ConcurrentHashMap
 
 /** Latency breadcrumbs: `adb logcat -s OpenComsTiming` shows sent → first part → final per message. */

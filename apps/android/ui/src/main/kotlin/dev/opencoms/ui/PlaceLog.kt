@@ -13,7 +13,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 
 /**
  * Notes where a recording is made: the first fix, then every move of [STEP_M] meters, at most once a minute.

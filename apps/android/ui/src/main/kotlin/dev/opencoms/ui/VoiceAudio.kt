@@ -8,7 +8,6 @@ import android.media.AudioTrack
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.util.Log
 import dev.opencoms.protocol.AudioOut
 import dev.opencoms.protocol.VoiceWire
 import kotlinx.coroutines.CompletableDeferred

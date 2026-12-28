@@ -1,7 +1,7 @@
 package dev.opencoms.phone
 
 import android.content.Context
-import android.util.Log
+import dev.opencoms.ui.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging

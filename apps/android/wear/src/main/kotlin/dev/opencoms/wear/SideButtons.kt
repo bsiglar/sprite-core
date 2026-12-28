@@ -10,7 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
-import android.util.Log
+import dev.opencoms.ui.Log
 import android.view.KeyEvent
 import androidx.wear.input.WearableButtons
 import com.google.android.gms.wearable.DataClient

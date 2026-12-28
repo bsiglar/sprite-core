@@ -107,6 +107,15 @@ can't connect. Your pairing and links stay.
 Turn it off with `npx opencoms --no-update` or `OPENCOMS_NO_UPDATE=1`. Versions
 before 0.1.2 can't do this: run `npx opencoms@latest` once.
 
+## When something goes wrong
+
+`npx opencoms logs` prints what OpenComs noted on this computer: connections, errors
+and how long answers took, but not your messages. It is kept in
+`~/.opencoms/logs/computer.log` (at most 2 MB) and never sent anywhere. The phone and
+the watch keep their own once you turn on **Settings > Debug log** in the phone app;
+**Send the log** there makes one file of both. All three use the same way of writing
+the time, so they can be read side by side.
+
 ## Start with the computer
 
 Off until you turn it on: **Settings > your computer > Start with the computer** in
