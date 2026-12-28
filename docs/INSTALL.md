@@ -36,8 +36,10 @@ Manual steps:
 
 ## 3. Use it
 - Watch: **press and hold anywhere, talk, let go**.
-- Watch: OpenComs stays open when your wrist turns away, until you leave it (home button or swipe it away). An answer is read out
-  only while you're still on that agent. Otherwise it waits as a message. While messages wait, the
+- Watch: OpenComs stays open when your wrist turns away, until you leave it (home button or swipe it away). The answer
+  to what you just asked is read out if you're still on that agent. Any other message buzzes three times first. What
+  comes then is your choice in the phone app, under **Settings > Calls and messages**: it's read out if you look at the watch
+  with that agent on screen, it's always read out, or it waits silently. Do Not Disturb on the watch wins. While messages wait, the
   first page shows the logo of everyone who left one: tap a logo to open and hear it. A message you read on the phone stops waiting
   on the watch, and the other way round.
 - Watch: the side buttons can do things in OpenComs. Choose them in the phone app: tap the watch, then **Buttons**. Samsung keeps the

@@ -38,7 +38,7 @@ import dev.opencoms.protocol.SetupReach
 import dev.opencoms.ui.AiBadge
 import kotlinx.coroutines.delay
 
-/** Who may ring, and what each of those needs to reach the person when the computer is off. */
+/** Who may ring, what the watch does with a message, and what each of those needs to reach the person when the computer is off. */
 @Composable
 internal fun CallsScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> Unit) {
     val allowed by hub.urgent.allowed.collectAsStateWithLifecycle()
@@ -47,6 +47,7 @@ internal fun CallsScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> Unit
     val chats by hub.inbox.chats.collectAsStateWithLifecycle()
     val relay by hub.relay.state.collectAsStateWithLifecycle()
     val contacts = remember(agents, conns, chats, relay) { hub.contacts().filter { it.id != Hub.DEMO } }
+    val watches by hub.watches.all.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var full by remember { mutableStateOf(hub.urgent.fullScreen) }
     var mayNotify by remember { mutableStateOf(hub.notifier.allowed) }
@@ -67,7 +68,8 @@ internal fun CallsScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> Unit
                 ListRow(c.name, onClick = { hub.urgent.allow(c.id, c.id !in allowed) }, leading = { AiBadge(Brands.of(c.kind), "idle", Modifier.size(44.dp)) }) { Tick(c.id in allowed) }
             }
         }
-        Text("Only when it's urgent, at most 3 times a day", color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+        Note("Only when it's urgent, at most 3 times a day")
+        if (!watches.isNullOrEmpty()) WatchAlertChoices(hub.watchAlerts)
         setup?.takeIf { it.control == "ok" }?.let { s -> s.reach?.let { OtherChats(it, s.computer, hub.computer::reachFromChats) } }
         // They come in through the relay, so it has to be one they can reach.
         val more = if (relay != RelayState.UNPAIRED && hub.relay.relayUrl?.startsWith("http://") != true) Reach.all.filter { r -> callers.any { it.kind == r.brand } } else emptyList()
@@ -105,6 +107,11 @@ internal fun CallsScreen(hub: Hub, onBack: () -> Unit, onReach: (String) -> Unit
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+@Composable
+internal fun Note(text: String) {
+    Text(text, color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
 }
 
 /** One switch for every agent's other windows on the computer. */
