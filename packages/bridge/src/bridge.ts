@@ -1,5 +1,6 @@
 import { makeEnvelope, ulid, type AgentInfo, type AnswerBody, type Envelope, type StatusBody, type UserMsgBody } from "@opencoms/relay";
 import type { Adapter, ChatMsg } from "./adapters/types.js";
+import { Begun } from "./begun.js";
 import { FileBox, MAX_ATTACHMENTS, type ChatFile, type FilePart } from "./files.js";
 import { OpeningStream, richPrompt, toRichMsg } from "./rich.js";
 import { laterPrompt, SentenceStream, toAgentMsg, WATCH_STYLE_PROMPT, type ReplyPart } from "./emotion.js";
@@ -43,6 +44,8 @@ export interface BridgeOptions {
   filesDir?: string;
   /** where inbox messages for later, and questions without an answer yet, are kept; without it, a restart forgets them */
   outboxFile?: string;
+  /** where the ids of messages an agent was given are kept; without it, one that a restart cut short runs again */
+  begunFile?: string;
   /** conversations from before an update */
   memory?: BridgeMemory;
 }
@@ -74,6 +77,7 @@ export class Bridge {
   private groupsChecked = 0;
   private files?: FileBox;
   private outbox: Outbox;
+  private begun: Begun;
   /** what the phone last said it can show; the current app shows all of it */
   private shows = ["markdown", "image", "video", "audio", "file"];
 
@@ -86,6 +90,7 @@ export class Bridge {
     this.adapters = o.adapters;
     if (o.filesDir) this.files = new FileBox(o.filesDir, { request: (id, part) => this.send("file.get", { id, part }) });
     this.outbox = new Outbox({ file: o.outboxFile, send: (m, to) => this.sendMail(m, to), log: this.log });
+    this.begun = new Begun(o.begunFile, this.log);
     this.claim = o.claim;
     if (Array.isArray(o.memory?.history)) this.history = new Map(o.memory.history);
     if (o.approvals) o.approvals.agents = () => this.adapters;
@@ -389,7 +394,11 @@ export class Bridge {
       case "msg.user":
         this.answering++;
         try {
-          return await this.onUserMessage(env as Envelope<UserMsgBody>);
+          const was = this.begun.begin(env.id);
+          if (was === "new") await this.onUserMessage(env as Envelope<UserMsgBody>);
+          else if (was === "cut short") await this.cutShort(env);
+          this.begun.finish(env.id);
+          return;
         } finally {
           this.answering--;
           this.lastActive = Date.now();
@@ -430,6 +439,14 @@ export class Bridge {
     this.o.crypto.setPeer(parts.devicePub);
     this.o.onDeviceJoined?.({ deviceName: this.joining?.name ?? "phone", devicePub: parts.devicePub, verified: true });
     this.joining = undefined;
+  }
+
+  /** The restart may have come in the middle of anything, so it's the person who decides whether to do it again. */
+  private async cutShort(env: Envelope) {
+    this.log(`${env.agent ?? "an agent"}: a message from before the restart was not run again`);
+    const to = { agent: env.agent, thread: env.thread };
+    await this.send("msg.agent", toAgentMsg("<<<sad>>>OpenComs restarted on your computer before I finished this. I didn't start it again. Send it again if you still want it.", env.id), to, true);
+    await this.send("status", { state: "done", ref: env.id }, to).catch(() => {});
   }
 
   private async onUserMessage(env: Envelope<UserMsgBody>) {

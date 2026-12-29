@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deriveKey, encryptText, generateKeyPair, makeEnvelope, startRelay, ulid, type AgentMsgBody, type AskBody, type Relay, type StatusBody } from "@opencoms/relay";
 import { Bridge, BodyCrypto, createPair, DeviceClient, FakeAdapter, parsePairingUrl } from "../src/index.js";
-import { existsSync, mkdirSync, mkdtempSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Begun } from "../src/begun.js";
 import { RelayLink } from "../src/link.js";
 
 let relay: Relay;
@@ -468,5 +469,57 @@ describe("who a message is for", () => {
     to.proves = true;
     expect(() => to.open(make("msg.agent"))).toThrow("nothing proves");
     expect(to.open(make("setup.state")).body).toEqual({ x: 1 });
+  });
+});
+
+describe("a message that a restart cut short", () => {
+  async function twice() {
+    const keys = generateKeyPair();
+    const p = await createPair(relay.url, { secure: true, bridgePub: keys.pub });
+    const crypto = new BodyCrypto(true, p.pair, keys.priv);
+    const begunFile = join(mkdtempSync(join(tmpdir(), "oc-")), "begun.json");
+    const given: string[] = [];
+    // `hang`: it's still at it when the bridge goes away, as after a crash.
+    const make = (hang: boolean) => {
+      const agent = new FakeAdapter("fake");
+      agent.send = (t) => (given.push(t.text), hang ? new Promise(() => {}) : Promise.resolve("Done."));
+      const b = new Bridge({ relayUrl: relay.url, pair: p.pair, token: p.bridgeToken, crypto, bridgePub: keys.pub, claim: p.claim, adapters: [agent], begunFile });
+      cleanups.push(() => b.stop());
+      return b;
+    };
+    const first = make(true);
+    await first.start();
+    const device = await DeviceClient.claim(p.link, "fake phone");
+    cleanups.push(() => device.close());
+    await until(() => crypto.ready);
+    const sent = await device.send("msg.user", { text: "delete a file" }, { agent: "fake", thread: "t1" });
+    await until(() => given.length === 1);
+    first.stop();
+    return { device, sent, given, make };
+  }
+
+  it("isn't carried out again, and the person is told", async () => {
+    const { device, sent, given, make } = await twice();
+    const offline = await device.send("msg.user", { text: "sent while it was off" }, { agent: "fake", thread: "t1" });
+    const second = make(false);
+    await second.start();
+    const said = await device.next<AgentMsgBody>((e) => e.type === "msg.agent" && (e.body as AgentMsgBody).replyTo === sent.id);
+    expect(said).toMatchObject({ agent: "fake", thread: "t1" });
+    expect(said.body.text).toContain("didn't start it again");
+    // One that no agent was given yet is still for now.
+    await device.next<AgentMsgBody>((e) => (e.body as AgentMsgBody).replyTo === offline.id);
+    expect((await device.chat("next", "fake", { thread: "t1" })).body.text).toBe("Done.");
+    expect(given).toEqual(["delete a file", "sent while it was off", "next"]);
+  });
+
+  it("isn't run a third time either, and an answered one stays quiet", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "oc-")), "begun.json");
+    expect(new Begun(dir).begin("a")).toBe("new");
+    const later = new Begun(dir);
+    expect(later.begin("a")).toBe("cut short");
+    expect(later.begin("a")).toBe("cut short");
+    later.finish("a");
+    expect(new Begun(dir).begin("a")).toBe("done");
+    expect(readFileSync(dir, "utf8")).not.toContain("text");
   });
 });

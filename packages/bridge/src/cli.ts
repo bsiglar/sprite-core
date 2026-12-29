@@ -11,7 +11,8 @@ import { isToolName } from "./adapters/grok-tools.js";
 import { allAdapters, detectAdapters, linkedAdapters, lookAgain, openClawGateway } from "./adapters/index.js";
 import { ModelDesk } from "./models.js";
 import { ApprovalDesk } from "./approvals.js";
-import { OpenClawApprovals } from "./openclaw-approvals.js";
+import { SimulatedApprovals } from "./simulate-approvals.js";
+import { OpenClawApprovals, type ApprovalsState } from "./openclaw-approvals.js";
 import { Bridge, type BridgeOptions } from "./bridge.js";
 import { addInstallDirs, SetupHost } from "./setup.js";
 import { openPage, setReach } from "./reach.js";
@@ -565,6 +566,7 @@ async function start(cfg: BridgeConfig) {
     models,
     filesDir: filesDir(),
     outboxFile: join(configDir(), "outbox.json"),
+    begunFile: join(configDir(), "begun.json"),
     memory: launcher?.init.memory as BridgeOptions["memory"],
     ...pairingHooks(cfg, pairing, (name) => log(`✓ Paired with ${name}. Do the rest in the phone app, and leave this running.`)),
   });
@@ -639,7 +641,12 @@ function pairingHooks(cfg: BridgeConfig, p: PairState, onPaired: (name: string) 
         c.pairing.deviceName = deviceName;
         c.pairing.verified = verified;
         // What one phone allowed doesn't carry over to another.
-        if (devicePub !== c.pairing.devicePub) (delete c.modes, delete c.tools, c.acts = []);
+        if (devicePub !== c.pairing.devicePub) {
+          if (c.modes || c.tools || c.acts?.length) log("This is a newly paired phone, so what agents may do by themselves was reset. Choose it again on each agent's page in the phone app.");
+          delete c.modes;
+          delete c.tools;
+          c.acts = [];
+        }
         if (devicePub) c.pairing.devicePub = devicePub;
         delete c.pairing.proves;
         delete c.pairing.claim;
@@ -671,6 +678,7 @@ async function simulate(link?: string) {
   if (!link) throw new Error("Usage: npx opencoms simulate 'opencoms://pair?...'");
   const d = await DeviceClient.claim(link, flags.name ?? "terminal simulator");
   console.log("Paired as a simulated phone.");
+  const requests = new SimulatedApprovals(d, console.log);
   const agents = await d.agents();
   let agent = flags.agent ?? agents.find((a) => a.id !== "echo")?.id ?? agents[0]?.id ?? "echo";
   console.log(`Agents: ${agents.map((a) => a.id).join(", ")}. Talking to ${agent}. Type "/agent <id>" to switch.`);
@@ -680,16 +688,21 @@ async function simulate(link?: string) {
       const b = e.body as AgentMsgBody;
       console.log(`\n${e.agent}: ${b.segments.map((s) => (s.emotion ? `(${s.emotion}) ` : "") + s.text).join(" ")}\n  notification: "${b.summary}"\n`);
     }
+    if (e.type === "approvals.state") requests.onState(e.body as ApprovalsState);
     if (e.type === "ask") {
       const b = e.body as AskBody;
       console.log(`\n? ${b.text}${b.options ? "  [" + b.options.join(" / ") + "]" : ""}  (answer with "/answer ${b.questionId} <choice>")\n`);
     }
   });
+  // What was asked before this pairing.
+  await d.send("approvals.get", {});
   const rl = createInterface({ input: process.stdin, prompt: "> " });
   rl.prompt();
   rl.on("line", async (line) => {
     const l = line.trim();
-    if (l.startsWith("/agent ")) agent = l.slice(7).trim();
+    if (await requests.command(l)) {
+      // answered, or nothing to answer
+    } else if (l.startsWith("/agent ")) agent = l.slice(7).trim();
     else if (l.startsWith("/answer ")) {
       const [, qid, ...rest] = l.split(" ");
       await d.send("answer", { questionId: qid, choice: rest.join(" ") });

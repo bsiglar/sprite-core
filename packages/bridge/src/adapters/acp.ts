@@ -88,7 +88,10 @@ class AcpProcess {
       return;
     }
     if (m.method && m.id !== undefined) void this.answer(m);
-    else if (m.method === "session/update") this.running.get(m.params?.sessionId)?.update(m.params.update ?? {});
+    else if (m.params?.update?.sessionUpdate === "config_option_update" && Array.isArray(m.params.update.configOptions)) {
+      // The agent changed a setting by itself. Without this it would count as still set, and never be set again.
+      if (this.open.has(m.params.sessionId)) this.open.set(m.params.sessionId, m.params.update.configOptions);
+    } else if (m.method === "session/update") this.running.get(m.params?.sessionId)?.update(m.params.update ?? {});
     else if (!m.method) {
       const w = this.waiting.get(m.id);
       this.waiting.delete(m.id);
