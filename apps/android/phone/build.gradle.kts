@@ -85,8 +85,22 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
+            // Gradle's 512 MB no longer holds all the tests with their pictures.
+            it.maxHeapSize = "1g"
             // The CI log is all there is to look at when a test fails.
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            // How long each class took. When the time runs out, the one after the last line here was at it.
+            it.addTestListener(object : TestListener {
+                override fun beforeSuite(suite: TestDescriptor) {}
+                override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+                    if (suite.className != null) println("${suite.className}: ${(result.endTime - result.startTime) / 1000} s")
+                }
+                override fun beforeTest(test: TestDescriptor) {}
+                override fun afterTest(test: TestDescriptor, result: TestResult) {
+                    val s = (result.endTime - result.startTime) / 1000
+                    if (s >= 10) println("${test.className}, ${test.name}: $s s")
+                }
+            })
             it.systemProperty("roborazzi.test.record", "true")
             // Robolectric downloads Android itself, outside Gradle. Same copy as in settings.gradle.kts.
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")

@@ -77,7 +77,8 @@ class OpenFromWatchTest {
 
     /** The demo contact has no app, so nothing else may open. */
     @Test fun `the link never leaves OpenComs without an app to go to`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java, OpenFromWatch.intent(app, OpenRequest("", chat = "demo", app = true))).setup().get()
+        // Not setup(): that also shows the screen and waits, for minutes, until its endless animation stops.
+        val activity = Robolectric.buildActivity(MainActivity::class.java, OpenFromWatch.intent(app, OpenRequest("", chat = "demo", app = true))).create().start().resume().get()
         assertNull(shadowOf(activity).nextStartedActivity)
     }
 }
