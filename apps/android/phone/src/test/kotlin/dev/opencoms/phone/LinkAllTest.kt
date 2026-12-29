@@ -64,6 +64,23 @@ class LinkAllTest {
         assertNull(nextToLink(steps, s.copy(control = "rescan")))
     }
 
+    @Test fun `one that waits for an answer or a tap here doesn't hold up the next`() {
+        val steps = listOf(Vendors.chatgpt to LinkStep.NEXT)
+        fun next(job: SetupJob) = nextToLink(steps, state(null, "chatgpt" to "off").copy(job = job, jobs = listOf(job)))
+        assertEquals("chatgpt", next(SetupJob("opencode", "testing")))
+        assertEquals("chatgpt", next(SetupJob("copilot", "sign_in", url = "https://github.com/login/device")))
+        assertNull("two pages at once in the computer's browser", next(SetupJob("claude", "sign_in")))
+        assertNull(next(SetupJob("kimi", "installing")))
+    }
+
+    @Test fun `side by side, each row shows its own`() {
+        val s = state(SetupJob("grok", "testing"), "copilot" to "off", "grok" to "off")
+            .copy(jobs = listOf(SetupJob("copilot", "sign_in", url = "https://github.com/login/device"), SetupJob("grok", "testing")))
+        assertEquals(LinkStep.SIGN_IN, step(Vendors.githubCopilot, s, "copilot"))
+        assertEquals(LinkStep.SIGN_IN, step(Vendors.copilots, s))
+        assertEquals(LinkStep.WORKING, step(Vendors.grok, s, "grok"))
+    }
+
     @Test fun `a computer that restarted is asked again`() {
         val run = LinkRun()
         val s = state()
