@@ -140,8 +140,14 @@ page said so until then. Read the terms again before each release.
   its settings still apply, and files in the system's temp folder need no OK. With
   `toolPermission: always-proceed` in those settings it would never ask, so then
   the bridge doesn't use it and says how to change that.
-- Auto is Google's own. It needs `agy`'s sandbox, and without it OpenComs asks.
-  Not tried yet. Full auto isn't offered: `agy` takes it only when it starts.
+- Connected tools ask too, each time, also the ones that only read. To let one run
+  without asking, the person adds it to the rules in
+  `~/.gemini/antigravity-cli/settings.json`:
+  `"permissions": {"allow": ["mcp(server/tool)"]}`. Tried with 1.6.2.
+- Auto is Google's own. It needs `agy`'s sandbox, and without it OpenComs asks
+  and writes `agy`'s reason in its log. Linux can block that sandbox, as Ubuntu does
+  for programs without rights of their own. Auto itself hasn't been seen working yet.
+  Full auto isn't offered: `agy` takes it only when it starts.
 
 ## Microsoft 365 Copilot
 
