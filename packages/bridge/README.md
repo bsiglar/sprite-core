@@ -84,6 +84,8 @@ stand-in instead:
 npx opencoms simulate 'opencoms://pair?...'    # the link printed under the QR
 ```
 
+It also shows what an agent asks before it acts. Answer with `/allow` or `/deny`.
+
 Other ways to connect:
 
 - `npx opencoms --local`: same-Wi-Fi mode. The relay runs inside the bridge on
@@ -251,6 +253,11 @@ npx opencoms reset                  forget the pairing
 
 State lives in `~/.opencoms/config.json` (keys, pairing; mode 600). Set
 `OPENCOMS_HOME` to use another folder.
+
+A message that was still being worked on when OpenComs stopped isn't run again
+after the restart. You're told, and can send it again. `begun.json` in the same
+folder holds the ids of messages an agent was given (no text) for 8 days. One
+sent while the computer was off runs once, as soon as it's back.
 
 One bridge runs per folder. Start it again in another window and the first one
 stops and the new one takes over. Versions before 0.1.2 don't know this: close

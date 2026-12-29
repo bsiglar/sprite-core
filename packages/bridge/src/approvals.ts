@@ -184,6 +184,7 @@ export class ApprovalDesk {
           done(a);
         },
       });
+      this.log(`${agent.name}: ${shown.title}: waiting for an answer on the phone or watch`, `${agent.name}: a request: waiting for an answer`);
       this.onChange(this.state());
     });
   }

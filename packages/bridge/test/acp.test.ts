@@ -50,6 +50,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     const id = p.sessionId, text = p.prompt[0].text, end = () => ok({ stopReason: "end_turn" });
     if (text === "crash") process.exit(3);
     if (text === "hang") return;
+    if (text === "fall back") { open[id].allow_all = "off"; up(id, { sessionUpdate: "config_option_update", configOptions: options(open[id]) }); }
     if (text === "limit") return no("You reached your limit");
     if (/run it$|odd$/.test(text) && open[id].allow_all !== "on") {
       say(id, "Let me do that.");
@@ -169,6 +170,14 @@ describe("Copilot, when a phone can answer", () => {
     expect(t.log()[0].allowAll).toBe("");
     vi.stubEnv("COPILOT_ALLOW_ALL", "0");
     expect(t.a.ownMode()).toBeUndefined();
+  });
+
+  it("sets the mode again when Copilot itself has left it", async () => {
+    const t = setup({ mode: "auto" });
+    await t.a.send(turn({ text: "fall back" }), quiet);
+    await t.a.send(turn({ text: "more" }), quiet);
+    await t.a.send(turn({ text: "still" }), quiet);
+    expect(t.set()).toEqual(["allow_all=auto", "allow_all=auto"]);
   });
 
   it("after a restart it goes on with the conversation, in the mode chosen now", async () => {
