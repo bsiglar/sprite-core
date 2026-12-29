@@ -212,7 +212,7 @@ private fun LinkProgress(hub: Hub, v: Vendor, s: SetupStateBody, switched: Boole
                 })
             }
         }
-        "testing", "done" -> Step(v, Scene.DONE, 2, STEPS, "Saying hello to ${v.name}…", listOfNotNull(who ?: there, MEANWHILE.takeIf { slow }).joinToString("\n").ifEmpty { null }, onBack, bottom = { QuietButton("Cancel", onClick = cancel) }) { Spinner(v) }
+        "testing", "done" -> Step(v, if (mine.step == "done") Scene.DONE else Scene.TERMINAL, 2, STEPS, "Saying hello to ${v.name}…", listOfNotNull(who ?: there, MEANWHILE.takeIf { slow }).joinToString("\n").ifEmpty { null }, onBack, bottom = { QuietButton("Cancel", onClick = cancel) }) { Spinner(v) }
         "failed", "cancelled" -> {
             val again = { start() }
             val page = blockedPage(v.id, mine.note)
