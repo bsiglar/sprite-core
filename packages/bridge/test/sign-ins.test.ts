@@ -58,6 +58,31 @@ function computer(o: Partial<SetupHostOptions> = {}) {
 }
 
 describe("a sign-in that ends", () => {
+  it("is looked at every 6 hours, and soon again when the phone couldn't hear of it", async () => {
+    vi.useFakeTimers({ now: START, toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    let online = true;
+    const t = computer({ online: () => online });
+    t.world.claude = good(START + 20 * DAY);
+    await t.check();
+    later(14 * DAY);
+    const look = vi.spyOn(t.h, "checkSignIns");
+    t.h.watchSignIns();
+    online = false;
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(look).toHaveBeenCalledTimes(1);
+    online = true;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(look).toHaveBeenCalledTimes(2);
+    await look.mock.results[1]!.value;
+    expect(t.said).toHaveLength(1);
+    look.mockClear().mockResolvedValue();
+    t.h.stop();
+    t.h.watchSignIns();
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+    expect(look).toHaveBeenCalledTimes(5); // the first after two minutes
+    t.h.stop();
+  });
+
   it("is announced once a week ahead and once on the last day, also over restarts", async () => {
     const t = computer();
     const endsAt = START + 20 * DAY;
