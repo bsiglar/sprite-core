@@ -5,7 +5,7 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { ACCOUNTS, type Account, type AccountStatus, type Step } from "./accounts/index.js";
 import { signInWithChatGpt, unlinkChatGpt } from "./accounts/chatgpt-auth.js";
-import { signInWithMicrosoft, unlinkMicrosoft } from "./accounts/microsoft365-auth.js";
+import { MICROSOFT } from "./accounts/microsoft-auth.js";
 import { forgetAccounts, type VendorUsage } from "./usage.js";
 import type { UpdateState } from "./update/updater.js";
 import { LOCAL_AGENTS } from "./accounts/local.js";
@@ -22,7 +22,7 @@ import { PAGE_VENDORS, type PageVendor } from "./reach.js";
  * that can run is in accounts/index.ts; nothing from a message ever reaches a
  * command line.
  */
-export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", "microsoft365", "gemini", ...LOCAL_AGENTS] as const;
+export const SETUP_VENDORS = ["claude", "chatgpt", "grok", "copilot", "opencode", "kimi", "microsoft365", "copilot-studio", "gemini", ...LOCAL_AGENTS] as const;
 export type SetupVendor = (typeof SETUP_VENDORS)[number];
 
 export type SetupStep = "checking" | "confirm_install" | "installing" | "sign_in" | "testing" | "done" | "failed" | "cancelled";
@@ -124,8 +124,7 @@ export interface SetupHostOptions {
   findTools?: () => Promise<void>;
   chatGptSignIn?: (signal: AbortSignal) => Promise<unknown>;
   chatGptUnlink?: () => void;
-  microsoftSignIn?: (signal: AbortSignal) => Promise<unknown>;
-  microsoftUnlink?: () => void;
+  microsoft?: typeof MICROSOFT;
 }
 
 const MINUTES = 60_000;
@@ -441,7 +440,7 @@ export class SetupHost {
   private async unlink(vendor: SetupVendor) {
     // Only what OpenComs signed in itself is deleted. The vendor CLIs belong to the person, who may use them elsewhere.
     if (vendor === "chatgpt") (this.o.chatGptUnlink ?? unlinkChatGpt)();
-    if (vendor === "microsoft365") (this.o.microsoftUnlink ?? unlinkMicrosoft)();
+    (this.o.microsoft ?? MICROSOFT)[vendor]?.unlink();
     this.o.choose(vendor, "off");
     if (this.job?.vendor === vendor) this.job = undefined;
     this.log(`${this.account(vendor).name} unlinked from the phone`);
@@ -517,10 +516,8 @@ export class SetupHost {
       await (this.o.chatGptSignIn ?? ((sig) => signInWithChatGpt({ log: this.log, signal: sig })))(signal);
       return;
     }
-    if (vendor === "microsoft365") {
-      await (this.o.microsoftSignIn ?? ((sig) => signInWithMicrosoft({ log: this.log, signal: sig })))(signal);
-      return;
-    }
+    const microsoft = (this.o.microsoft ?? MICROSOFT)[vendor];
+    if (microsoft) return microsoft.signIn({ log: this.log, signal });
     const step = a.deviceLogin ?? a.login!;
     let shown = ""; // what the person was given to sign in with
     const limit = 15 * MINUTES;

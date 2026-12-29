@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline/promises";
 import { ACCOUNTS, accountById, runInteractive, type Account } from "./index.js";
 import { signInWithChatGpt } from "./chatgpt-auth.js";
-import { signInWithMicrosoft } from "./microsoft365-auth.js";
+import { MICROSOFT } from "./microsoft-auth.js";
 import { allAdapters } from "../adapters/index.js";
 import { loadConfig } from "../config.js";
 import { onPath } from "../adapters/spawn.js";
@@ -134,16 +134,20 @@ export async function linkAccount(id: string, o: { yes?: boolean; codex?: boolea
     }
     say("Step 2 of 2:");
     ok = await showTest("chatgpt", o.cfg, o.workDir);
-  } else if (a.id === "microsoft365") {
+  } else if (MICROSOFT[a.id]) {
+    if (a.ready?.() === false) {
+      say(`✗ ${(await a.status()).detail}`);
+      return false;
+    }
     say("Step 1 of 2: sign in with your work or school account.");
     try {
-      await signInWithMicrosoft({ log: say });
+      await MICROSOFT[a.id]!.signIn({ log: say });
     } catch (e) {
       say(`✗ ${(e as Error).message}`);
       return false;
     }
     say("Step 2 of 2:");
-    ok = await showTest("microsoft365", o.cfg, o.workDir);
+    ok = await showTest(a.agents[0]!, o.cfg, o.workDir);
   } else if (a.id === "chatgpt") {
     const codex: Account = {
       ...a,
