@@ -249,14 +249,17 @@ public struct SetupDoBody: Codable, Equatable, Sendable {
     /// startup: start OpenComs when the person signs in to the computer, or stop doing that.
     /// reach: let their other chats on that computer message the phone, or stop that
     public var on: Bool?
+    /// link: sign in again before the sign-in ends; what works now stays until the new one is done
+    public var again: Bool?
 
-    public init(session: String, action: Action, vendor: String? = nil, install: Bool? = nil, switch: Bool? = nil, on: Bool? = nil) {
+    public init(session: String, action: Action, vendor: String? = nil, install: Bool? = nil, switch: Bool? = nil, on: Bool? = nil, again: Bool? = nil) {
         self.session = session
         self.action = action
         self.vendor = vendor
         self.install = install
         self.switch = `switch`
         self.on = on
+        self.again = again
     }
 }
 
@@ -288,6 +291,15 @@ public struct SetupVendorInfo: Codable, Equatable, Sendable {
     public var usage: VendorUsage?
     /// for an agent that runs by itself: where; nil when the computer can't tell
     public var runs: AgentPlace?
+    /// only for one that was in use
+    public var signIn: SignInInfo?
+}
+
+public struct SignInInfo: Codable, Equatable, Sendable {
+    /// ok, ending (soon, only signing in again helps) or ended (it worked before)
+    public var state: String
+    /// the earliest it may end, ms since 1970, if known
+    public var endsAt: Int64?
 }
 
 public struct AgentPlace: Codable, Equatable, Sendable {
@@ -331,6 +343,8 @@ public struct SetupStateBody: Codable, Equatable, Sendable {
     public var reach: SetupReach?
     /// true while it does what `look` asked for: find agents that were added or removed since
     public var looking: Bool?
+    /// a page that shows the computer's screen, if the person set one there
+    public var screen: String?
 }
 
 /// Does OpenComs start when the person signs in to the computer?
