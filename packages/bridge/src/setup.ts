@@ -161,6 +161,7 @@ export class SetupHost {
   private log: (m: string) => void;
   private signIns: SignIns;
   private timers: NodeJS.Timeout[] = [];
+  private sooner?: NodeJS.Timeout;
   private renewedAt = 0;
 
   constructor(private o: SetupHostOptions) {
@@ -186,15 +187,17 @@ export class SetupHost {
     if (seen() !== before) this.onChange(this.snapshot());
   }
 
-  /** Look at the sign-ins every hour, so the person hears of one that ended before they need it. */
-  watchSignIns(first = 2 * MINUTES, every = 60 * MINUTES) {
+  /** Look at the sign-ins every 6 hours, so the person hears of one that ended before they need it. A message that fails says so at once. */
+  watchSignIns(first = 2 * MINUTES, every = 6 * 60 * MINUTES) {
     const check = () => void this.checkSignIns().catch((e) => this.log(`couldn't check the sign-ins: ${(e as Error).message}`));
     this.timers = [setTimeout(check, first).unref(), setInterval(check, every).unref()];
   }
 
   async checkSignIns() {
-    if (this.running || !this.o.allowed() || this.o.online?.() === false) return;
-    if (Date.now() - this.renewedAt > 24 * 60 * MINUTES) {
+    if (!this.o.allowed()) return;
+    // The next regular look is hours away.
+    if (this.running || this.o.online?.() === false) return this.checkIn(10 * MINUTES);
+    if (Date.now() - this.renewedAt > 23 * 60 * MINUTES) {
       this.renewedAt = Date.now();
       for (const v of this.vendors.filter((x) => x.state === "linked" || this.signIns.refused(x.id))) {
         const ok = await this.o.renew?.(v.id).catch(() => undefined);
@@ -204,14 +207,19 @@ export class SetupHost {
     }
     forgetAccounts();
     await this.lookAgain();
-    if (this.signIns.unsure) this.timers.push(setTimeout(() => void this.checkSignIns().catch(() => {}), SURE_MS + 1000).unref());
+    if (this.signIns.unsure) this.checkIn(SURE_MS + 1000);
     for (const a of this.signIns.due()) {
-      if (this.running) return; // signing in right now
+      if (this.running) return this.checkIn(10 * MINUTES); // signing in right now
       const { name, agents } = this.account(a.vendor as SetupVendor);
       this.log(a.kind === "ended" ? `${name} is signed out` : `${name}'s sign-in ends soon`);
       await this.o.tell?.(alertText(a, name, this.computer), a.agent ?? agents[0]!);
       this.signIns.told(a);
     }
+  }
+
+  private checkIn(ms: number) {
+    clearTimeout(this.sooner);
+    this.sooner = setTimeout(() => void this.checkSignIns().catch(() => {}), ms).unref();
   }
 
   /** A message to this vendor's agent failed, and the person sees why. */
@@ -361,6 +369,7 @@ export class SetupHost {
   stop() {
     this.onChange = () => {};
     this.timers.forEach(clearTimeout);
+    clearTimeout(this.sooner);
     this.running?.abort();
   }
 
