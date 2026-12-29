@@ -124,7 +124,7 @@ export class Bridge {
     if (desk) {
       a.askFirst = (r, signal) => desk.ask({ id: a.id, name: brandName(a) }, r, signal);
       a.mode = () => desk.mode(a);
-      a.onModeRefused = (mode) => desk.refused(a, mode);
+      a.onModeRefused = (mode, why) => desk.refused(a, mode, why);
     }
     const models = this.o.models;
     if (models) a.choice = () => models.choice(a);
