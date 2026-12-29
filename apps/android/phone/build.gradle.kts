@@ -85,6 +85,8 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
+            // Gradle's 512 MB no longer holds all the tests with their pictures.
+            it.maxHeapSize = "1g"
             // The CI log is all there is to look at when a test fails.
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             it.systemProperty("roborazzi.test.record", "true")
