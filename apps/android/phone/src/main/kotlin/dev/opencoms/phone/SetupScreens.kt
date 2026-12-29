@@ -281,9 +281,9 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, withPlan: Bool
                         Spacer(Modifier.height(16.dp))
                         Text("Signed in until around ${AgentNews.day(it)}", color = if (signIn.state == SignInInfo.ENDING) Warn else Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
-                    QuietButton("Sign in again") { mode = "again" }
+                    Middle { QuietButton("Sign in again") { mode = "again" } }
                 }
-                if (one && hub.computer.canSwitch(v.id)) QuietButton("Use another account") { mode = "ask-switch" }
+                if (one && hub.computer.canSwitch(v.id)) Middle { QuietButton("Use another account") { mode = "ask-switch" } }
             }) {
                 if (one) hub.computer.unlink(v.id) else hub.unpair()
                 mode = "choose"
@@ -322,6 +322,9 @@ internal fun SetupScreen(hub: Hub, v: Vendor, onBack: () -> Unit, withPlan: Bool
         else -> KeySetup(hub, v, onBack = if (v.plans != null) ({ mode = "choose" }) else onBack)
     }
 }
+
+@Composable
+private fun Middle(content: @Composable () -> Unit) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { content() }
 
 @Composable
 internal fun VendorHeader(v: Vendor, size: Dp) {
