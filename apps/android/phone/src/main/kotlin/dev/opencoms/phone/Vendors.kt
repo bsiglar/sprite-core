@@ -185,7 +185,7 @@ object Vendors {
     )
     val copilotStudio = Vendor(
         "copilot-studio", "Copilot Studio", ApiStyle.SUBSCRIPTION_ONLY,
-        plans = "The agent added on your computer",
+        plans = "Work or school account",
         noPlanNote = "First add your agent on your computer. This shows how:\nnpx opencoms link copilot-studio",
         planNote = "Microsoft bills each message to the agent's owner.",
         about = "An agent you or your company built",
