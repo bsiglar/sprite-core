@@ -81,10 +81,12 @@ function host(o: Partial<SetupHostOptions> = {}) {
 
 it("signs in to Microsoft on the computer, and leaves Microsoft out where it can't", async () => {
   expect((await host().h.state()).vendors.map((v) => v.id)).not.toContain("microsoft365");
+  expect((await host().h.state()).vendors.map((v) => v.id)).not.toContain("copilot-studio");
   vi.stubEnv("OPENCOMS_MICROSOFT_CLIENT_ID", "app-1");
   cleanups.push(() => vi.unstubAllEnvs());
   const microsoftUnlink = vi.fn();
-  const t = host({ microsoftSignIn: async () => void (t.world.microsoft365 = { linked: false, installed: true, signedIn: true, unchecked: true, detail: "signed in" }), microsoftUnlink, test: async () => null });
+  const signIn = async () => void (t.world.microsoft365 = { linked: false, installed: true, signedIn: true, unchecked: true, detail: "signed in" });
+  const t = host({ microsoft: { microsoft365: { signIn, unlink: microsoftUnlink } }, test: async () => null });
   await t.go({ action: "link", vendor: "microsoft365" });
   await t.ended();
   expect(t.steps).toEqual(expect.arrayContaining(["sign_in", "testing", "done"]));
