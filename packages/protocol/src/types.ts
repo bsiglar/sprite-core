@@ -254,6 +254,8 @@ export interface SetupDoBody {
   install?: boolean;
   /** link: sign in again, with another account. Only where the vendor says `canSwitch`. */
   switch?: true;
+  /** link: sign in again before the sign-in ends, or after it did. What works now stays until the new one is done. Only where the vendor has `signIn`. */
+  again?: true;
   /**
    * required for startup and reach, and only there. startup: start OpenComs when the person signs in to the computer, or stop doing that.
    * reach: let the person's other chats with agents on that computer message the phone, or stop that
@@ -306,6 +308,10 @@ export interface UsageLimit {
   resetsAt?: number;
 }
 
+/** ok: works. ending: the vendor ends it soon, whatever anyone does; only signing in again helps. ended: it worked before and doesn't now. */
+export const SIGN_IN_STATES = ["ok", "ending", "ended"] as const;
+export type SignInState = (typeof SIGN_IN_STATES)[number];
+
 export interface SetupVendorInfo {
   id: SetupVendor;
   state: SetupVendorState;
@@ -316,6 +322,8 @@ export interface SetupVendorInfo {
   plan?: string;
   /** the bridge can sign this vendor in again with another account */
   canSwitch?: true;
+  /** only for one that was in use. `endsAt`: the earliest it may end, ms since 1970, where the vendor's tool says so */
+  signIn?: { state: SignInState; endsAt?: number };
   /** absent when the vendor's own tool doesn't report it. `at`: when the vendor said so, ms since 1970 */
   usage?: { at: number; limits: UsageLimit[] };
   /**
@@ -350,6 +358,8 @@ export interface SetupStateBody {
   bridgeVersion?: string;
   /** the computer's own name, so the person knows which one this is */
   computer?: string;
+  /** a page that shows this computer's screen, for signing in there from the phone. The person set it on the computer */
+  screen?: string;
   vendors: SetupVendorInfo[];
   /** the link in progress, or how the last one ended */
   job?: SetupJob;
