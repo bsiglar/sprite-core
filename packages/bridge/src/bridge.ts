@@ -222,6 +222,11 @@ export class Bridge {
     return this.adapters.flatMap((a) => a.vendor ?? []);
   }
 
+  /** Which agent uses this vendor's plan right now. */
+  agentOf(vendor: string): string | undefined {
+    return this.adapters.find((a) => a.vendor === vendor && a.auth === "subscription")?.id;
+  }
+
   /** How much of this AI's plan is used, if its tool reports it. */
   async usage(vendor: string) {
     return this.adapters.find((a) => a.vendor === vendor && a.usage)?.usage?.();
@@ -503,6 +508,7 @@ export class Bridge {
       await this.send("msg.agent", msg, { agent: agentId, thread }, true);
       await status({ state: "done" });
       this.post(mail, adapter.id, thread);
+      this.o.setup?.answered(adapter.vendor);
       const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       const steps = [
         `phone to computer ${secs(arrived - env.ts)} (by the phone's clock)`,
@@ -516,6 +522,7 @@ export class Bridge {
     } catch (e) {
       const note = (e as Error).message;
       this.log(`${agentId} error: ${note}`);
+      if (adapter?.auth === "subscription") this.o.setup?.failed(adapter.vendor, adapter.id, note);
       await status({ state: "error", note: note.slice(0, 200) });
       await this.send("msg.agent", toAgentMsg(`<<<sad>>>I couldn't do that. ${note.slice(0, 200)}`, env.id), { agent: agentId, thread }, true);
     }
