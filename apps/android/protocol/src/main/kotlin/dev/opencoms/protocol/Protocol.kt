@@ -469,6 +469,8 @@ data class SetupDoBody(
     val switch: Boolean? = null,
     /** startup: start OpenComs when the person signs in to the computer, or stop doing that. reach: see [SetupActions.REACH] */
     val on: Boolean? = null,
+    /** link: sign in again before the sign-in ends; what works now stays until the new one is done. Only where [SetupVendorInfo.signIn] is there */
+    val again: Boolean? = null,
 )
 
 /** One allowance of a plan. Every number is the vendor's own; what it doesn't report stays null. */
@@ -503,7 +505,18 @@ data class SetupVendorInfo(
     val canSwitch: Boolean = false,
     /** for an agent that runs by itself: where; null when the computer can't tell */
     val runs: AgentPlace? = null,
+    /** only for one that was in use; null when the computer is too old to say */
+    val signIn: SignInInfo? = null,
 )
+
+/** [state]: ok, ending (soon, only signing in again helps) or ended (it worked before). [endsAt]: the earliest it may end, ms since 1970, if known. */
+@Serializable
+data class SignInInfo(val state: String, val endsAt: Long? = null) {
+    companion object {
+        const val ENDING = "ending"
+        const val ENDED = "ended"
+    }
+}
 
 /** [on]: "here" on the paired computer, or "elsewhere", which it only passes messages on to. [name]: that machine, if known. */
 @Serializable
@@ -592,4 +605,6 @@ data class SetupStateBody(
     val reach: SetupReach? = null,
     /** true while it does what [SetupActions.LOOK] asked for */
     val looking: Boolean? = null,
+    /** a page that shows the computer's screen, if the person set one there */
+    val screen: String? = null,
 )

@@ -98,6 +98,12 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(setup.vendors[1].canSwitch, true)
         XCTAssertNil(setup.vendors[1].usage)
         XCTAssertEqual(setup.reach?.agents, ["Claude Code", "Codex"])
+        XCTAssertNil(setup.vendors[0].signIn, "an older bridge leaves it out")
+
+        let ending = try Envelope.decode(Shared.fixture("setup-state-sign-in")).body(as: SetupStateBody.self)
+        XCTAssertEqual(ending.vendors.map(\.signIn?.state), ["ending", "ended", "ok"])
+        XCTAssertEqual(ending.vendors[0].signIn?.endsAt, 1_734_900_000_000)
+        XCTAssertEqual(ending.screen, "https://home-server.example.ts.net:8443/")
 
         let approvals = try Envelope.decode(Shared.fixture("approvals-state")).body(as: ApprovalsStateBody.self)
         XCTAssertEqual(approvals.open.map(\.to), [["sam@example.com"]])

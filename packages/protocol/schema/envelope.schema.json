@@ -1063,6 +1063,9 @@
         "switch": {
           "const": true
         },
+        "again": {
+          "const": true
+        },
         "on": {
           "type": "boolean"
         }
@@ -1165,6 +1168,21 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "again"
+            ]
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "const": "link"
+              },
+              "switch": false
+            }
+          }
         }
       ]
     },
@@ -1193,6 +1211,11 @@
         "computer": {
           "type": "string",
           "maxLength": 80
+        },
+        "screen": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^https://"
         },
         "vendors": {
           "type": "array",
@@ -1243,6 +1266,24 @@
               },
               "canSwitch": {
                 "const": true
+              },
+              "signIn": {
+                "type": "object",
+                "required": [
+                  "state"
+                ],
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "ok",
+                      "ending",
+                      "ended"
+                    ]
+                  },
+                  "endsAt": {
+                    "type": "integer"
+                  }
+                }
               },
               "runs": {
                 "type": "object",
