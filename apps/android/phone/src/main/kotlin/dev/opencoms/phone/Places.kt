@@ -35,9 +35,12 @@ internal object Places {
         else -> null
     }
 
+    /** OpenComs signs in to these itself. */
+    private val NO_TOOL = listOf(Vendors.chatgpt, Vendors.microsoft365, Vendors.copilotStudio)
+
     /** Whether the vendor's own tool, which its plan needs, is on the computer yet. Null: it needs none, or the computer didn't say. */
     fun tool(v: Vendor, s: SetupStateBody): String? {
-        if (v.style == ApiStyle.COMPUTER || v.id == Vendors.chatgpt.id || v.id == Vendors.microsoft365.id) return null
+        if (v.style == ApiStyle.COMPUTER || v in NO_TOOL) return null
         val computer = s.computer ?: "your computer"
         return when (s.vendors.firstOrNull { it.id == v.id }?.state) {
             null -> null

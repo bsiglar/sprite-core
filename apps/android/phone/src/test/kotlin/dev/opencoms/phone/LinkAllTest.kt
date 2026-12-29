@@ -108,6 +108,13 @@ class LinkAllTest {
         assertEquals(listOf("a"), askable(modes, setOf("a", "b", "c", "e")).map { it.agent })
     }
 
+    @Test fun `only an agent with a tool of its own is said to be on the computer`() {
+        val s = state(null, "claude" to "linked", "grok" to "not_installed", "chatgpt" to "linked", "microsoft365" to "unknown", "copilot-studio" to "unknown")
+        assertEquals("Already on PC", Places.tool(Vendors.claude, s))
+        assertEquals("Not on PC yet", Places.tool(Vendors.grok, s))
+        listOf(Vendors.chatgpt, Vendors.microsoft365, Vendors.copilotStudio, Vendors.kimi).forEach { assertNull(it.id, Places.tool(it, s)) }
+    }
+
     private fun item(id: String, agent: String, fromUser: Boolean, origin: String) = ChatItem(id, agent, fromUser, id, origin)
 
     @Test fun `the first hello is what the watch said, with that agent's answer`() {
