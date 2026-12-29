@@ -34,11 +34,14 @@ export async function showAccounts() {
   say("\nLink one in the phone app, or with: npx opencoms link <name>   (? = there, but not linked or not checked; × = can't use the plan, see `npx opencoms link <name>`)");
 }
 
+/** A model on the person's own computer may have to be loaded first. */
+const TEST_MS = 3 * 60_000;
+
 /** Send one short message through the agent so we know the plan really works. Returns what went wrong, or null. */
 export async function testAgent(agentId: string, cfg: AgentConfig, workDir: string, signal?: AbortSignal, onReply: (reply: string) => void = () => {}): Promise<string | null> {
   const a = allAdapters(cfg, workDir).find((x) => x.id === agentId);
   if (!a || !(await a.available())) return "It isn't ready on this computer yet.";
-  const limit = AbortSignal.timeout(180_000);
+  const limit = AbortSignal.timeout(TEST_MS);
   try {
     const reply = await a.send(
       { text: "Reply with exactly: Linked to OpenComs.", thread: `link-test-${Date.now()}`, history: [], system: "You are being connected to the user's smartwatch. Keep replies very short.", signal: signal ? AbortSignal.any([signal, limit]) : limit },
@@ -47,7 +50,8 @@ export async function testAgent(agentId: string, cfg: AgentConfig, workDir: stri
     onReply(reply.trim().slice(0, 80));
     return null;
   } catch (e) {
-    return (e as Error).message;
+    const why = (e as Error).message;
+    return limit.aborted && !signal?.aborted && why === "cancelled" ? `${a.name} didn't answer within ${TEST_MS / 60_000} minutes.` : why;
   } finally {
     a.close?.();
   }
